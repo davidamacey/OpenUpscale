@@ -1,0 +1,95 @@
+# Default configuration for video-upscaler
+# All settings here are the base; presets and show configs override specific keys.
+
+# ── Input ────────────────────────────────────────────────────────────────────
+input:
+  # Source directory (override on CLI with --show-dir)
+  source_dir: ""
+  # File extensions to process
+  extensions: [".avi", ".mkv", ".mp4", ".ts", ".mov"]
+  # Recurse into subdirectories (seasons)
+  recursive: true
+
+# ── Output ───────────────────────────────────────────────────────────────────
+output:
+  # Output directory (override on CLI with --output-dir)
+  dest_dir: ""
+  # Container format for output files
+  format: mkv
+  # Skip if output already exists (true = safe default)
+  overwrite: false
+
+# ── Pipeline stage enables ────────────────────────────────────────────────────
+pipeline:
+  preprocessing: true       # deblock + denoise before SR
+  super_resolution: true    # Main upscaling stage
+  face_restoration: false   # Phase 3 — CodeFormer/GFPGAN (off by default)
+  interpolation: false      # Phase 4 — RIFE FPS interpolation (off by default)
+
+# ── Preprocessing ─────────────────────────────────────────────────────────────
+preprocessing:
+  deblock: true
+  denoise: true
+  # hqdn3d luma spatial strength: 1 (subtle) to 10 (aggressive)
+  # 3 is a good default for DVD XviD rips
+  denoise_strength: 3
+
+# ── Super-resolution ──────────────────────────────────────────────────────────
+super_resolution:
+  # Model to use. Options:
+  #   realesrgan_x4plus       (best for live action)
+  #   realesrgan_x4plus_anime (for animated content)
+  #   realesrgan_x2plus       (gentler, for higher-res sources)
+  model: realesrgan_x4plus
+  scale: 4
+  # tile_size: "auto" queries VRAM and picks optimal size
+  # Manual: 256, 512, 1024 (larger = faster but more VRAM)
+  tile_size: auto
+  tile_pad: 10
+  # FP16 half precision: strongly recommended on RTX A6000
+  half_precision: true
+
+# ── Output resolution ─────────────────────────────────────────────────────────
+output_resolution:
+  # Target: 1080p | 4k | 720p | native (keep SR output size)
+  target: 1080p
+  # Downscale method when SR output is larger than target
+  method: lanczos
+
+# ── Encoding ─────────────────────────────────────────────────────────────────
+encoding:
+  # Codec: libx265 (HEVC, better compression) or libx264 (wider compat)
+  codec: libx265
+  # CRF: 18=high quality, 20=balanced, 23=fast. Lower = larger file.
+  crf: 18
+  # ffmpeg preset: ultrafast|superfast|veryfast|faster|fast|medium|slow|veryslow
+  preset: slow
+  pixel_format: yuv420p
+  # Audio: "copy" = pass through original without re-encoding
+  audio_codec: copy
+  # Which audio track to copy (0-based index)
+  audio_track: 0
+
+# ── GPU ───────────────────────────────────────────────────────────────────────
+gpu:
+  device_id: 0
+  # Max VRAM to use (MB). RTX A6000 has 48768 MB — leave some headroom.
+  max_vram_mb: 44000
+
+# ── Batch processing ──────────────────────────────────────────────────────────
+batch:
+  # Number of parallel episode workers (1 = serial, GPU bottleneck anyway)
+  workers: 1
+  # Temp frames directory. Each episode gets a subdirectory here.
+  temp_dir: /tmp/video-upscaler
+  # Keep extracted frames after successful encode (false = save disk space)
+  keep_frames: false
+  # Log directory for per-episode and batch logs
+  log_dir: /logs
+
+# ── Paths ─────────────────────────────────────────────────────────────────────
+# Override these in docker-compose environment or CLI
+weights_dir: /weights
+
+# ── Logging ───────────────────────────────────────────────────────────────────
+log_level: INFO

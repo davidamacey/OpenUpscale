@@ -1,0 +1,27 @@
+# Quality preset: maximum output quality
+# Use for: final production runs of your favorite shows.
+# Slowest option — roughly 2x slower than balanced.
+
+pipeline:
+  preprocessing: true
+
+preprocessing:
+  deblock: true
+  denoise: true
+  denoise_strength: 4    # Slightly more aggressive denoise
+
+super_resolution:
+  model: realesrgan_x4plus
+  tile_size: 1024        # Explicit large tile for max quality
+  tile_pad: 16           # More padding reduces seam artifacts at tile boundaries
+  half_precision: true
+
+output_resolution:
+  target: 1080p
+  method: lanczos
+
+encoding:
+  crf: 18               # High quality HEVC
+  preset: veryslow      # Best compression efficiency
+
+log_level: INFO

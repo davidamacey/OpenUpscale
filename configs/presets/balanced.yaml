@@ -1,0 +1,22 @@
+# Balanced preset: good quality with reasonable throughput
+# Use for: bulk processing the library after validation.
+# Recommended starting point for production runs.
+
+pipeline:
+  preprocessing: true
+
+preprocessing:
+  deblock: true
+  denoise: true
+  denoise_strength: 3
+
+super_resolution:
+  model: realesrgan_x4plus
+  tile_size: auto
+  half_precision: true
+
+encoding:
+  crf: 20               # Slightly higher than quality preset — good tradeoff
+  preset: slow
+
+log_level: INFO

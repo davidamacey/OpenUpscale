@@ -1,0 +1,17 @@
+# Fast preset: prioritize throughput over quality
+# Use for: testing, quick previews, or when processing a large backlog quickly.
+# ~2-3x faster than balanced. Slightly larger files than quality preset.
+
+pipeline:
+  preprocessing: false    # Skip denoise for speed
+
+super_resolution:
+  model: realesrgan_x4plus
+  tile_size: 1024
+  half_precision: true
+
+encoding:
+  crf: 23               # Higher CRF = smaller file, lower quality
+  preset: medium        # Faster encoding
+
+log_level: INFO
