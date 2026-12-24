@@ -35,8 +35,7 @@ jobs:
       - name: Install pre-commit and the project tools the hooks run from the venv
         run: |
           python -m venv .venv
-          .venv/bin/pip install pre-commit ruff
-          .venv/bin/pip install pytest
+          .venv/bin/pip install -r requirements-dev.txt
       - name: Commit-stage hooks on all files
         run: .venv/bin/pre-commit run --all-files --show-diff-on-failure
       - name: Push-stage hooks on all files
@@ -44,5 +43,4 @@ jobs:
       - name: Tests (no GPU needed)
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
-          .venv/bin/pip install pytest
           .venv/bin/pytest

@@ -1,6 +1,7 @@
 # OpenUpscale
 
-Upscale old SD video. Entry point: `openupscale.sh` (bash); tests in `tests/` (pytest, no GPU needed).
+Upscale old SD video. Entry point: `openupscale.sh` (bash, with `scripts/motion.sh` and `scripts/compare.sh`); tests in
+`tests/` (pytest, no GPU needed). How to test and compare: `docs/testing.md`.
 
 - `legacy/` is the earlier attempts, unmaintained and outside the gates. Do not extend it; lift code out instead.
 - `third_party/` is imported as delivered (the restoration lab kit). Lift code out instead of editing it.

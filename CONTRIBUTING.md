@@ -1,7 +1,7 @@
 # Contributing
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install pre-commit ruff pytest
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/pre-commit install
 .venv/bin/pytest
 ```

@@ -14,16 +14,17 @@ and `ffmpeg`.
 ```bash
 ./openupscale.sh setup                              # checks the machine, pulls the engine
 ./openupscale.sh preview "episode.avi"              # 30 s sample and a side-by-side picture
+./openupscale.sh compare "episode.avi"              # blind test of the engines
 ./openupscale.sh upscale "episode.avi"              # one file, 1080p
 ./openupscale.sh upscale "My Show/" -o /path/out    # a whole folder; rerun to resume
 ```
 
-Run `./openupscale.sh help` for all options (`--height`, `--gpu`, `--deinterlace`, `--quality`, `--model`).
+Run `./openupscale.sh help` for all options (`--height`, `--gpu`, `--motion`, `--quality`, `--model`).
 
 ## What it does
 
 - Keeps the picture's shape (4:3 becomes 1440x1080, with no black bars baked in).
-- Detects interlaced video and deinterlaces it first.
+- Restores how frames were stored: inverse telecine for film, field-rate deinterlacing for interlaced video.
 - Copies audio and subtitles unchanged.
 - Never modifies source files, and refuses to write inside the source folder.
 - Writes each file completely before giving it its name, and skips finished files.
@@ -33,13 +34,13 @@ Run `./openupscale.sh help` for all options (`--height`, `--gpu`, `--deinterlace
 - Preview before a long run. The default model was made for animation: on live action it sharpens edges and
   removes noise, but can make skin, wood and fabric look smooth or painted and can distort small text.
 - It is not quick: a 30 s 640x480 sample took about 3 minutes on an RTX A6000 that other jobs were also using.
-- **Known limit with interlaced sources:** film transferred to video (telecine) is deinterlaced instead of
-  inverse telecined, and true interlaced video comes out at half its motion rate. Fix planned: [plan](docs/plan.md).
+- Motion detection is automatic but not infallible. Check `info` and a preview; override with `--motion`.
 
 ## Documentation
 
 | Doc | What |
 | --- | --- |
+| [docs/testing.md](docs/testing.md) | tests, GPU check and engine comparison |
 | [docs/plan.md](docs/plan.md) | model bake-off and library plan |
 | [docs/design/app_plan.md](docs/design/app_plan.md) | planned web app |
 | [docs/research/review-2026-12-24.md](docs/research/review-2026-12-24.md) | review of the restoration report and lab kit |
