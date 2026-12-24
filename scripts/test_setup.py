@@ -203,7 +203,7 @@ def run_all_checks(verbose: bool = False, check_nas: bool = False) -> bool:
 
 def main() -> None:
     import argparse
-    parser = argparse.ArgumentParser(description="Verify video-upscaler environment")
+    parser = argparse.ArgumentParser(description="Verify openupscale environment")
     parser.add_argument("--verbose", "-v", action="store_true")
     parser.add_argument("--check-nas", action="store_true", help="Also probe NAS mount")
     args = parser.parse_args()

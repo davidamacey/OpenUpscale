@@ -350,7 +350,7 @@ class FrameEncoder:
             "-map", "0:v:0",
             "-map", f"1:a:{self.audio_track}",
             "-c:a", "copy",
-            "-metadata", "comment=Upscaled by video-upscaler (optimized pipeline)",
+            "-metadata", "comment=Upscaled by openupscale (optimized pipeline)",
             str(self.output_path),
         ]
         return cmd

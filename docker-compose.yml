@@ -1,4 +1,4 @@
-name: video-upscaler
+name: openupscale
 
 # ── Shared GPU configuration ────────────────────────────────────────────────
 x-gpu-config: &gpu-config
@@ -21,7 +21,7 @@ x-volume-mounts: &volume-mounts
     - ${LOG_DIR:-./logs}:/logs:rw
     # Temp frames — can be large (up to ~30 GB per episode)
     # Use a fast local disk, not NAS
-    - ${TEMP_DIR:-/tmp/video-upscaler}:/tmp/video-upscaler:rw
+    - ${TEMP_DIR:-/tmp/openupscale}:/tmp/openupscale:rw
     # Project code (mounted for development; remove for production image)
     - .:/app:ro
 
@@ -33,15 +33,15 @@ services:
       context: .
       dockerfile: Dockerfile
       target: runtime
-    image: davidamacey/video-upscaler:latest
-    container_name: video-upscaler
+    image: davidamacey/openupscale:latest
+    container_name: openupscale
     <<: [*gpu-config, *volume-mounts]
     working_dir: /app
     environment:
       WEIGHTS_DIR: /weights
       OUTPUT_DIR: /output
       LOG_DIR: /logs
-      TEMP_DIR: /tmp/video-upscaler
+      TEMP_DIR: /tmp/openupscale
       PYTHONPATH: /app
     # Interactive by default — use scripts/ wrappers to run specific commands
     stdin_open: true
@@ -63,8 +63,8 @@ services:
 
   # ── Model downloader (one-shot service) ──────────────────────────────────
   download-models:
-    image: davidamacey/video-upscaler:latest
-    container_name: video-upscaler-download
+    image: davidamacey/openupscale:latest
+    container_name: openupscale-download
     <<: [*gpu-config, *volume-mounts]
     working_dir: /app
     environment:
@@ -75,8 +75,8 @@ services:
 
   # ── Setup verification (one-shot) ────────────────────────────────────────
   verify:
-    image: davidamacey/video-upscaler:latest
-    container_name: video-upscaler-verify
+    image: davidamacey/openupscale:latest
+    container_name: openupscale-verify
     <<: [*gpu-config, *volume-mounts]
     working_dir: /app
     environment:
@@ -93,4 +93,4 @@ volumes:
       type: none
       o: bind
       # Override with WEIGHTS_HOST_DIR env var, or use Docker's default location
-      device: ${WEIGHTS_HOST_DIR:-/path/to/repos/video-upscaler/weights}
+      device: ${WEIGHTS_HOST_DIR:-./weights}

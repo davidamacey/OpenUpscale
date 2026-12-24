@@ -1,9 +1,9 @@
-# video-upscaler Dockerfile
+# openupscale Dockerfile
 # Multi-stage build: builder stage installs Python deps, final stage is lean runtime.
 #
 # Base: NVIDIA CUDA 12.4 with cuDNN 9 (devel needed for basicsr CUDA compilation)
 # GPU: Requires NVIDIA Container Toolkit on the host
-# Published: docker.io/davidamacey/video-upscaler
+# Published: docker.io/davidamacey/openupscale
 
 ARG CUDA_VERSION=12.4.1
 ARG UBUNTU_VERSION=22.04
@@ -67,7 +67,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     # Weights and working directories
     WEIGHTS_DIR=/weights \
     OUTPUT_DIR=/output \
-    TEMP_DIR=/tmp/video-upscaler \
+    TEMP_DIR=/tmp/openupscale \
     LOG_DIR=/logs
 
 # Runtime system dependencies
@@ -105,7 +105,7 @@ p.write_text(t); \
 print('Patched basicsr degradations.py')"
 
 # Create runtime directories
-RUN mkdir -p /weights /output /logs /tmp/video-upscaler /app
+RUN mkdir -p /weights /output /logs /tmp/openupscale /app
 
 # Copy application code
 WORKDIR /app
@@ -118,7 +118,7 @@ RUN chmod +x scripts/*.py process.py batch_process.py
 # Note: GPU access requires the user to be in the 'video' group or similar;
 # on most NVIDIA Container Toolkit setups, group 'render' and 'video' are needed.
 RUN groupadd -r upscaler && useradd -r -g upscaler -s /bin/bash upscaler \
-    && chown -R upscaler:upscaler /output /logs /tmp/video-upscaler
+    && chown -R upscaler:upscaler /output /logs /tmp/openupscale
 
 # Volumes
 # /input      — source NAS (bind-mounted read-only)
@@ -136,8 +136,8 @@ HEALTHCHECK --interval=60s --timeout=30s --retries=3 \
     CMD python3 -c "import torch; assert torch.cuda.is_available(), 'CUDA not available'" \
     || exit 1
 
-LABEL org.opencontainers.image.title="video-upscaler" \
+LABEL org.opencontainers.image.title="openupscale" \
       org.opencontainers.image.description="GPU-accelerated batch video upscaling pipeline (Real-ESRGAN)" \
       org.opencontainers.image.authors="davidamacey" \
-      org.opencontainers.image.source="https://github.com/davidamacey/video-upscaler" \
+      org.opencontainers.image.source="https://github.com/davidamacey/openupscale" \
       org.opencontainers.image.version="0.1.0"

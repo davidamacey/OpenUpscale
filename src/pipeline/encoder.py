@@ -142,7 +142,7 @@ class VideoEncoder(PipelineStage):
 
         # Metadata
         cmd += [
-            "-metadata", "comment=Upscaled by video-upscaler (Real-ESRGAN)",
+            "-metadata", "comment=Upscaled by openupscale (Real-ESRGAN)",
         ]
 
         cmd.append(str(self.output_path))

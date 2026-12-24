@@ -45,7 +45,7 @@ class BatchProcessor:
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
         batch_cfg = config.get("batch", {})
-        self.temp_root = Path(batch_cfg.get("temp_dir", "/tmp/video-upscaler"))
+        self.temp_root = Path(batch_cfg.get("temp_dir", "/tmp/openupscale"))
         self.keep_frames = batch_cfg.get("keep_frames", False)
         self.log_dir = Path(batch_cfg.get("log_dir", "logs"))
 

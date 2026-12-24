@@ -1,4 +1,4 @@
-# Default configuration for video-upscaler
+# Default configuration for openupscale
 # All settings here are the base; presets and show configs override specific keys.
 
 # ── Input ────────────────────────────────────────────────────────────────────
@@ -81,7 +81,7 @@ batch:
   # Number of parallel episode workers (1 = serial, GPU bottleneck anyway)
   workers: 1
   # Temp frames directory. Each episode gets a subdirectory here.
-  temp_dir: /tmp/video-upscaler
+  temp_dir: /tmp/openupscale
   # Keep extracted frames after successful encode (false = save disk space)
   keep_frames: false
   # Log directory for per-episode and batch logs

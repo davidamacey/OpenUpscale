@@ -41,7 +41,7 @@ if [ "$SKIP_BUILD" = false ]; then
     echo
     echo "[2/4] Building Docker image..."
     docker compose build upscaler
-    echo "Image built: davidamacey/video-upscaler:latest"
+    echo "Image built: davidamacey/openupscale:latest"
 else
     echo "[2/4] Skipping Docker build (--skip-build)"
 fi

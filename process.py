@@ -228,7 +228,7 @@ def main(
     import tempfile
     from src.batch.episode_runner import run_episode_pipeline
 
-    temp_dir = Path(cfg.get("batch", {}).get("temp_dir", "/tmp/video-upscaler"))
+    temp_dir = Path(cfg.get("batch", {}).get("temp_dir", "/tmp/openupscale"))
     ep_temp = temp_dir / f"single_{input.stem[:40]}"
 
     try:

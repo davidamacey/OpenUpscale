@@ -62,7 +62,7 @@ Audio: MP3, 48 kHz stereo, 128–165 kbps. Some episodes have multiple audio tra
 ## Project Structure
 
 ```
-video-upscaler/
+openupscale/
 ├── process.py              # Single episode CLI
 ├── batch_process.py        # Batch processing CLI
 ├── requirements.txt
