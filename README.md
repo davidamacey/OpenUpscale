@@ -40,11 +40,14 @@ Run `./openupscale.sh help` for all options (`--height`, `--gpu`, `--motion`, `-
 
 | Doc | What |
 | --- | --- |
+| [docs/library.md](docs/library.md) | what is in the library and what is worth upscaling |
+| [docs/models.md](docs/models.md) | models, containers and scripts on hand |
 | [docs/testing.md](docs/testing.md) | tests, GPU check and engine comparison |
 | [docs/plan.md](docs/plan.md) | model bake-off and library plan |
 | [docs/design/app_plan.md](docs/design/app_plan.md) | planned web app |
 | [docs/research/review-2026-12-24.md](docs/research/review-2026-12-24.md) | review of the restoration report and lab kit |
 | [docs/research/openprocessor-tv-restoration.md](docs/research/openprocessor-tv-restoration.md) | restoration research and plan |
+| [docs/research/nvidia.md](docs/research/nvidia.md) | NVIDIA options; why DLSS does not apply |
 | [docs/research/market-2026-12.md](docs/research/market-2026-12.md) | models and tools, with sources |
 | [docs/existing-work.md](docs/existing-work.md) | where the earlier attempts came from |
 | [legacy/](legacy/) | the two earlier attempts, kept for reference, unmaintained |

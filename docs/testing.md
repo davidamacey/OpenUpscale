@@ -1,5 +1,13 @@
 # Testing and comparing
 
+## Inventory
+
+```bash
+scripts/inventory.py tv=/path/to/tv movies=/path/to/movies --summary docs/library-inventory.md
+```
+
+Reads headers only; about two minutes for 4,600 files over the network.
+
 ## Without a GPU
 
 ```bash
@@ -48,5 +56,6 @@ The wider 24-clip method and blind-review sheets are in `third_party/tv-restorat
 
 Add its name to `check_model` in `openupscale.sh`, run it in `upscale_one` so that it turns `$source` into
 `$picture`, and add it to `gpu_smoke.sh`. Candidates, none integrated yet: `2xLiveActionV1_SPAN` and
-`RealESRGAN_x2plus` through [trtvideo](https://github.com/egor-fedorov/trtvideo), SeedVR2, FlashVSR. See
+`RealESRGAN_x2plus` through [trtvideo](https://github.com/egor-fedorov/trtvideo), SeedVR2, FlashVSR,
+NVIDIA Video Super Resolution ([notes](research/nvidia.md)). See
 [the review](research/review-2026-12-24.md).

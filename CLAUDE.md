@@ -4,6 +4,7 @@ Upscale old SD video. Entry point: `openupscale.sh` (bash, with `scripts/motion.
 `tests/` (pytest, no GPU needed). How to test and compare: `docs/testing.md`.
 
 - `legacy/` is the earlier attempts, unmaintained and outside the gates. Do not extend it; lift code out instead.
+- Media inventory: `scripts/inventory.py`; findings in `docs/library.md`.
 - `third_party/` is imported as delivered (the restoration lab kit). Lift code out instead of editing it.
 - `results/`, `output/`, `weights/` are local and ignored.
 - Source media is read-only. The owner's TV library is `/media/tv`: never write there.
