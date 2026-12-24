@@ -1,0 +1,50 @@
+# Model weights (large files — download separately)
+weights/
+*.pth
+*.onnx
+*.pkl
+
+# Temporary frame storage (can be tens of GB per episode)
+temp/
+/tmp/video-upscaler/
+
+# Output videos (store elsewhere)
+output/
+
+# Logs
+logs/
+*.log
+
+# Progress databases
+batch_progress.db
+*.db
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments (not used — Docker-first)
+.venv/
+venv/
+env/
+
+# Environment overrides
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+.docker/

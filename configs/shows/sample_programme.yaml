@@ -1,0 +1,59 @@
+# Sample Programme — show-specific configuration
+#
+# Source: /media/tv/Sample Programme/  (READ ONLY — DO NOT MODIFY)
+# 203 episodes, 8 seasons, all .avi (XviD MPEG-4), ~34.9 GB total
+#
+# Resolution varies by season:
+#   S01-S03: 432x320 – 496x368   → 4x SR → ~1728x1280 → scale to 1920x1080
+#   S04-S05: 512x384              → 4x SR → 2048x1536  → scale to 1920x1080
+#   S06-S08: 640x480              → 4x SR → 2560x1920  → scale to 1920x1080
+#
+# Audio: MP3 48kHz stereo, 128-165 kbps — always copy, never re-encode.
+# Duration: 22-24 min/episode @ 29.97fps ≈ 39,000–43,000 frames per episode.
+# Naming conventions handled by episode_parser.py (3 different formats).
+
+input:
+  source_dir: /media/tv/Sample Programme
+  extensions: [".avi"]
+  recursive: true
+
+output:
+  format: mkv
+  overwrite: false
+
+output_resolution:
+  target: 1080p
+  method: lanczos
+
+# Use balanced preset settings as base
+pipeline:
+  preprocessing: true
+  super_resolution: true
+  face_restoration: false  # Enable in Phase 3 for Tim Allen / cast faces
+  interpolation: false
+
+preprocessing:
+  deblock: true
+  denoise: true
+  # XviD at ~800 kbps produces noticeable mosquito noise — strength 3 is safe
+  denoise_strength: 3
+
+super_resolution:
+  model: realesrgan_x4plus
+  scale: 4
+  tile_size: auto
+  half_precision: true
+
+encoding:
+  codec: libx265
+  crf: 20
+  preset: slow
+  audio_codec: copy
+  audio_track: 0   # Main stereo track
+
+# Recommended first test:
+# python process.py \
+#   --input "/media/tv/Sample Programme/Sample Programme Season 7/S7E18 - Episode Title.avi" \
+#   --output-dir /output/sample_programme \
+#   --config configs/shows/sample_programme.yaml \
+#   --preset balanced

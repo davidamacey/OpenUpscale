@@ -1,0 +1,41 @@
+name: video2x
+
+# Separate compose file for Video2X bulk processing.
+# Does not interfere with the custom pipeline in docker-compose.yml.
+#
+# Usage:
+#   docker compose -f docker-compose.video2x.yml run --rm video2x <args>
+#
+# Or use the wrapper scripts:
+#   bash scripts/test_single.sh      # test one episode
+#   bash scripts/batch_upscale.sh    # process all seasons
+#   bash scripts/check_progress.sh  # show progress
+
+services:
+  video2x:
+    image: ghcr.io/k4yt3x/video2x:6.4.0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ['0']
+              capabilities: [gpu]
+    environment:
+      # Expose only GPU 0 (RTX A6000 48 GB) to the container.
+      # Video2X uses Vulkan/ncnn — NVIDIA_VISIBLE_DEVICES controls which
+      # physical GPU the Vulkan ICD sees as device index 0 inside the container.
+      NVIDIA_VISIBLE_DEVICES: "0"
+      NVIDIA_DRIVER_CAPABILITIES: "video,compute,utility,graphics"
+    volumes:
+      # NAS source — READ ONLY
+      - /media/tv:/input:ro
+      # Output on NVMe for fast I/O
+      - ./output:/output:rw
+      # Scripts accessible inside container
+      - ./scripts:/scripts:ro
+    working_dir: /output
+    # No restart — each episode is a one-shot run
+    restart: "no"
+    # ipc host helps with shared memory for ncnn tile processing
+    ipc: host

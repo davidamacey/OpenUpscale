@@ -1,0 +1,49 @@
+# Video Upscaler — Python dependencies
+# Install with: pip install -r requirements.txt
+# Requires Python 3.11+, CUDA 11.8+ runtime
+
+# ── Core PyTorch (CUDA 12.4 build) ──────────────────────────────────────────
+# Install separately for your CUDA version:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+torch>=2.1.0
+torchvision>=0.16.0
+
+# ── Real-ESRGAN ───────────────────────────────────────────────────────────────
+basicsr>=1.4.2
+facexlib>=0.3.0
+gfpgan>=1.3.8
+realesrgan>=0.3.0
+
+# ── Video / image processing ──────────────────────────────────────────────────
+ffmpeg-python>=0.2.0         # Python bindings for ffmpeg
+opencv-python-headless>=4.8  # Frame reading/writing (headless = no GUI deps)
+Pillow>=10.0                 # Image I/O fallback
+imageio>=2.31                # Frame I/O utilities
+
+# ── Config and CLI ────────────────────────────────────────────────────────────
+PyYAML>=6.0                  # YAML config files
+click>=8.1                   # CLI argument parsing
+rich>=13.0                   # Pretty terminal output (progress, tables)
+tqdm>=4.66                   # Progress bars for frame processing
+
+# ── Progress tracking ─────────────────────────────────────────────────────────
+# SQLite is stdlib, no extra dep needed
+
+# ── Utilities ────────────────────────────────────────────────────────────────
+psutil>=5.9                  # CPU/RAM monitoring
+humanize>=4.8                # Human-readable sizes/durations
+natsort>=8.4                 # Natural sort for episode filenames (S7E18 before S7E9)
+colorlog>=6.7                # Colored log output
+
+# ── Testing ───────────────────────────────────────────────────────────────────
+pytest>=7.4
+pytest-timeout>=2.2
+
+# ── Phase 2+ (install when needed) ───────────────────────────────────────────
+# For RealBasicVSR / BasicVSR++:
+#   pip install mmcv-full mmedit
+# For CodeFormer (already pulled in via basicsr/facexlib above):
+#   weights downloaded separately via scripts/download_models.py
+# For RIFE:
+#   pip install rife-ncnn-vulkan-python
+#   or clone IFNet from: https://github.com/hzwer/Practical-RIFE

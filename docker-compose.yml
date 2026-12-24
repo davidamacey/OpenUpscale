@@ -1,0 +1,96 @@
+name: video-upscaler
+
+# ── Shared GPU configuration ────────────────────────────────────────────────
+x-gpu-config: &gpu-config
+  runtime: nvidia
+  environment:
+    NVIDIA_VISIBLE_DEVICES: "0"          # RTX 8000 is GPU 0
+    NVIDIA_DRIVER_CAPABILITIES: compute,video,utility
+    CUDA_VISIBLE_DEVICES: "0"
+    CUDA_DEVICE_ORDER: PCI_BUS_ID
+
+x-volume-mounts: &volume-mounts
+  volumes:
+    # NAS source — READ ONLY. Never write here.
+    - /media/tv:/media/tv:ro
+    # Output directory — where upscaled episodes go
+    - ${OUTPUT_DIR:-/output}:/output:rw
+    # Model weights — persisted between runs
+    - video_upscaler_weights:/weights:rw
+    # Processing logs
+    - ${LOG_DIR:-./logs}:/logs:rw
+    # Temp frames — can be large (up to ~30 GB per episode)
+    # Use a fast local disk, not NAS
+    - ${TEMP_DIR:-/tmp/video-upscaler}:/tmp/video-upscaler:rw
+    # Project code (mounted for development; remove for production image)
+    - .:/app:ro
+
+services:
+
+  # ── Main upscaler service ─────────────────────────────────────────────────
+  upscaler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: davidamacey/video-upscaler:latest
+    container_name: video-upscaler
+    <<: [*gpu-config, *volume-mounts]
+    working_dir: /app
+    environment:
+      WEIGHTS_DIR: /weights
+      OUTPUT_DIR: /output
+      LOG_DIR: /logs
+      TEMP_DIR: /tmp/video-upscaler
+      PYTHONPATH: /app
+    # Interactive by default — use scripts/ wrappers to run specific commands
+    stdin_open: true
+    tty: true
+    restart: "no"
+    # Resource limits
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+        limits:
+          # No CPU/RAM hard limits — let PyTorch and ffmpeg use what they need
+          memory: "60g"
+    # ipc: host is needed for shared memory between processes (PyTorch DataLoader)
+    ipc: host
+
+  # ── Model downloader (one-shot service) ──────────────────────────────────
+  download-models:
+    image: davidamacey/video-upscaler:latest
+    container_name: video-upscaler-download
+    <<: [*gpu-config, *volume-mounts]
+    working_dir: /app
+    environment:
+      WEIGHTS_DIR: /weights
+      PYTHONPATH: /app
+    command: python3 scripts/download_models.py --phase 1
+    restart: "no"
+
+  # ── Setup verification (one-shot) ────────────────────────────────────────
+  verify:
+    image: davidamacey/video-upscaler:latest
+    container_name: video-upscaler-verify
+    <<: [*gpu-config, *volume-mounts]
+    working_dir: /app
+    environment:
+      WEIGHTS_DIR: /weights
+      PYTHONPATH: /app
+    command: python3 scripts/test_setup.py --check-nas
+    restart: "no"
+
+volumes:
+  # Named volume for model weights — persists across container rebuilds
+  video_upscaler_weights:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      # Override with WEIGHTS_HOST_DIR env var, or use Docker's default location
+      device: ${WEIGHTS_HOST_DIR:-/path/to/repos/video-upscaler/weights}
