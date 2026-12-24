@@ -51,3 +51,5 @@ Thumbs.db
 
 # Local copies of earlier results (media, logs)
 results/
+.tmp/
+*.pyc

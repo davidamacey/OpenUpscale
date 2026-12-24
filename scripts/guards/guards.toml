@@ -1,0 +1,8 @@
+# Shared settings of the guards in scripts/guards/. Regexes are matched against repo-relative paths.
+[scope]
+# legacy/ is archived earlier work, kept unchanged and not maintained.
+exclude = ["^scripts/guards/", "^(vendor|third_party|node_modules)/", "^legacy/"]
+
+[docs_vs_code]
+# Environment variable prefixes docs may name; each must be read by code. Example: ["APP_"]
+env_prefixes = []

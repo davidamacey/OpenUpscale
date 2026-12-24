@@ -1,0 +1,10 @@
+# Test tiers. Every test file and every pytest marker belongs to one. A tier says what runs it and
+# what it needs, so a test with no tier is a failure and not a silent omission.
+# Split this tier (unit, integration, e2e, ...) as the suite grows. Globs: ** crosses directories.
+
+[tier.unit]
+description = "CLI tests: ffmpeg only, no GPU or Docker."
+runs = ".venv/bin/pytest"
+needs = ["ffmpeg"]
+paths = ["**/test_*.py", "tests/**"]
+markers = []
