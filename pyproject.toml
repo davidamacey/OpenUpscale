@@ -1,7 +1,7 @@
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["legacy"]
+extend-exclude = ["legacy", "third_party"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

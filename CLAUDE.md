@@ -3,6 +3,7 @@
 Upscale old SD video. Entry point: `openupscale.sh` (bash); tests in `tests/` (pytest, no GPU needed).
 
 - `legacy/` is the earlier attempts, unmaintained and outside the gates. Do not extend it; lift code out instead.
+- `third_party/` is imported as delivered (the restoration lab kit). Lift code out instead of editing it.
 - `results/`, `output/`, `weights/` are local and ignored.
 - Source media is read-only. The owner's TV library is `/media/tv`: never write there.
 - GPUs are shared: check `nvidia-smi` before a run, and book long runs over relay.

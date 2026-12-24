@@ -10,6 +10,8 @@ config:
 ignores:
   # Copied or historical notes, kept as written.
   - "legacy/**"
+  - "third_party/**"
+  - "docs/research/openprocessor-tv-restoration.md"
   - "docs/history/**"
   - "docs/related/**"
   - "docs/research/video2x-upscaling-research.md"

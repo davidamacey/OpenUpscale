@@ -33,7 +33,8 @@ Run `./openupscale.sh help` for all options (`--height`, `--gpu`, `--deinterlace
 - Preview before a long run. The default model was made for animation: on live action it sharpens edges and
   removes noise, but can make skin, wood and fabric look smooth or painted and can distort small text.
 - It is not quick: a 30 s 640x480 sample took about 3 minutes on an RTX A6000 that other jobs were also using.
-- Film transferred to video (telecine) is deinterlaced, not inverse telecined, for now.
+- **Known limit with interlaced sources:** film transferred to video (telecine) is deinterlaced instead of
+  inverse telecined, and true interlaced video comes out at half its motion rate. Fix planned: [plan](docs/plan.md).
 
 ## Documentation
 
@@ -41,6 +42,8 @@ Run `./openupscale.sh help` for all options (`--height`, `--gpu`, `--deinterlace
 | --- | --- |
 | [docs/plan.md](docs/plan.md) | model bake-off and library plan |
 | [docs/design/app_plan.md](docs/design/app_plan.md) | planned web app |
+| [docs/research/review-2026-12-24.md](docs/research/review-2026-12-24.md) | review of the restoration report and lab kit |
+| [docs/research/openprocessor-tv-restoration.md](docs/research/openprocessor-tv-restoration.md) | restoration research and plan |
 | [docs/research/market-2026-12.md](docs/research/market-2026-12.md) | models and tools, with sources |
 | [docs/existing-work.md](docs/existing-work.md) | where the earlier attempts came from |
 | [legacy/](legacy/) | the two earlier attempts, kept for reference, unmaintained |
