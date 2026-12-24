@@ -16,7 +16,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 LOG = logging.getLogger("inventory")
-VIDEO = {".avi", ".mkv", ".mp4", ".m4v", ".mov", ".mpg", ".mpeg", ".ts", ".vob", ".wmv", ".iso"}
+VIDEO = {
+    ".avi", ".mkv", ".mp4", ".m4v", ".mov", ".mpg", ".mpeg", ".ts", ".vob", ".wmv", ".iso",
+    ".3gp", ".mts", ".m2ts", ".dv", ".mod", ".tod", ".flv", ".asf", ".webm", ".m2v",
+}  # fmt: skip
 FIELDS = [
     "library", "title", "path", "container", "video", "width", "height", "sar", "fps",
     "field_order", "transfer", "audio", "audio_tracks", "subtitle_tracks", "minutes", "mbps",
