@@ -20,12 +20,14 @@ several FFmpeg images are also present.
 
 | Candidate | Best for | How it would run | Catch |
 | --- | --- | --- | --- |
-| [2xLiveActionV1_SPAN](https://openmodeldb.info/models/2x-LiveActionV1-SPAN) | live-action SD with compression damage | [trtvideo](https://github.com/egor-fedorov/trtvideo) | non-commercial or Apache, sources disagree; not for VHS; does not denoise |
-| [RealESRGAN_x2plus](https://github.com/xinntao/Real-ESRGAN) | general 2x control | trtvideo or PyTorch | heavy |
-| [Where On Earth](https://openmodeldb.info/models/2x-Where-On-Earth-Upscale-Small) | mixed DVD footage | PyTorch (Spandrel) | no ncnn build found |
-| [SeedVR2](https://github.com/ByteDance-Seed/SeedVR) | badly damaged, short pieces | its CLI or ComfyUI | slow |
+| [2xLiveActionV1_SPAN](https://openmodeldb.info/models/2x-LiveActionV1-SPAN) | live-action SD with compression damage | [Spandrel](https://github.com/chaiNNer-org/spandrel) (trtvideo later: one engine per frame size) | Apache-2.0 since 2026-07-31; not for VHS; does not denoise |
+| [RealESRGAN_x2plus](https://github.com/xinntao/Real-ESRGAN) | general 2x control | Spandrel | heavy |
+| [Where On Earth](https://openmodeldb.info/models/2x-Where-On-Earth-Upscale-Small) | mixed DVD footage | Spandrel | no ncnn build found |
+| [SeedVR2](https://github.com/ByteDance-Seed/SeedVR) | badly damaged, short pieces | native ComfyUI (v0.28.0 on) | slow |
 | [FlashVSR](https://github.com/OpenImagingLab/FlashVSR) | faster temporal restoration | own code | tested by its authors on other cards |
-| NVIDIA Video Super Resolution | fast bulk | `nvidia-vfx` | unverified on these cards ([notes](research/nvidia.md)) |
+| NVIDIA Video Super Resolution | fast bulk | `nvidia-vfx` | unverified on these cards; 360 lines recommended minimum ([notes](research/nvidia.md)) |
+
+Integration order, routes, weight links and licences: [research/models-2026-12.md](research/models-2026-12.md).
 
 ## Scripts
 
