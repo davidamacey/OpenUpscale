@@ -43,6 +43,7 @@ Run `./openupscale.sh help` for all options (`--height`, `--gpu`, `--motion`, `-
 | [docs/library.md](docs/library.md) | what is in the library and what is worth upscaling |
 | [docs/models.md](docs/models.md) | models, containers and scripts on hand |
 | [docs/roadmap.md](docs/roadmap.md) | what is next, in order |
+| [docs/personal-media.md](docs/personal-media.md) | home videos that could be upscaled |
 | [docs/testing.md](docs/testing.md) | tests, GPU check and engine comparison |
 | [docs/plan.md](docs/plan.md) | model bake-off and library plan |
 | [docs/design/app_plan.md](docs/design/app_plan.md) | planned web app |
