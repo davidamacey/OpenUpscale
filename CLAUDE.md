@@ -3,6 +3,9 @@
 Upscale old SD video. Entry point: `openupscale.sh` (bash, with `scripts/motion.sh` and `scripts/compare.sh`); tests in
 `tests/` (pytest, no GPU needed). How to test and compare: `docs/testing.md`.
 
+**Start here:** `docs/roadmap.md`. The audit (`docs/audit-2026-12-24.md`) has open defects; do not run a model
+comparison or batch before stage 1 is done. Home videos: `docs/personal-media.md`.
+
 - `legacy/` is the earlier attempts, unmaintained and outside the gates. Do not extend it; lift code out instead.
 - Media inventory: `scripts/inventory.py`; findings in `docs/library.md`.
 - `third_party/` is imported as delivered (the restoration lab kit). Lift code out instead of editing it.
