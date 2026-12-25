@@ -5,7 +5,7 @@
 # cmd_compare <file>: writes A.mkv, B.mkv, ..., sheet.png and key.csv (open key.csv last).
 cmd_compare() {
     # Set by openupscale.sh.
-    : "${models:?}" "${out_dir:?}" "${height:?}" "${seconds:?}" "${start:?}" "${dry_run:?}"
+    : "${models:?}" "${out_dir:?}" "${height:?}" "${seconds:?}" "${start:?}" "${dry_run:?}" "${isolated_status:?}"
     local input=$1 dir list labels=(A B C D E F) i=0 m out began inputs=() graph=""
     [[ -f $input ]] || die "compare needs one video file"
     check_output_dir "$input"
@@ -20,13 +20,15 @@ cmd_compare() {
         return 0
     fi
     mkdir -p "$dir"
+    stop_on_signals
     echo "label,model,wall_seconds,bytes" > "$dir/key.csv"
     for m in "${list[@]}"; do
         out="$dir/${labels[i]}.mkv"
         export model=$m
         began=$(date +%s)
         # Engine names are kept out of the console so the review stays blind.
-        (upscale_one "$input" "$out") > "$dir/${labels[i]}.log" 2>&1 || die "run failed, see $dir/${labels[i]}.log"
+        upscale_isolated "$input" "$out" > "$dir/${labels[i]}.log" 2>&1
+        ((isolated_status == 0)) || die "run failed, see $dir/${labels[i]}.log"
         echo "${labels[i]},$m,$(($(date +%s) - began)),$(stat -c %s "$out")" >> "$dir/key.csv"
         echo "finished ${labels[i]}"
         inputs+=(-ss "$((seconds / 2))" -i "$out")

@@ -7,6 +7,14 @@
 # legacy/ is archived earlier work and third_party/ is imported as delivered; neither is edited here.
 exclude: ^(legacy|third_party)/
 repos:
+  - repo: local
+    hooks:
+      - id: pytest
+        name: pytest (no GPU needed)
+        entry: .venv/bin/pytest -q
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
   # Meta hooks: a hook that passes on zero files, or an exclude left behind after its files moved,
   # fails here instead of going unnoticed.
   - repo: meta

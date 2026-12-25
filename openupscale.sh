@@ -18,6 +18,7 @@ quality=20
 start=300
 length=0
 dry_run=0
+isolated_status=0 # set by upscale_isolated
 
 # shellcheck source=scripts/motion.sh
 source "$ROOT/scripts/motion.sh"
@@ -124,6 +125,24 @@ cmd_info() {
     echo "motion: ${found% *} (field order ${found#* })"
 }
 
+stop_on_signals() {
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+}
+
+# upscale_isolated <input> <output>: one file in a subshell, so a failure does not stop the caller.
+# The result is left in isolated_status. Never call upscale_one or this under if, ! or ||:
+# bash then ignores every failure inside it.
+upscale_isolated() {
+    set +e
+    (
+        set -e
+        upscale_one "$@"
+    )
+    isolated_status=$?
+    set -e
+}
+
 # upscale_one <input> <output>
 upscale_one() {
     local in=$1 out=$2 h w s pre=() enc found filter
@@ -143,6 +162,8 @@ upscale_one() {
     # Global, so the EXIT trap can still see it.
     work=$(mktemp -d "$(dirname "$out")/.work.XXXXXX")
     trap 'rm -rf -- "$work"' EXIT
+    # An interrupted ffmpeg or engine can still exit 0, so stop here rather than publish its output.
+    stop_on_signals
 
     found=$(resolve_motion "$in")
     filter=$(motion_filter "${found% *}" "${found#* }") || die "unknown motion mode: ${found% *}"
@@ -199,12 +220,13 @@ cmd_upscale() {
         mapfile -d '' files < <(find "$input" -type f -regextype posix-extended -iregex ".*$VIDEO_RE" -print0 | sort -z)
     fi
     ((${#files[@]})) || die "no video files in $input"
+    stop_on_signals
     for f in "${files[@]}"; do
         if [[ -f $input ]]; then rel=$(basename "$f"); else rel=${f#"${input%/}"/}; fi
         rel="${rel%.*}.${height}p.mkv"
         ((dry_run)) || mkdir -p "$(dirname "$out_dir/$rel")"
-        # A subshell so one bad file does not stop the folder.
-        if ! (upscale_one "$f" "$out_dir/$rel"); then
+        upscale_isolated "$f" "$out_dir/$rel"
+        if ((isolated_status != 0)); then
             echo "failed: $f" >&2
             failed=$((failed + 1))
         fi

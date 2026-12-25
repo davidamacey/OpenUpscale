@@ -2,11 +2,13 @@
 
 ## Start here when the GPUs are free
 
-1. `nvidia-smi`, then `./openupscale.sh setup` and `scripts/gpu_smoke.sh 0`. The GPU path has not run since
-   motion handling was added, so fix anything this finds first.
-2. `./openupscale.sh compare` on one clip each from the clip set below; rank them before opening `key.csv`.
-3. Check colour against the source (SD to HD colour conversion is not handled explicitly yet).
-4. Run one full episode, then check length, audio sync, chapters and subtitles.
+Read [roadmap.md](roadmap.md) first: some open defects would spoil a comparison.
+
+1. `nvidia-smi`, then `./openupscale.sh setup` and `scripts/gpu_smoke.sh 0`. The GPU path has never run since
+   motion handling was added.
+2. Until motion detection is fixed, set `--motion` by hand for every title.
+3. `./openupscale.sh compare` on one clip each from the clip set below; rank them before opening `key.csv`.
+4. Run one full episode, then check length, audio sync, chapters and subtitles yourself.
 
 ## Inventory
 

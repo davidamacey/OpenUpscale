@@ -1,0 +1,123 @@
+"""A failed or interrupted run must never leave a finished-looking file. Needs ffmpeg only."""
+
+import os
+import signal
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "openupscale.sh"
+
+# Stands in for docker. $work, $in and $out are host paths taken from the real arguments.
+DOCKER_HEAD = """#!/usr/bin/env bash
+while (($#)); do
+    case $1 in
+        -v) work=${2%:/work} ;;
+        -i) in=$work${2#/work} ;;
+        -o) out=$work${2#/work} ;;
+    esac
+    shift
+done
+"""
+COPY = 'cp "$in" "$out"\n'
+FAIL_AFTER_PARTIAL_OUTPUT = 'cp "$in" "$out"\nexit 1\n'
+# ffmpeg and video2x close their file and can exit 0 when interrupted.
+SWALLOW_INTERRUPT = """echo run >> "$MARKER"
+trap 'cp "$in" "$out"; exit 0' INT
+for _ in {1..100}; do sleep 0.1; done
+cp "$in" "$out"
+"""
+PAINT_BLACK = (
+    'ffmpeg -nostdin -v error -i "$in" -vf scale=iw*2:ih*2,drawbox=color=black:t=fill '
+    '-c:v libx264 "$out"\n'
+)
+
+
+def clip(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+         "testsrc=size=320x240:rate=25:duration=1", "-c:v", "mpeg4", str(path)],
+        check=True,
+    )  # fmt: skip
+    return path
+
+
+def environment(tmp_path: Path, body: str) -> dict[str, str]:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, text in {"docker": DOCKER_HEAD + body, "nvidia-smi": "#!/bin/sh\n"}.items():
+        (bin_dir / name).write_text(text)
+        (bin_dir / name).chmod(0o755)
+    return {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "OPENUPSCALE_ENCODER": "x265",
+        "MARKER": str(tmp_path / "marker"),
+    }
+
+
+def run(env: dict[str, str], *args: object) -> subprocess.CompletedProcess[str]:
+    command = [str(a) for a in args]
+    return subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+
+
+def upscale_args(source: Path, out: Path) -> list[object]:
+    return [SCRIPT, "upscale", source, "-o", out, "--height", "480", "--motion", "progressive"]
+
+
+def test_failed_engine_publishes_nothing(tmp_path: Path) -> None:
+    source = clip(tmp_path / "in" / "a.avi")
+    out = tmp_path / "out"
+    result = run(environment(tmp_path, FAIL_AFTER_PARTIAL_OUTPUT), *upscale_args(source, out))
+    assert result.returncode != 0
+    assert "failed:" in result.stderr
+    assert list(out.iterdir()) == []
+
+
+def test_one_bad_file_does_not_stop_the_folder(tmp_path: Path) -> None:
+    clip(tmp_path / "in" / "b.avi")
+    (tmp_path / "in" / "a.avi").write_text("not a video")
+    out = tmp_path / "out"
+    result = run(environment(tmp_path, COPY), *upscale_args(tmp_path / "in", out))
+    assert result.returncode != 0
+    assert "1 of 2 files failed" in result.stderr
+    assert [p.name for p in out.iterdir()] == ["b.480p.mkv"]
+
+
+def test_interrupt_publishes_nothing_and_stops_the_folder(tmp_path: Path) -> None:
+    clip(tmp_path / "in" / "a.avi")
+    clip(tmp_path / "in" / "b.avi")
+    out, marker = tmp_path / "out", tmp_path / "marker"
+    env = environment(tmp_path, SWALLOW_INTERRUPT)
+    command = [str(a) for a in upscale_args(tmp_path / "in", out)]
+    with subprocess.Popen(command, env=env, start_new_session=True) as process:
+        deadline = time.monotonic() + 30
+        while not marker.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert marker.exists(), "the engine never started"
+        os.killpg(process.pid, signal.SIGINT)
+        assert process.wait(timeout=30) != 0
+    assert marker.read_text().split() == ["run"]
+    assert list(out.iterdir()) == []
+
+
+def test_compare_reports_a_failed_engine(tmp_path: Path) -> None:
+    source = clip(tmp_path / "in" / "a.avi")
+    env = environment(tmp_path, FAIL_AFTER_PARTIAL_OUTPUT)
+    result = run(env, SCRIPT, "compare", source, "-o", tmp_path / "out", "--start", "0",
+                 "--seconds", "1", "--models", "realesr-animevideov3,realesr-animevideov3")  # fmt: skip
+    assert result.returncode != 0
+    assert "run failed, see" in result.stderr
+
+
+@pytest.mark.parametrize(("engine", "passes"), [(COPY, True), (PAINT_BLACK, False)])
+def test_gpu_smoke_accepts_a_picture_and_rejects_black(
+    tmp_path: Path, engine: str, passes: bool
+) -> None:
+    result = run(environment(tmp_path, engine), ROOT / "scripts" / "gpu_smoke.sh", "0")
+    assert (result.returncode == 0) is passes, result.stdout + result.stderr
+    assert ("ok   realesr-animevideov3" in result.stdout) is passes
