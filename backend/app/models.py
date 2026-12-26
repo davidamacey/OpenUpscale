@@ -1,0 +1,153 @@
+"""Database tables. Integer keys join rows; only public UUIDs leave the backend."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    func,
+    text,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+NAMING = {
+    "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_N_name)s",
+    "pk": "pk_%(table_name)s",
+}
+# SQLite (tests) only auto-numbers a column declared INTEGER.
+BigKey = BigInteger().with_variant(Integer, "sqlite")
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(naming_convention=NAMING)
+
+
+class Keyed:
+    id: Mapped[int] = mapped_column(BigKey, Identity(always=True), primary_key=True)
+
+
+class Public(Keyed):
+    public_id: Mapped[uuid.UUID] = mapped_column(Uuid, default=uuid.uuid4, unique=True)
+
+
+class Timed:
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now()
+    )
+
+
+class Round(Public, Timed, Base):
+    __tablename__ = "rounds"
+    # Startup recovery reads the rounds still rendering.
+    __table_args__ = (Index(None, "status", "id"),)
+
+    name: Mapped[str] = mapped_column(String(120))
+    source_kind: Mapped[str] = mapped_column(String(32))
+    held_out: Mapped[bool]
+    height: Mapped[int]
+    motion: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16))
+    clips: Mapped[list[Clip]] = relationship(order_by="Clip.position", cascade="all, delete-orphan")
+
+
+class Clip(Public, Base):
+    __tablename__ = "clips"
+    __table_args__ = (UniqueConstraint("round_id", "position"),)
+
+    round_id: Mapped[int] = mapped_column(BigKey, ForeignKey("rounds.id"))
+    position: Mapped[int]
+    root: Mapped[str] = mapped_column(String(32))
+    path: Mapped[str] = mapped_column(Text)
+    start_s: Mapped[float]
+    seconds: Mapped[int]
+    # Of the review copies; 0 until the excerpt is cut.
+    frame_rate: Mapped[float] = mapped_column(default=0.0)
+    outputs: Mapped[list[Output]] = relationship(
+        order_by="Output.label", cascade="all, delete-orphan"
+    )
+
+
+class Output(Public, Base):
+    __tablename__ = "outputs"
+    __table_args__ = (UniqueConstraint("clip_id", "label"),)
+
+    clip_id: Mapped[int] = mapped_column(BigKey, ForeignKey("clips.id"))
+    label: Mapped[str] = mapped_column(String(2))
+    engine: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    rank: Mapped[int | None]
+    severe: Mapped[bool | None]
+    note: Mapped[str | None] = mapped_column(String(500))
+
+
+class Job(Public, Timed, Base):
+    __tablename__ = "jobs"
+    __table_args__ = (
+        # Startup recovery reads jobs by status.
+        Index(None, "status", "id"),
+        # Two live jobs must never write the same file.
+        Index(
+            "uq_jobs_live_target",
+            "target",
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running')"),
+            sqlite_where=text("status IN ('queued', 'running')"),
+        ),
+    )
+
+    root: Mapped[str] = mapped_column(String(32))
+    path: Mapped[str] = mapped_column(Text)
+    engine: Mapped[str] = mapped_column(String(32))
+    height: Mapped[int]
+    motion: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    target: Mapped[str] = mapped_column(Text)
+    log: Mapped[str] = mapped_column(Text, default="")
+
+
+class Profile(Keyed, Base):
+    __tablename__ = "profiles"
+    __table_args__ = (Index(None, "round_id"),)
+
+    source_kind: Mapped[str] = mapped_column(String(32), unique=True)
+    engine: Mapped[str] = mapped_column(String(32))
+    round_id: Mapped[int | None] = mapped_column(BigKey, ForeignKey("rounds.id"))
+
+
+class TaskRun(Keyed, Base):
+    """Latest run of a background action: weight download or GPU smoke test."""
+
+    __tablename__ = "task_runs"
+
+    kind: Mapped[str] = mapped_column(String(16), unique=True)
+    status: Mapped[str] = mapped_column(String(16))
+    log: Mapped[str] = mapped_column(Text, default="")
+
+
+class WorkerState(Keyed, Base):
+    """What the GPU worker last reported: the API container has no GPU."""
+
+    __tablename__ = "worker_state"
+
+    name: Mapped[str] = mapped_column(String(32), unique=True)
+    gpus: Mapped[list] = mapped_column(JSON)
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

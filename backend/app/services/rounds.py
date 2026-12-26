@@ -1,0 +1,175 @@
+"""Blind rounds. Nothing that says which engine made an output leaves here before the scores."""
+
+from __future__ import annotations
+
+import random
+from pathlib import Path
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app import schemas
+from app.config import Settings
+from app.models import Clip, Output, Round
+from app.repositories import rounds as repo
+from app.services import engines, media, probe
+from app.services.dispatch import Dispatcher
+from app.services.errors import Conflict, Invalid, NotFound, Unavailable
+from app.services.wire import aware
+
+_SHUFFLE = random.SystemRandom()
+LABELS = "ABCDEF"
+
+
+def review_path(settings: Settings, round_id: UUID, output_id: UUID) -> Path:
+    """The browser's MP4 for an output. Named by id only."""
+    return settings.work_dir / "rounds" / str(round_id) / f"{output_id}.mp4"
+
+
+def create(
+    session: Session, settings: Settings, dispatcher: Dispatcher, request: schemas.RoundRequest
+) -> schemas.Round:
+    if len(set(request.engines)) != len(request.engines):
+        raise Invalid("each engine can be in a round only once")
+    engines.require_installed(settings, request.engines)
+    round_ = Round(
+        name=request.name,
+        source_kind=request.source_kind,
+        held_out=request.held_out,
+        height=request.height,
+        motion=request.motion,
+        status="rendering",
+    )
+    for position, clip in enumerate(request.clips):
+        source = media.resolve_video(settings, clip.root, clip.path)
+        if clip.start_s >= probe.media_info(source).duration_s:
+            raise Invalid(f"{clip.path} ends before {clip.start_s:g} s")
+        order = _SHUFFLE.sample(request.engines, len(request.engines))
+        round_.clips.append(
+            Clip(
+                position=position,
+                root=clip.root,
+                path=clip.path,
+                start_s=clip.start_s,
+                seconds=clip.seconds,
+                outputs=[Output(label=LABELS[i], engine=name) for i, name in enumerate(order)],
+            )
+        )
+    repo.add(session, round_)
+    session.commit()
+    try:
+        dispatcher.render_round(round_.public_id)
+    except Unavailable:
+        round_.status = "failed"
+        session.commit()
+        raise
+    return to_wire(round_)
+
+
+def get(session: Session, round_id: UUID) -> schemas.Round:
+    round_ = repo.get(session, round_id)
+    if round_ is None:
+        raise NotFound("no such round")
+    return to_wire(round_)
+
+
+def page(session: Session, cursor: UUID | None, limit: int) -> schemas.Page[schemas.RoundSummary]:
+    rows = repo.page(session, cursor, limit + 1)
+    items = [
+        schemas.RoundSummary(
+            id=row.public_id,
+            name=row.name,
+            source_kind=row.source_kind,
+            held_out=row.held_out,
+            status=row.status,
+            created_at=aware(row.created_at),
+        )
+        for row in rows[:limit]
+    ]
+    return schemas.Page[schemas.RoundSummary](
+        items=items, next_cursor=str(items[-1].id) if len(rows) > limit else None
+    )
+
+
+def score(session: Session, round_id: UUID, scores: schemas.Scores) -> schemas.Round:
+    """Save every output's score once; the round row is locked so only one save can win."""
+    round_ = repo.get(session, round_id, lock=True)
+    if round_ is None:
+        raise NotFound("no such round")
+    if round_.status != "ready":
+        raise Conflict(
+            "this round is already scored"
+            if round_.status == "scored"
+            else "this round is not ready to be scored"
+        )
+    outputs = {output.public_id: output for clip in round_.clips for output in clip.outputs}
+    given = {item.output_id: item for item in scores.scores}
+    if len(given) != len(scores.scores) or given.keys() != outputs.keys():
+        raise Invalid("score every output of the round exactly once")
+    for output_id, item in given.items():
+        output = outputs[output_id]
+        output.rank, output.severe, output.note = item.rank, item.severe, item.note
+    round_.status = "scored"
+    session.commit()
+    return to_wire(round_)
+
+
+def video_file(session: Session, settings: Settings, output_id: UUID) -> Path:
+    row = repo.output_for_video(session, output_id)
+    if row:
+        round_id, round_status, output_status = row
+        path = review_path(settings, round_id, output_id)
+        if round_status in ("ready", "scored") and output_status == "done" and path.is_file():
+            return path
+    raise NotFound("no video for this output")
+
+
+def _shown_status(round_: Round) -> str:
+    """One status for every output: which finished or failed first would hint at the engine."""
+    if round_.status in ("ready", "scored"):
+        return "done"
+    if round_.status == "failed":
+        return "failed"
+    started = any(o.status != "queued" for clip in round_.clips for o in clip.outputs)
+    return "running" if started else "queued"
+
+
+def to_wire(round_: Round) -> schemas.Round:
+    revealed = round_.status == "scored"
+    status = _shown_status(round_)
+    clips = [
+        schemas.Clip(
+            id=clip.public_id,
+            source=f"{clip.root}/{clip.path}",
+            start_s=clip.start_s,
+            seconds=clip.seconds,
+            frame_rate=clip.frame_rate,
+            outputs=[
+                schemas.Output(
+                    id=output.public_id,
+                    label=output.label,
+                    status=status,
+                    video_url=f"/api/outputs/{output.public_id}/video"
+                    if status == "done"
+                    else None,
+                    engine=output.engine if revealed else None,
+                    rank=output.rank if revealed else None,
+                    severe=output.severe if revealed else None,
+                    note=output.note if revealed else None,
+                )
+                for output in clip.outputs
+            ],
+        )
+        for clip in round_.clips
+    ]
+    return schemas.Round(
+        id=round_.public_id,
+        name=round_.name,
+        source_kind=round_.source_kind,
+        held_out=round_.held_out,
+        status=round_.status,
+        created_at=aware(round_.created_at),
+        height=round_.height,
+        motion=round_.motion,
+        clips=clips,
+    )

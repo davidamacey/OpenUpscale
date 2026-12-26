@@ -1,0 +1,1 @@
+"""OpenUpscale web app backend."""
