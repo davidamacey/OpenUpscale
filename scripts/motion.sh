@@ -5,16 +5,43 @@
 
 # A window counts as combed when more than this share of its frames are, in percent.
 COMBED_PERCENT=15
+# Film is recognised when more than this share of 5-frame cycles repeat a frame, in percent.
+CADENCE_PERCENT=60
 IDET_FRAMES=300
 
-# idet_counts <file> <start seconds> [filter before idet]  ->  "tff bff total"
+# idet_counts <file> <start seconds> [filter before idet]  ->  "tff bff undetermined total"
 idet_counts() {
     local report
     report=$(ffmpeg -nostdin -hide_banner -ss "$2" -i "$1" -map 0:v:0 -frames:v "$IDET_FRAMES" \
         -vf "${3:+$3,}idet" -an -sn -f null - 2>&1 | grep 'Multi frame detection' | tail -n 1)
     awk '{ sub(/.*detection:/, ""); gsub(/:/, ": "); for (i = 1; i < NF; i++) v[$i] = $(i + 1) }
-        END { t = v["TFF:"] + 0; b = v["BFF:"] + 0
-              printf "%d %d %d\n", t, b, t + b + v["Progressive:"] + v["Undetermined:"] }' <<< "$report"
+        END { t = v["TFF:"] + 0; b = v["BFF:"] + 0; u = v["Undetermined:"] + 0
+              printf "%d %d %d %d\n", t, b, u, t + b + v["Progressive:"] + u }' <<< "$report"
+}
+
+# cadence <file> <field order>  ->  succeeds when matched fields show film's repeated frame.
+# After fieldmatch, 3:2 pulldown repeats one frame at the same place in every 5 (the one decimate
+# drops). signalstats' YDIF is each frame's difference from the one before; a cycle counts when
+# that place differs less than half as much as the other four do on average.
+cadence() {
+    local start
+    for start in $(sample_starts "$1"); do
+        ffmpeg -nostdin -v error -ss "$start" -i "$1" -map 0:v:0 -frames:v "$IDET_FRAMES" \
+            -vf "fieldmatch=order=$2,signalstats,metadata=print:key=lavfi.signalstats.YDIF:file=-" \
+            -an -sn -f null - \
+            | awk -F= '/YDIF/ { v[n++] = $2 }
+                END { # the first frame has nothing before it, so cycles start at the second
+                    for (i = 1; i + 4 < n; i += 5) for (k = 0; k < 5; k++) s[k] += v[i + k]
+                    low = 0
+                    for (k = 1; k < 5; k++) if (s[k] < s[low]) low = k
+                    for (i = 1; i + 4 < n; i += 5) {
+                        others = -v[i + low]
+                        for (k = 0; k < 5; k++) others += v[i + k]
+                        repeats += v[i + low] * 8 < others
+                        cycles++
+                    }
+                    print repeats + 0, cycles + 0 }'
+    done | awk -v need="$CADENCE_PERCENT" '{ r += $1; c += $2 } END { exit !(c && r * 100 > c * need) }'
 }
 
 # Start times at 8, 50 and 92 percent of the file; just 0 for short files.
@@ -27,29 +54,39 @@ sample_starts() { # sample_starts <file>
 
 # detect_motion <file>  ->  "<mode> <parity>"
 detect_motion() {
-    local start t b n tff=0 bff=0 total=0 m_comb=0 m_total=0 parity=tff fps
+    local start t b u n order tff=0 bff=0 decided=0 left=0 m_total=0 parity=tff other=bff fps
     for start in $(sample_starts "$1"); do
-        read -r t b n <<< "$(idet_counts "$1" "$start")"
-        tff=$((tff + t)) bff=$((bff + b)) total=$((total + n))
+        read -r t b u n <<< "$(idet_counts "$1" "$start")"
+        tff=$((tff + t)) bff=$((bff + b)) decided=$((decided + n - u))
     done
-    ((bff > tff)) && parity=bff
-    if ((total == 0 || (tff + bff) * 100 <= total * COMBED_PERCENT)); then
+    ((bff > tff)) && parity=bff other=tff
+    # Film in NTSC video is told by its repeated frames, not by combing: compression noise makes
+    # idet call correctly matched fields combed, and can hide the combing before matching.
+    fps=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of default=nw=1:nk=1 "$1")
+    if awk -v r="$fps" 'BEGIN { split(r, a, "/"); f = a[2] ? a[1] / a[2] : a[1]
+        exit !(f > 29.9 && f < 30.1) }'; then
+        for order in "$parity" "$other"; do
+            if cadence "$1" "$order"; then
+                echo "ivtc $order"
+                return
+            fi
+        done
+    fi
+    # Frames idet cannot decide say nothing either way: the share is of those it can.
+    # Real interlacing also has one order: detail that idet flags both ways is just detail.
+    local major=$((tff > bff ? tff : bff)) minor=$((tff > bff ? bff : tff))
+    if ((decided == 0 || (tff + bff) * 100 <= decided * COMBED_PERCENT || major < 2 * minor)); then
         echo "progressive $parity"
         return
     fi
-    # Combed. If matching fields back together removes the combing, the pictures were never interlaced.
+    # Combed. Fields that only need matching come out clean. Combing of either parity counts, since
+    # matching interlaced fields can flip it, and so do frames idet cannot decide.
     for start in $(sample_starts "$1"); do
-        read -r t b n <<< "$(idet_counts "$1" "$start" "fieldmatch=order=$parity")"
-        m_comb=$((m_comb + t + b)) m_total=$((m_total + n))
+        read -r t b u n <<< "$(idet_counts "$1" "$start" "fieldmatch=order=$parity")"
+        left=$((left + t + b + u)) m_total=$((m_total + n))
     done
-    if ((m_comb * 100 > m_total * COMBED_PERCENT)); then
+    if ((left * 100 > m_total * COMBED_PERCENT)); then
         echo "bob $parity"
-        return
-    fi
-    fps=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of default=nw=1:nk=1 "$1")
-    if awk -F/ -v r="$fps" 'BEGIN { split(r, a, "/"); f = a[2] ? a[1] / a[2] : a[1]
-        exit !(f > 29.9 && f < 30.1) }'; then
-        echo "ivtc $parity"
     else
         echo "match $parity"
     fi

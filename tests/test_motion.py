@@ -53,6 +53,76 @@ def test_detects_how_frames_were_stored(tmp_path: Path, rate: str, vf: str, expe
     assert motion("detect_motion", source).split()[0] == expected
 
 
+# A rich texture that pans every frame; the library's lossy codecs add their own noise to it.
+# Seeded noise, so every run gets the same pictures.
+TEXTURE = (
+    "color=c=gray:s=400x150:r={rate},format=yuv420p,noise=c0_seed=7:c0s=100:c0f=u,"
+    "trim=end_frame=1,scale=1600:600:flags=bicubic,loop=loop=-1:size=1,setpts=N/({rate})/TB,"
+    "crop=720:480:x='mod(n*{speed},800)':y='mod(n*{speed}*2/3,100)'"
+)
+CODINGS = {
+    "xvid_1100k": ["-c:v", "mpeg4", "-b:v", "1100k"],
+    "xvid_q3": ["-c:v", "mpeg4", "-q:v", "3"],
+    "dvd_6m": ["-c:v", "mpeg2video", "-b:v", "6M", "-flags", "+ilme+ildct"],
+    "h264_crf20": ["-c:v", "libx264", "-preset", "fast", "-crf", "20"],
+}
+# how the frames were stored: source rate, filter, expected mode and parity
+STORED = {
+    "telecine_tff": ("24000/1001", "telecine=first_field=top:pattern=23", "ivtc tff"),
+    "telecine_bff": ("24000/1001", "telecine=first_field=bottom:pattern=23", "ivtc bff"),
+    "animation_on_twos": (
+        "12000/1001",
+        "fps=24000/1001,telecine=first_field=top:pattern=23",
+        "ivtc tff",
+    ),
+    "interlaced_tff": ("60000/1001", "tinterlace=mode=interleave_top", "bob tff"),
+    "interlaced_bff": ("60000/1001", "tinterlace=mode=interleave_bottom", "bob bff"),
+    "progressive": ("30000/1001", "null", "progressive"),
+}
+
+
+def lossy_clip(path: Path, stored: str, coding: str, speed: int, grain: bool = False) -> Path:
+    rate, vf, _ = STORED[stored]
+    noise = ",noise=alls=8:allf=t:all_seed=11" if grain else ""
+    if stored.startswith("interlaced"):
+        speed //= 2  # the same pan on screen: a field lasts half as long as a frame
+    source = TEXTURE.format(rate=rate, speed=speed) + noise
+    ffmpeg("-f", "lavfi", "-i", f"{source},{vf}", "-frames:v", 150, *CODINGS[coding], path)
+    return path
+
+
+@pytest.mark.parametrize("coding", CODINGS)
+@pytest.mark.parametrize("stored", STORED)
+@pytest.mark.parametrize(("speed", "grain"), [(2, False), (6, True)])
+def test_detects_lossy_clips(
+    tmp_path: Path, stored: str, coding: str, speed: int, grain: bool
+) -> None:
+    source = lossy_clip(tmp_path / "a.mkv", stored, coding, speed, grain)
+    found = motion("detect_motion", source)
+    expected = STORED[stored][2]
+    assert found.startswith(expected), found
+
+
+# On this pan idet cannot decide any frame after matching with the right field order.
+def test_interlaced_video_idet_cannot_judge_is_not_mistaken_for_film(tmp_path: Path) -> None:
+    source = lossy_clip(tmp_path / "a.mkv", "interlaced_tff", "xvid_q3", 8)
+    assert motion("detect_motion", source) == "bob tff"
+
+
+@pytest.mark.parametrize("rate", ["25", "30000/1001"])
+def test_shifted_fields_are_matched_without_dropping_frames(tmp_path: Path, rate: str) -> None:
+    # Progressive pictures whose bottom field arrives one frame late: every frame is unique.
+    # Not covered: at 1100 kb/s compression can leave the matched frames combed, which reads "bob".
+    shifted = "setfield=tff,separatefields,select='gt(n,0)',weave=first_field=bottom"
+    source = tmp_path / "a.mkv"
+    texture = TEXTURE.format(rate=rate, speed=6)
+    ffmpeg(
+        "-f", "lavfi", "-i", f"{texture},{shifted}", "-frames:v", 150,
+        *CODINGS["xvid_q3"], source,
+    )  # fmt: skip
+    assert motion("detect_motion", source).split()[0] == "match"
+
+
 def test_inverse_telecine_returns_the_original_pictures(tmp_path: Path) -> None:
     # testsrc2 changes on every frame, so each recovered picture can be told apart exactly.
     source = "testsrc2=size=720x480:rate=24000/1001"
@@ -143,3 +213,11 @@ def test_engine_is_called_with_a_scale_it_ships(tmp_path: Path, model: str, scal
     )  # fmt: skip
     assert result.returncode == 0, result.stderr
     assert f"--realesrgan-model {model} -s {scale} " in log.read_text()
+
+
+# idet flags testsrc2 as combed in both field orders about equally; real interlacing has one order.
+def test_combing_in_both_field_orders_is_not_interlacing(tmp_path: Path) -> None:
+    source = tmp_path / "a.mp4"
+    pattern = "testsrc2=s=640x480:r=30000/1001"
+    ffmpeg("-f", "lavfi", "-i", pattern, "-t", 12, "-c:v", "libx264", source)
+    assert motion("detect_motion", source).split()[0] == "progressive"
