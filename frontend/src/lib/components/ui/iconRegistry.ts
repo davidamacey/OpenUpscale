@@ -1,0 +1,51 @@
+/** Lucide icons (ISC), one deep import each so the bundle holds only these. */
+import type { LucideIcon } from '@lucide/svelte';
+import Columns2 from '@lucide/svelte/icons/columns-2';
+import Cpu from '@lucide/svelte/icons/cpu';
+import Download from '@lucide/svelte/icons/download';
+import Film from '@lucide/svelte/icons/film';
+import Folder from '@lucide/svelte/icons/folder';
+import List from '@lucide/svelte/icons/list';
+import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+import Pause from '@lucide/svelte/icons/pause';
+import Play from '@lucide/svelte/icons/play';
+import Plus from '@lucide/svelte/icons/plus';
+import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+import Repeat from '@lucide/svelte/icons/repeat';
+import Settings from '@lucide/svelte/icons/settings';
+import SkipBack from '@lucide/svelte/icons/skip-back';
+import SkipForward from '@lucide/svelte/icons/skip-forward';
+import SquareDashed from '@lucide/svelte/icons/square-dashed';
+import Trash2 from '@lucide/svelte/icons/trash-2';
+import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+import Volume2 from '@lucide/svelte/icons/volume-2';
+import X from '@lucide/svelte/icons/x';
+import ZoomIn from '@lucide/svelte/icons/zoom-in';
+import ZoomOut from '@lucide/svelte/icons/zoom-out';
+
+export const ICONS = {
+  'columns-2': Columns2,
+  cpu: Cpu,
+  download: Download,
+  film: Film,
+  folder: Folder,
+  list: List,
+  'loader-circle': LoaderCircle,
+  pause: Pause,
+  play: Play,
+  plus: Plus,
+  'refresh-cw': RefreshCw,
+  repeat: Repeat,
+  settings: Settings,
+  'skip-back': SkipBack,
+  'skip-forward': SkipForward,
+  'square-dashed': SquareDashed,
+  'trash-2': Trash2,
+  'triangle-alert': TriangleAlert,
+  'volume-2': Volume2,
+  x: X,
+  'zoom-in': ZoomIn,
+  'zoom-out': ZoomOut,
+} satisfies Record<string, LucideIcon>;
+
+export type IconName = keyof typeof ICONS;
