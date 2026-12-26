@@ -41,6 +41,10 @@ Keep `openupscale.sh` as the front end and video2x as the fallback until the run
 
 ## Stage 3: pilot ([method](testing.md))
 
+First build a small blind review page (the first piece of the [web app](design/app_plan.md)): the same 20-second
+clip from each engine under hidden labels, flip between them in place while playing, side by side, zoom, pause and
+step frames, score and save, reveal names only afterwards.
+
 1. Motion only, no model: lock cadence, field order and geometry for each kind of source.
 2. Picture: Lanczos against the engines on the same frames, judged blind.
 3. Runtime and encoder settings, for the winners only.
@@ -58,6 +62,9 @@ the plain resize.
 
 ## Stage 5: exceptions and extras
 
+- Separate passes per region: first test is a face-only pass (GFPGAN) blended at low strength over the upscaled
+  frame, compared blind. Off unless the owner allows it: it can change who a person looks like and can flicker.
+  Text and logos get no pass of their own; a model that garbles them loses.
 - Damaged or favourite scenes: a temporal model (RealBasicVSR, SeedVR2, FlashVSR) on short clips.
 - Video generators (LTX-2.3 Pixel Spatial Upscaler, HunyuanVideo SR) invent detail: optional, kept as a separate
   creative version, never the only copy.
