@@ -1,5 +1,17 @@
 # Testing and comparing
 
+## Test a short segment in the web app
+
+`./openupscale.sh start`, then <http://127.0.0.1:5480>.
+
+1. **Videos:** pick the folder and episode, set the start time and length, and add the clip to the next round.
+2. **Judge:** choose the kind of source, the height and two to six engines (keep `lanczos` in as the control), and
+   create the round.
+3. When it is ready, watch and rank A, B, C and so on. Names show after you save.
+
+A 10 s clip with six engines at 1080p took about six minutes on an A6000 with the server heavily loaded
+(2026-12-26). `anime` is for animation. SeedVR2 weights are stored but have no runner yet.
+
 ## Start here when the GPUs are free
 
 Read [roadmap.md](roadmap.md) first. Check `nvidia-smi` and that other projects have finished.
