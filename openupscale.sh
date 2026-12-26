@@ -12,6 +12,8 @@ model_store=${MODEL_STORE_DIR:-$ROOT/weights}
 # Built by scripts/build_runner.sh; runs the models that video2x does not ship.
 runner_image=${OPENUPSCALE_RUNNER_IMAGE:-openupscale-runner:local}
 runner_engines='span|x2plus|anime|general|vsr|vsr-ultra'
+# "local" runs the runner in this process's environment: the web app's worker is already inside that image.
+runner_mode=${OPENUPSCALE_RUNNER:-docker}
 
 height=1080
 model="realesr-animevideov3"
@@ -222,7 +224,8 @@ upscale_one() {
         return 0
     fi
     if ((engine_runs_here)); then
-        docker image inspect "$runner_image" > /dev/null 2>&1 || die "no $runner_image image: run scripts/build_runner.sh"
+        [[ $runner_mode == local ]] || docker image inspect "$runner_image" > /dev/null 2>&1 \
+            || die "no $runner_image image: run scripts/build_runner.sh"
         [[ $model != vsr* ]] || ((h >= 360)) || echo "note: NVIDIA advises at least 360 lines, this has $h" >&2
     fi
     # Global, so the EXIT trap can still see it.
@@ -253,7 +256,11 @@ upscale_one() {
     echo "upscaling ${in##*/} (${model}, ${w}x${height})"
     local picture="$source" matrix
     matrix=$(source_matrix "$source")
-    if ((engine_runs_here)); then
+    if ((engine_runs_here)) && [[ $runner_mode == local ]]; then
+        CUDA_VISIBLE_DEVICES=$gpu python3 "$ROOT/runner/upscale_frames.py" --engine "$model" --models "$model_store" \
+            --input "$source" --output "$work/upscaled.mkv" --matrix "$matrix"
+        picture="$work/upscaled.mkv"
+    elif ((engine_runs_here)); then
         docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video --network none \
             --user "$(id -u):$(id -g)" -v "$model_store:/models:ro" -v "$work:/work" "$runner_image" \
             --engine "$model" --input "/work/${source##*/}" --output /work/upscaled.mkv --matrix "$matrix"

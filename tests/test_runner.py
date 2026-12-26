@@ -104,3 +104,23 @@ def test_mp4_subtitles_do_not_fail_the_file(tmp_path: Path) -> None:
     source = source_clip(tmp_path / "in" / "s.mp4", "-i", subtitles, "-c:v", "mpeg4",
                          "-c:s", "mov_text")  # fmt: skip
     assert probe(upscale(tmp_path, source), "stream=codec_name", "s:0") == ["subrip"]
+
+
+def test_local_mode_runs_the_runner_without_docker(tmp_path: Path) -> None:
+    source = source_clip(tmp_path / "in" / "a.mkv", "-c:v", "mpeg4")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    # python3 on PATH: the real runner, with the model swapped for the copy engine.
+    (bin_dir / "python3").write_text(
+        f'#!/usr/bin/env bash\nexec {sys.executable} "${{@/#span/copy}}"\n'
+    )
+    (bin_dir / "docker").write_text("#!/usr/bin/env bash\nexit 99\n")
+    for tool in ("python3", "docker"):
+        (bin_dir / tool).chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "OPENUPSCALE_ENCODER": "x265",
+           "OPENUPSCALE_RUNNER": "local"}  # fmt: skip
+    command = [ROOT / "openupscale.sh", "upscale", source, "-o", tmp_path / "out", "--height", "480",
+               "--model", "span", "--motion", "progressive"]  # fmt: skip
+    result = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert probe(tmp_path / "out" / "a.480p.mkv", "stream=width,height") == ["640", "480"]

@@ -6,6 +6,9 @@ ARG BASE=pytorch/pytorch@sha256:1262abc856a428933c0477b4be87079173a0b087b7691c47
 FROM ${BASE}
 WORKDIR /app
 COPY requirements.txt .
+# The base image's Python is externally managed: add our wheels in a venv that still sees its torch.
+RUN python -m venv --system-site-packages /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
 RUN --mount=type=bind,from=wheels,target=/wheels \
     pip install --no-cache-dir --no-index --no-deps --find-links=/wheels -r requirements.txt && pip check
 COPY upscale_frames.py .
