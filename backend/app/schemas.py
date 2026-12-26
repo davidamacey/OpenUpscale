@@ -110,6 +110,9 @@ class Clip(BaseModel):
     source: str
     start_s: float
     seconds: int
+    frame_rate: float = Field(
+        description="frames per second of the review copies; 0 until the clip has been cut"
+    )
     outputs: list[Output]
 
 

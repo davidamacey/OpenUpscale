@@ -1,0 +1,191 @@
+# The OpenUpscale web app. Settings come from .env (see .env.example); first time: ./setup-openupscale.sh
+name: openupscale
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-service: &service
+  restart: unless-stopped
+  logging: *logging
+  security_opt:
+    - no-new-privileges:true
+
+x-app: &app
+  <<: *service
+  # The owner's user, so files in the output folder belong to them.
+  user: "${PUID:-1000}:${PGID:-1000}"
+  init: true
+
+x-env: &env
+  POSTGRES_HOST: postgres
+  POSTGRES_DB: ${POSTGRES_DB:-openupscale}
+  POSTGRES_USER: ${POSTGRES_USER:-openupscale}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  CELERY_BROKER_URL: redis://redis:6379/0
+  MEDIA_DIR: /media
+  OUTPUT_DIR: /output
+  WORK_DIR: /work
+  MODEL_STORE_DIR: /models
+
+# Sources are mounted read-only. A missing folder is an error: Docker must not create an empty one.
+x-media:
+  - &media-tv
+    type: bind
+    source: ${MEDIA_TV:?set MEDIA_TV in .env}
+    target: /media/tv
+    read_only: true
+    bind: {create_host_path: false}
+  - &media-movies
+    type: bind
+    source: ${MEDIA_MOVIES:?set MEDIA_MOVIES in .env}
+    target: /media/movies
+    read_only: true
+    bind: {create_host_path: false}
+  - &media-home
+    type: bind
+    source: ${MEDIA_HOME:?set MEDIA_HOME in .env}
+    target: /media/home
+    read_only: true
+    bind: {create_host_path: false}
+
+x-data:
+  - &output
+    type: bind
+    source: ${OUTPUT_DIR:?set OUTPUT_DIR in .env}
+    target: /output
+    bind: {create_host_path: false}
+  - &work
+    type: bind
+    source: ${WORK_DIR:?set WORK_DIR in .env}
+    target: /work
+    bind: {create_host_path: false}
+  - &models-ro
+    type: bind
+    source: ${MODEL_STORE_DIR:?set MODEL_STORE_DIR in .env}
+    target: /models
+    read_only: true
+    bind: {create_host_path: false}
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-openupscale}
+      POSTGRES_USER: ${POSTGRES_USER:-openupscale}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the temporary server of a first start answers only on the socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    <<: *service
+    image: redis:8.2.11-alpine3.22@sha256:da23c2478319ceb4903857d77a2fd7aa5137d9e9d4c8165dafbacedac6403e95
+    # Queued work survives a restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    <<: *app
+    image: openupscale-api:local
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment: *env
+    volumes: [*media-tv, *media-movies, *media-home, *output, *work, *models-ro]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # The only service with a GPU. One task at a time.
+  worker:
+    <<: *app
+    image: openupscale-worker:local
+    build:
+      context: .
+      dockerfile: backend/worker.Dockerfile
+    environment:
+      <<: *env
+      WORKER_ROLE: gpu
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+    volumes: [*media-tv, *media-movies, *media-home, *output, *work, *models-ro]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${WORKER_GPU:-0}"]
+              capabilities: [gpu]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.worker.tasks inspect ping -t 10 -d gpu@$$HOSTNAME"]
+      interval: 60s
+      timeout: 30s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # The only service that may write the model store.
+  downloader:
+    <<: *app
+    image: openupscale-api:local
+    pull_policy: never # the image that `api` builds
+    command:
+      ["celery", "-A", "app.worker.tasks", "worker", "-Q", "download", "--pool=threads",
+       "--concurrency=1", "--hostname=download@%h"]
+    environment:
+      <<: *env
+      WORKER_ROLE: download
+    volumes:
+      - type: bind
+        source: ${MODEL_STORE_DIR:?set MODEL_STORE_DIR in .env}
+        target: /models
+        bind: {create_host_path: false}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  frontend:
+    <<: *service
+    image: openupscale-frontend:local
+    build:
+      context: ./frontend
+    ports:
+      # No login: only this machine unless APP_BIND says otherwise.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-5480}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:

@@ -1,0 +1,8 @@
+*
+!backend/requirements.txt
+!backend/alembic.ini
+!backend/app
+!backend/migrations
+!models/manifest.tsv
+!scripts/fetch_models.sh
+**/__pycache__

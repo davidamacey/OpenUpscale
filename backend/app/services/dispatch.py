@@ -1,0 +1,62 @@
+"""Hand work to the queues."""
+
+from __future__ import annotations
+
+import logging
+from typing import Protocol
+from uuid import UUID
+
+from celery import Celery
+from kombu.exceptions import OperationalError
+
+from app.services.errors import Unavailable
+
+LOG = logging.getLogger("openupscale.dispatch")
+GPU_QUEUE = "gpu"
+DOWNLOAD_QUEUE = "download"
+TASK_QUEUES = {
+    "openupscale.render_round": GPU_QUEUE,
+    "openupscale.upscale_job": GPU_QUEUE,
+    "openupscale.smoke": GPU_QUEUE,
+    "openupscale.download": DOWNLOAD_QUEUE,
+}
+
+
+class Dispatcher(Protocol):
+    def render_round(self, round_id: UUID) -> None: ...
+
+    def upscale_job(self, job_id: UUID) -> None: ...
+
+    def smoke(self) -> None: ...
+
+    def download(self) -> None: ...
+
+
+class CeleryDispatcher:
+    def __init__(self, app: Celery) -> None:
+        self.app = app
+
+    def _send(self, name: str, *args: str) -> None:
+        try:
+            self.app.send_task(
+                name,
+                args=args,
+                queue=TASK_QUEUES[name],
+                retry=True,
+                retry_policy={"max_retries": 2, "interval_start": 0.2, "interval_max": 1},
+            )
+        except OperationalError as error:
+            LOG.error("could not queue %s: %s", name, error)
+            raise Unavailable("the job queue is not reachable, try again") from error
+
+    def render_round(self, round_id: UUID) -> None:
+        self._send("openupscale.render_round", str(round_id))
+
+    def upscale_job(self, job_id: UUID) -> None:
+        self._send("openupscale.upscale_job", str(job_id))
+
+    def smoke(self) -> None:
+        self._send("openupscale.smoke")
+
+    def download(self) -> None:
+        self._send("openupscale.download")

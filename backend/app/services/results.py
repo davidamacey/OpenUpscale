@@ -1,0 +1,65 @@
+"""Results over scored rounds, and the profile chosen for each kind of source."""
+
+from __future__ import annotations
+
+from sqlalchemy.orm import Session
+
+from app import schemas
+from app.repositories import rounds, state
+from app.services import engines
+from app.services.errors import Invalid, NotFound
+
+# Roadmap acceptance rule: six of eight held-out clips, no severe defect.
+MIN_HELD_OUT_CLIPS = 8
+WIN_SHARE = 6 / 8
+
+
+def passes(held_out_clips: int, held_out_wins: int, severe: int) -> bool:
+    return (
+        held_out_clips >= MIN_HELD_OUT_CLIPS
+        and held_out_wins >= WIN_SHARE * held_out_clips
+        and severe == 0
+    )
+
+
+def listing(session: Session) -> list[schemas.Result]:
+    return [
+        schemas.Result(
+            source_kind=row.source_kind,
+            engine=row.engine,
+            clips=row.clips,
+            wins=row.wins,
+            held_out_clips=row.held_out_clips,
+            held_out_wins=row.held_out_wins,
+            severe=row.severe,
+            passes=passes(row.held_out_clips, row.held_out_wins, row.severe),
+        )
+        for row in rounds.results(session)
+    ]
+
+
+def profiles(session: Session) -> list[schemas.Profile]:
+    return [
+        schemas.Profile(source_kind=kind, engine=engine, round_id=round_id)
+        for kind, engine, round_id in state.profiles(session)
+    ]
+
+
+def set_profile(
+    session: Session, source_kind: str, request: schemas.ProfileRequest
+) -> schemas.Profile:
+    if request.engine not in engines.ENGINES:
+        raise Invalid(f"unknown engine: {request.engine}")
+    round_key = None
+    if request.round_id:
+        found = rounds.key_of(session, request.round_id)
+        if found is None:
+            raise NotFound("no such round")
+        round_key, status, kind = found
+        if status != "scored" or kind != source_kind:
+            raise Invalid("the round must be scored and of the same kind of source")
+    state.save_profile(session, source_kind, request.engine, round_key)
+    session.commit()
+    return schemas.Profile(
+        source_kind=source_kind, engine=request.engine, round_id=request.round_id
+    )

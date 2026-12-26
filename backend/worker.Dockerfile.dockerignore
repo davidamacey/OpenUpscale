@@ -1,0 +1,9 @@
+*
+!backend/requirements.txt
+!backend/alembic.ini
+!backend/app
+!models/manifest.tsv
+!openupscale.sh
+!scripts
+!runner
+**/__pycache__

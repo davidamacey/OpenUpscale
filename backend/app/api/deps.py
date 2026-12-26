@@ -1,0 +1,30 @@
+"""What handlers receive."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Annotated
+
+from fastapi import Depends, Request
+from sqlalchemy.orm import Session
+
+from app.config import Settings
+from app.services.dispatch import Dispatcher
+
+
+def _session(request: Request) -> Iterator[Session]:
+    with request.app.state.sessions() as session:
+        yield session
+
+
+def _settings(request: Request) -> Settings:
+    return request.app.state.settings
+
+
+def _dispatcher(request: Request) -> Dispatcher:
+    return request.app.state.dispatcher
+
+
+Db = Annotated[Session, Depends(_session)]
+Config = Annotated[Settings, Depends(_settings)]
+Queue = Annotated[Dispatcher, Depends(_dispatcher)]
