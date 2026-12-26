@@ -1,0 +1,153 @@
+<!-- One round: wait for the renders, judge clip by clip, save once, then see the names. -->
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { resolve } from '$app/paths';
+  import ConfirmDialog from '../ConfirmDialog.svelte';
+  import ErrorState from '../ui/ErrorState.svelte';
+  import PageHeader from '../ui/PageHeader.svelte';
+  import Skeleton from '../ui/Skeleton.svelte';
+  import BlindViewer from './BlindViewer.svelte';
+  import ChooseProfile from './ChooseProfile.svelte';
+  import RoundProgress from './RoundProgress.svelte';
+  import ScoreSheet from './ScoreSheet.svelte';
+  import { api } from '#lib/api/index.js';
+  import { errorText } from '#lib/api/client.js';
+  import { SOURCE_KINDS } from '#lib/api/options.js';
+  import { formatTime } from '#lib/format.js';
+  import { poll } from '#lib/poll.js';
+  import { dropDraft, loadDraft, saveDraft, toScores, unranked, type Draft } from '#lib/scoring.js';
+  import { toast } from '#lib/stores/toast.svelte.js';
+  import type { Engine, Round } from '#lib/api/types.js';
+
+  let { id }: { id: string } = $props();
+
+  let round = $state<Round | null>(null);
+  let engines = $state<Engine[]>([]);
+  let draft = $state<Draft>({});
+  let index = $state(0);
+  let error = $state('');
+  let confirming = $state(false);
+  let saving = $state(false);
+  let stop = () => {};
+
+  const clip = $derived(round?.clips[index]);
+  const left = $derived(round ? unranked(round, draft) : 0);
+
+  function watch() {
+    stop();
+    // Only a rendering round changes by itself; stopping there leaves a playing viewer alone.
+    stop = poll(async () => {
+      try {
+        const next = await api.round(id);
+        if (next.status === 'ready') draft = loadDraft(localStorage, next);
+        round = next;
+        error = '';
+        return next.status === 'rendering';
+      } catch (err) {
+        error = errorText(err);
+        return round?.status === 'rendering';
+      }
+    }, 3000);
+  }
+
+  async function save() {
+    if (!round) return;
+    confirming = false;
+    saving = true;
+    try {
+      round = await api.saveScores(id, toScores(round, draft));
+      dropDraft(localStorage, id);
+      toast.success('Scores saved. The models are revealed.');
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      saving = false;
+    }
+  }
+
+  onMount(() => {
+    watch();
+    api.engines().then(
+      (list) => (engines = list),
+      (err: unknown) => toast.error(errorText(err))
+    );
+    return () => stop();
+  });
+</script>
+
+{#if error}<ErrorState message={error} onretry={watch} />{/if}
+
+{#if round}
+  <PageHeader
+    title={round.name}
+    description="{SOURCE_KINDS[round.source_kind]}, {round.height}p{round.held_out
+      ? ', held-out clips'
+      : ''}"
+  >
+    {#snippet actions()}
+      <a href={resolve('/judge')} class="btn">All rounds and results</a>
+    {/snippet}
+  </PageHeader>
+
+  {#if round.status === 'rendering' || round.status === 'failed'}
+    <RoundProgress {round} />
+  {:else if clip}
+    <div class="space-y-4">
+      {#if round.clips.length > 1}
+        <div class="flex flex-wrap gap-1" role="group" aria-label="Clip">
+          {#each round.clips as c, i (c.id)}
+            <button
+              type="button"
+              class="btn-sm {i === index ? 'btn-primary' : ''}"
+              aria-pressed={i === index}
+              onclick={() => (index = i)}
+            >
+              Clip {i + 1}
+            </button>
+          {/each}
+        </div>
+      {/if}
+      <p class="text-body break-all text-fg-2">
+        {clip.source}, from {formatTime(clip.start_s)} for {clip.seconds} s
+      </p>
+      {#key clip.id}
+        <BlindViewer outputs={clip.outputs} />
+      {/key}
+      <ScoreSheet
+        {clip}
+        bind:draft
+        {engines}
+        scored={round.status === 'scored'}
+        ondraft={() => saveDraft(localStorage, id, $state.snapshot(draft))}
+      />
+      {#if round.status === 'scored'}
+        <ChooseProfile {round} {engines} />
+      {/if}
+      {#if round.status === 'ready'}
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            class="btn btn-primary"
+            disabled={left > 0 || saving}
+            onclick={() => (confirming = true)}
+          >
+            Save scores and reveal
+          </button>
+          {#if left}<p class="text-body text-fg-2">{left} outputs still need a rank.</p>{/if}
+        </div>
+      {/if}
+    </div>
+  {/if}
+{:else if !error}
+  <Skeleton />
+{/if}
+
+{#if confirming}
+  <ConfirmDialog
+    title="Save scores?"
+    message="The scores cannot be changed once the model names are shown."
+    confirmLabel="Save and reveal"
+    onconfirm={save}
+    oncancel={() => (confirming = false)}
+  />
+{/if}

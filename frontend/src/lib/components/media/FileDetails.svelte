@@ -1,0 +1,45 @@
+<script lang="ts">
+  import { onMount, type Snippet } from 'svelte';
+  import ErrorState from '../ui/ErrorState.svelte';
+  import ClipForm from './ClipForm.svelte';
+  import { api } from '#lib/api/index.js';
+  import { errorText } from '#lib/api/client.js';
+  import { formatTime } from '#lib/format.js';
+  import type { MediaInfo } from '#lib/api/types.js';
+
+  let { root, path, children }: { root: string; path: string; children: Snippet } = $props();
+
+  let info = $state<MediaInfo | null>(null);
+  let error = $state('');
+
+  async function load() {
+    error = '';
+    try {
+      info = await api.mediaInfo(root, path);
+    } catch (err) {
+      error = errorText(err);
+    }
+  }
+
+  onMount(() => void load());
+</script>
+
+<h2 class="text-title font-semibold break-all">{path.split('/').pop()}</h2>
+{#if error}
+  <ErrorState message={error} onretry={load} />
+{:else if info}
+  <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
+    <dt class="text-fg-3">Size</dt>
+    <dd>{info.width} x {info.height}, pixel shape {info.sample_aspect_ratio}</dd>
+    <dt class="text-fg-3">Length</dt>
+    <dd>{formatTime(info.duration_s)}</dd>
+    <dt class="text-fg-3">Video</dt>
+    <dd>{info.video_codec}, {info.frame_rate} fps</dd>
+    <dt class="text-fg-3">Audio</dt>
+    <dd>{info.audio_codecs.join(', ') || 'none'}</dd>
+  </dl>
+  <ClipForm {root} {path} duration={info.duration_s} />
+  {@render children()}
+{:else}
+  <p class="text-body text-fg-2" role="status">Reading the file</p>
+{/if}

@@ -1,0 +1,104 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { resolve } from '$app/paths';
+  import FileDetails from '#lib/components/media/FileDetails.svelte';
+  import MediaList from '#lib/components/media/MediaList.svelte';
+  import QueueForm from '#lib/components/media/QueueForm.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import ErrorState from '#lib/components/ui/ErrorState.svelte';
+  import PageHeader from '#lib/components/ui/PageHeader.svelte';
+  import PageShell from '#lib/components/ui/PageShell.svelte';
+  import { api } from '#lib/api/index.js';
+  import { errorText } from '#lib/api/client.js';
+  import { basket } from '#lib/stores/basket.svelte.js';
+  import type { Engine } from '#lib/api/types.js';
+
+  let roots = $state<string[] | null>(null);
+  let engines = $state<Engine[]>([]);
+  let root = $state('');
+  let path = $state('');
+  let file = $state<string | null>(null);
+  let error = $state('');
+
+  const crumbs = $derived(
+    path
+      .split('/')
+      .filter(Boolean)
+      .map((name, i, all) => ({ name, path: all.slice(0, i + 1).join('/') }))
+  );
+
+  function open(next: string) {
+    path = next;
+    file = null;
+  }
+
+  async function load() {
+    error = '';
+    try {
+      [roots, engines] = await Promise.all([api.roots(), api.engines()]);
+      root ||= roots[0] ?? '';
+    } catch (err) {
+      error = errorText(err);
+    }
+  }
+
+  onMount(() => void load());
+</script>
+
+<PageShell title="Videos">
+  <PageHeader title="Videos" description="The mounted folders. Sources are only ever read.">
+    {#snippet actions()}
+      <a href={resolve('/judge')} class="btn">Clips for the next round: {basket.clips.length}</a>
+    {/snippet}
+  </PageHeader>
+
+  {#if error}
+    <ErrorState message={error} onretry={load} />
+  {:else if roots && !roots.length}
+    <EmptyState
+      icon="folder"
+      title="No media folders"
+      description="Set the media folders in the .env file and restart."
+    />
+  {:else if roots}
+    <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div class="min-w-0 space-y-3">
+        <div class="flex flex-wrap items-center gap-1">
+          <select
+            class="select w-auto"
+            aria-label="Media folder"
+            bind:value={root}
+            onchange={() => open('')}
+          >
+            {#each roots as name (name)}
+              <option value={name}>{name}</option>
+            {/each}
+          </select>
+          <button type="button" class="btn-sm btn-ghost" onclick={() => open('')}>Top</button>
+          {#each crumbs as crumb (crumb.path)}
+            <span class="text-fg-3" aria-hidden="true">/</span>
+            <button type="button" class="btn-sm btn-ghost" onclick={() => open(crumb.path)}>
+              {crumb.name}
+            </button>
+          {/each}
+        </div>
+        {#key `${root}/${path}`}
+          <MediaList {root} {path} selected={file} onopen={open} onselect={(p) => (file = p)} />
+        {/key}
+      </div>
+
+      <aside class="surface space-y-4 p-4 lg:sticky lg:top-4">
+        {#if file}
+          {#key `${root}/${file}`}
+            <FileDetails {root} path={file}>
+              <QueueForm {root} path={file} {engines} />
+            </FileDetails>
+          {/key}
+        {:else}
+          <p class="text-body text-fg-2">Select a video to see it, or queue the whole folder.</p>
+          <QueueForm {root} {path} {engines} folder />
+        {/if}
+      </aside>
+    </div>
+  {/if}
+</PageShell>

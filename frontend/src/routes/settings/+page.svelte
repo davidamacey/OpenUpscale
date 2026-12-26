@@ -1,0 +1,79 @@
+<script lang="ts">
+  import TaskPanel from '#lib/components/TaskPanel.svelte';
+  import ErrorState from '#lib/components/ui/ErrorState.svelte';
+  import PageHeader from '#lib/components/ui/PageHeader.svelte';
+  import PageShell from '#lib/components/ui/PageShell.svelte';
+  import Skeleton from '#lib/components/ui/Skeleton.svelte';
+  import { api } from '#lib/api/index.js';
+  import { formatMb } from '#lib/format.js';
+  import { systemStore } from '#lib/stores/system.svelte.js';
+</script>
+
+<PageShell title="Settings">
+  <PageHeader
+    title="Settings"
+    description="The GPUs, folders and worker. Which card and folders are used is set in the .env file."
+  />
+  <div class="space-y-4">
+    {#if systemStore.error}
+      <ErrorState message={systemStore.error} onretry={systemStore.load} />
+    {/if}
+    {#if systemStore.data}
+      {@const system = systemStore.data}
+      <section class="surface space-y-2 p-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-title font-semibold">GPUs</h2>
+          <span class="chip {system.worker_online ? 'chip-success' : 'chip-danger'}">
+            Worker {system.worker_online ? 'online' : 'offline'}
+          </span>
+        </div>
+        {#each system.gpus as gpu (gpu.index)}
+          <div>
+            <p class="text-body">
+              {gpu.index}: {gpu.name}, {formatMb(gpu.memory_used_mb)} of
+              {formatMb(gpu.memory_total_mb)} in use
+            </p>
+            <progress
+              class="progress"
+              aria-label="Memory of GPU {gpu.index}"
+              max={gpu.memory_total_mb}
+              value={gpu.memory_used_mb}
+            ></progress>
+          </div>
+        {:else}
+          <p class="text-body text-fg-2">No GPU reported.</p>
+        {/each}
+      </section>
+
+      <section class="surface overflow-x-auto p-4">
+        <h2 class="mb-2 text-title font-semibold">Folders</h2>
+        <table class="w-full text-left text-body">
+          <thead class="text-meta text-fg-3">
+            <tr><th class="py-1">Name</th><th>Path</th><th>Access</th><th>Free</th></tr>
+          </thead>
+          <tbody>
+            {#each system.folders as folder (folder.name)}
+              <tr class="border-t border-line">
+                <td class="py-1 pr-3">{folder.name}</td>
+                <td class="pr-3 break-all"><code>{folder.path}</code></td>
+                <td class="pr-3">{folder.writable ? 'Read and write' : 'Read only'}</td>
+                <td class="whitespace-nowrap">{folder.free_gb.toFixed(1)} GB</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </section>
+    {:else if !systemStore.error}
+      <Skeleton />
+    {/if}
+
+    <TaskPanel
+      title="Smoke test"
+      description="Runs every installed model on a small generated clip on the worker's GPU."
+      action="Run smoke test"
+      icon="play"
+      load={api.smoke}
+      start={api.startSmoke}
+    />
+  </div>
+</PageShell>

@@ -1,0 +1,34 @@
+/** One function per endpoint. */
+import { http } from './client';
+import type * as T from './types';
+
+const get = async <R>(url: string, params?: object) => (await http.get<R>(url, { params })).data;
+const post = async <R>(url: string, body?: unknown) => (await http.post<R>(url, body)).data;
+const put = async <R>(url: string, body: unknown) => (await http.put<R>(url, body)).data;
+const id = encodeURIComponent;
+
+export const api = {
+  system: () => get<T.System>('/system'),
+  smoke: () => get<T.Task>('/system/smoke'),
+  startSmoke: () => post<T.Task>('/system/smoke'),
+  engines: () => get<T.Engine[]>('/engines'),
+  download: () => get<T.Task>('/engines/download'),
+  startDownload: () => post<T.Task>('/engines/download'),
+  roots: () => get<string[]>('/media/roots'),
+  browse: (root: string, path: string, cursor: string | null) =>
+    get<T.Page<T.MediaEntry>>('/media/browse', { root, path, cursor, limit: 100 }),
+  mediaInfo: (root: string, path: string) => get<T.MediaInfo>('/media/info', { root, path }),
+  createRound: (body: T.RoundRequest) => post<T.Round>('/rounds', body),
+  rounds: (cursor: string | null) => get<T.Page<T.RoundSummary>>('/rounds', { cursor, limit: 25 }),
+  round: (roundId: string) => get<T.Round>(`/rounds/${id(roundId)}`),
+  saveScores: (roundId: string, body: T.Scores) =>
+    put<T.Round>(`/rounds/${id(roundId)}/scores`, body),
+  results: () => get<T.Result[]>('/results'),
+  profiles: () => get<T.Profile[]>('/profiles'),
+  setProfile: (kind: T.SourceKind, body: T.ProfileRequest) =>
+    put<T.Profile>(`/profiles/${id(kind)}`, body),
+  createJobs: (body: T.JobRequest) => post<T.Job[]>('/jobs', body),
+  jobs: (cursor: string | null) => get<T.Page<T.Job>>('/jobs', { cursor, limit: 25 }),
+  job: (jobId: string) => get<T.Job>(`/jobs/${id(jobId)}`),
+  cancelJob: (jobId: string) => post<T.Job>(`/jobs/${id(jobId)}/cancel`),
+};
