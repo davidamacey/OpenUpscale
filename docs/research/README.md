@@ -20,5 +20,5 @@ The documents here are the evidence behind them.
 | RTX Video SDK: a preview option | Windows only (models-2026-12) |
 | NVIDIA VSR needs SDK access through NGC | the `nvidia-vfx` Python wheel installs without an account; not yet run here |
 | First GPU baseline is trtvideo | Spandrel first: this library has 191 frame sizes and trtvideo needs one engine per size |
-| A Rust service wraps the workers | a small Python runner first; native code only if a trace shows a 10% end-to-end gain, the report's own bar |
+| A Rust service wraps the workers | Python runner first to choose models, then Rust with TensorRT and CUDA (roadmap stage 6) |
 | Hardware readings from 2025 | two A6000s and a 3080 Ti seen on 2026-12-24 |

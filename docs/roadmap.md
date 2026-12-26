@@ -32,6 +32,9 @@ One small Python runner in its own image (PyAV, Spandrel, `nvidia-vfx`), with La
 2. NVIDIA Video Super Resolution (not below 360 lines; keep its timings private, per its licence).
 3. RealESRGAN_x2plus and `realesr-animevideov3`; VHS2HD if tape captures turn up.
 
+The runner is how models are chosen, not the final pipeline (stage 6). Keep decode, model and encode behind
+separate interfaces, and log the time each takes, so Rust has a baseline to beat.
+
 Keep `openupscale.sh` as the front end and video2x as the fallback until the runner passes a full episode.
 
 **Gate:** `scripts/gpu_smoke.sh` passes for every engine on each card used.
@@ -58,8 +61,22 @@ the plain resize.
 - Damaged or favourite scenes: a temporal model (RealBasicVSR, SeedVR2, FlashVSR) on short clips.
 - Video generators (LTX-2.3 Pixel Spatial Upscaler, HunyuanVideo SR) invent detail: optional, kept as a separate
   creative version, never the only copy.
-- Custom GPU kernels or a Rust frame path only if a trace shows a 10% end-to-end gain.
 - The web app ([design](design/app_plan.md)).
+
+## Stage 6: speed, in Rust
+
+Owner decision, 2026-12-25: once the models are chosen and work end to end, explore Rust for ingest and processing,
+with the chosen models on TensorRT, NVIDIA's own where they win, and frames kept on the GPU (NVDEC, CUDA, NVENC)
+wherever possible.
+
+- Profile the Python runner first and move the slowest stages first.
+- TensorRT engines are built per GPU type, and fixed-size ones per frame size (this library has 191): test dynamic
+  shapes or padding to a few sizes.
+- NVIDIA VSR is already a CUDA library, so check what its C++ SDK needs (an NGC account) before planning around it.
+- Filters with no GPU equivalent (film field matching) may stay on the CPU.
+- Starting points: the main report, sections 9 and 13 to 15 (trtvideo, RAVE, Rust bindings, buffer handling).
+
+**Gate:** same output as the Python runner on the pilot clips, and a measured end-to-end speed gain worth keeping.
 
 ## Cost
 
@@ -72,4 +89,3 @@ and use slow models only where the pilot shows they earn it.
 1. Show priority order.
 2. Where output goes and how Plex sees it (replace the entry or add a version).
 3. Whether face restoration is ever allowed.
-4. Python runner and web app (current plan) or the report's Rust supervisor.
