@@ -87,7 +87,8 @@ class NvidiaVsr:
 
     def __call__(self, rgb: np.ndarray) -> np.ndarray:
         torch = self.torch
-        frame = torch.from_numpy(rgb).cuda().permute(2, 0, 1).float() / 255
+        # permute() only changes the view; the effect refuses a tensor that is not contiguous in memory.
+        frame = torch.from_numpy(rgb).cuda().permute(2, 0, 1).contiguous().float() / 255
         # The effect reuses its output buffer on the next call, hence the clone.
         out = torch.from_dlpack(self.effect.run(frame).image).clone()
         return (out.clamp(0, 1).permute(1, 2, 0) * 255).round().byte().cpu().numpy()

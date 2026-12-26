@@ -12,7 +12,8 @@ scripts/gpu_smoke.sh 0             # every engine on a 2 s generated clip; add n
 ./openupscale.sh compare "<video>" --models lanczos,span,x2plus,vsr,general --seconds 20
 ```
 
-The GPU path has never been run. Until motion detection is confirmed on real titles, set `--motion` by hand.
+On 2026-12-26 all eight engines passed `gpu_smoke.sh` on an A6000 (size, frame count and similarity to a plain
+resize on a generated clip; picture quality is not judged by it). Until motion detection is confirmed on real titles, set `--motion` by hand.
 
 | Engine | Model | Runs in |
 | --- | --- | --- |

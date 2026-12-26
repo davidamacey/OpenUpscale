@@ -36,7 +36,7 @@ The runner is how models are chosen, not the final pipeline (stage 6). Keep deco
 separate interfaces, and log the time each takes, so Rust has a baseline to beat.
 
 Status 2026-12-26: the runner, the engines above, the model manifest and the build script are written; CPU tests pass
-with a stand-in model. The image is not built and nothing has run on a GPU.
+with a stand-in model. The image is built and all engines pass `gpu_smoke.sh` on card 0.
 
 Keep `openupscale.sh` as the front end and video2x as the fallback until the runner passes a full episode.
 
