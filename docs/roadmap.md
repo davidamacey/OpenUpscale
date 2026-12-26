@@ -41,7 +41,7 @@ Keep `openupscale.sh` as the front end and video2x as the fallback until the run
 
 ## Stage 3: pilot ([method](testing.md))
 
-First build slice 1 of the [web app](design/app_plan.md), the blind judge. It is the real app, not a throwaway, and
+First build slices 0 and 1 of the [web app](design/app_plan.md): the stack with its mounted folders, then the blind judge. It is the real app, not a throwaway, and
 is used again for every new model.
 
 1. Motion only, no model: lock cadence, field order and geometry for each kind of source.

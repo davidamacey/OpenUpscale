@@ -17,6 +17,35 @@ Judging stays in the app for good: every new model or setting is compared the sa
 - The worker runs the stage 2 Python runner, so there is one implementation for the app and the command line. The
   runner sits behind a job interface, so the later Rust pipeline replaces it without changing the app.
 
+## Run everything from the UI
+
+Day to day, nothing needs a terminal once `openupscale.sh` has started the stack. The setup script only prepares a
+fresh machine.
+
+| Page | Does |
+| --- | --- |
+| Settings | GPU check and which cards to use, mounted folders and free space, engine smoke test |
+| Models | list, download with checksum, enable, show licence and size; select for a round or a profile |
+| Videos | browse the mounted media, see size, length and motion type, select files, folders or an excerpt |
+| Judge | blind rounds and results |
+| Queue | submit, watch progress, cancel, resume, review finished files |
+
+## Folders and containers
+
+Follow OpenSpeakers: paths come from a git-ignored `.env`, documented with placeholders in `.env.example`.
+
+| Folder | Mounted | Rule |
+| --- | --- | --- |
+| Media roots (TV, movies, home videos) | read-only | the app can never change a source |
+| Output | read-write | a separate folder, never inside a media root; finished files appear only after the checks |
+| Model store | read-only for workers | a separate download step writes it |
+| Work space (excerpts, intermediates, review copies) | read-write | on fast disk, size shown and cleaned up |
+
+- A missing media folder is an error at start; Docker must not create an empty one (`create_host_path: false`).
+- Containers run as the owner's user ID, not root. GPU workers get one card each.
+- The browser sends record IDs, never paths; the server resolves them inside the mounted roots only.
+- A development override mounts the source for hot reload, so models and pages can be worked on in the running stack.
+
 ## What it stores
 
 | Record | Holds |
@@ -29,6 +58,10 @@ Judging stays in the app for good: every new model or setting is compared the sa
 | Job | file, profile, GPU, progress, checks on the finished file |
 
 ## Slices, in order
+
+### 0. The stack
+
+Compose services, the mounts above, Settings, Models and Videos pages. The later slices add to these.
 
 ### 1. Blind judge (roadmap stage 3)
 
@@ -49,10 +82,6 @@ Judging stays in the app for good: every new model or setting is compared the sa
 
 - Library browser over a read-only mount, preview with a before and after slider.
 - Queue with progress, cancel, resume and the finished-file checks.
-
-### Open question
-
-Setup from the web page (GPU check, model downloads), or only through the setup script.
 
 ## Standards and checks
 
