@@ -1,35 +1,75 @@
 # Way ahead
 
-As of 2026-12-24. Details: [audit](audit-2026-12-24.md) (IDs below) and
-[model research](research/models-2026-12.md). No GPU work has been done on the current code.
+The one plan for this repo, in order. Each stage ends with a gate; do not start the next one until it passes.
+Evidence: [audit](audit-2026-12-24.md) (IDs below), [research index](research/README.md). No GPU work has been done
+on the current code.
+
+## Target
+
+- 4:3 SD to 1440x1080 HEVC with no baked-in bars, 16:9 to 1920x1080; allow 960 or 720 lines when 1080 looks no
+  better. No 4K from SD.
+- Audio and subtitles copied. Sources never changed. Output to a new folder, never into `tv_shows`.
 
 ## Stage 1: make results trustworthy (no GPU)
 
-| Step | Audit | Why first |
+| Step | Audit | Why |
 | --- | --- | --- |
 | Check every output (length, frames, streams) before naming it | B2 | catches whatever else goes wrong |
-| One normalise step before the engine: constant rate or kept timestamps, rotation, colour, streams mkv accepts | D1, D2, D3, E1 | audio sync, phone video, colour; affects any comparison |
-| Fix motion detection on lossy telecine, with lossy test clips | C1, C2 | wrong on the library's usual codec |
-| Camcorder and phone formats; name collisions; aspect override | A3, A4, D4 | needed for your own videos |
+| Keep timestamps, rotation and colour right; handle streams mkv refuses (BT.601 to BT.709 for untagged SD) | D1, D2, D3, E1 | audio sync, phone video, colour; affects any comparison |
+| Fix motion detection on lossy telecine, with lossy test clips; then mixed film and video | C1, C2 | wrong on the library's usual codec |
+| Camcorder and phone formats; name collisions; aspect override | A3, A4, D4 | needed for home videos |
 | Encoder follows `--gpu`; preview start; skip HD sources; `flock` per output | A5 to A10 | safe batch runs on three cards |
 
-## Stage 2: add the engines (GPU needed to verify)
+The runner in stage 2 handles timing, rotation and colour, so build those into it rather than twice in bash.
+
+**Gate:** tests fail on each of these defects and pass after the fix, on lossy generated clips.
+
+## Stage 2: add the engines
 
 One small Python runner in its own image (PyAV, Spandrel, `nvidia-vfx`), with Lanczos as the control:
 
 1. 2xLiveActionV1_SPAN.
 2. NVIDIA Video Super Resolution (not below 360 lines; keep its timings private, per its licence).
-3. RealESRGAN_x2plus and `realesr-animevideov3`.
-4. SeedVR2 in a separate container, for short damaged clips only.
+3. RealESRGAN_x2plus and `realesr-animevideov3`; VHS2HD if tape captures turn up.
 
-The runner also settles most of stage 1's timing, rotation and colour items, so build those into it rather than twice
-in bash.
+Keep `openupscale.sh` as the front end and video2x as the fallback until the runner passes a full episode.
 
-## Stage 3: test on your material
+**Gate:** `scripts/gpu_smoke.sh` passes for every engine on each card used.
 
-Short clips of each kind: live-action sitcom, black and white, cartoon, a show (mixed sizes), a DV or camcorder
-clip, a phone clip. Blind ranking, then one full episode per kind, then batch.
+## Stage 3: pilot ([method](testing.md))
 
-## Later
+1. Motion only, no model: lock cadence, field order and geometry for each kind of source.
+2. Picture: Lanczos against the engines on the same frames, judged blind.
+3. Runtime and encoder settings, for the winners only.
 
-The web app ([design](design/app_plan.md)).
+**Gate:** a profile per kind of source that wins on held-out clips with no severe defect. Where nothing wins, keep
+the plain resize.
+
+## Stage 4: one season, then batch
+
+1. One full episode per profile: length, sync, chapters, subtitles, playback in Plex.
+2. Three at once, one per card; then test a restart, a duplicate submission and a corrupt file.
+3. Sample Programme season 7, then show by show in the owner's order, in a resumable queue.
+
+**Gate:** finished hours per day measured, and output accepted by eye.
+
+## Stage 5: exceptions and extras
+
+- Damaged or favourite scenes: a temporal model (RealBasicVSR, SeedVR2, FlashVSR) on short clips.
+- Video generators (LTX-2.3 Pixel Spatial Upscaler, HunyuanVideo SR) invent detail: optional, kept as a separate
+  creative version, never the only copy.
+- Custom GPU kernels or a Rust frame path only if a trace shows a 10% end-to-end gain.
+- The web app ([design](design/app_plan.md)).
+
+## Cost
+
+March 2026, one 22-minute episode with the current engine: about 100 minutes, because it encodes twice. That is
+about two weeks of one GPU for Sample Programme and many months for all SD files. Encode once, prioritise shows,
+and use slow models only where the pilot shows they earn it.
+
+## Owner decisions still open
+
+1. Show priority order.
+2. Where output goes and how Plex sees it (replace the entry or add a version).
+3. Whether face restoration is ever allowed.
+4. Python runner and web app (current plan) or the report's Rust supervisor.

@@ -11,7 +11,7 @@
 | Anime4K shaders | video2x image | anime, very fast | no |
 | RIFE | video2x image | frame interpolation, not upscaling | no, and not wanted |
 | `RealESRGAN_x4plus.pth` | `weights/` | general, PyTorch | no (used by `legacy/`) |
-| LTX 2.3 / 2.5 latent upscalers | NAS model store | LTX's own generated video | no: cannot take a decoded file |
+| LTX 2.3 / 2.5 latent upscalers | NAS model store | LTX's internal latents | no: a file would need encoding into latents first; untested |
 
 Docker images: `ghcr.io/k4yt3x/video2x:6.4.0` is the only upscaling image. A generic PyTorch CUDA image and
 several FFmpeg images are also present.
@@ -25,6 +25,8 @@ several FFmpeg images are also present.
 | [Where On Earth](https://openmodeldb.info/models/2x-Where-On-Earth-Upscale-Small) | mixed DVD footage | Spandrel | no ncnn build found |
 | [SeedVR2](https://github.com/ByteDance-Seed/SeedVR) | badly damaged, short pieces | native ComfyUI (v0.28.0 on) | slow |
 | [FlashVSR](https://github.com/OpenImagingLab/FlashVSR) | faster temporal restoration | own code | tested by its authors on other cards |
+| [LTX-2.3 Pixel Spatial Upscaler](https://huggingface.co/Lightricks/LTX-2.3-22b-IC-LoRA-Pixel-Spatial-Upscaler) | one favourite scene, creative version | ComfyUI with the 22B base model | invents detail; gated download; LTX-2 licence; base model is on the NAS, this adapter is not |
+| [HunyuanVideo 1.5 SR](https://github.com/Tencent-Hunyuan/HunyuanVideo-1.5) | research only | its own pipeline, from latents | needs a round trip through its encoder |
 | NVIDIA Video Super Resolution | fast bulk | `nvidia-vfx` | unverified on these cards; 360 lines recommended minimum ([notes](research/nvidia.md)) |
 
 Integration order, routes, weight links and licences: [research/models-2026-12.md](research/models-2026-12.md).

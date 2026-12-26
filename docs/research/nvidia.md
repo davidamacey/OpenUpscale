@@ -26,3 +26,9 @@ See [models-2026-12.md](models-2026-12.md), section 2. Changes to the above: the
 so it is not an option here; the black-output bug is also present in wheel 0.2.0.0 (reports are on Blackwell cards);
 360 lines is the recommended minimum input; each `load()` leaks host memory, so use one process per file; NVIDIA's
 licence forbids giving benchmark results to third parties, so keep VSR timings out of anything public.
+
+Also: the VSR NIM container needs an Ada or newer GPU
+([support matrix](https://docs.nvidia.com/nim/maxine/vsr/1.0.10/streaming/support-matrix)), so skip it here.
+[NVIDIA Image Scaling](https://github.com/NVIDIAGameWorks/NVIDIAImageScaling) and
+[VFX Upscale](https://docs.nvidia.com/maxine/vfx/latest/Filters/Upscale.html) are plain sharpening scalers: optional
+speed controls only.

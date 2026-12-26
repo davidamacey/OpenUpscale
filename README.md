@@ -45,8 +45,8 @@ Run `./openupscale.sh help` for all options (`--height`, `--gpu`, `--motion`, `-
 | [docs/roadmap.md](docs/roadmap.md) | what is next, in order |
 | [docs/personal-media.md](docs/personal-media.md) | home videos that could be upscaled |
 | [docs/testing.md](docs/testing.md) | tests, GPU check and engine comparison |
-| [docs/plan.md](docs/plan.md) | model bake-off and library plan |
 | [docs/design/app_plan.md](docs/design/app_plan.md) | planned web app |
+| [docs/research/README.md](docs/research/README.md) | research index and what is out of date |
 | [docs/research/review-2026-12-24.md](docs/research/review-2026-12-24.md) | review of the restoration report and lab kit |
 | [docs/research/openprocessor-tv-restoration.md](docs/research/openprocessor-tv-restoration.md) | restoration research and plan |
 | [docs/research/nvidia.md](docs/research/nvidia.md) | NVIDIA options; why DLSS does not apply |

@@ -24,7 +24,9 @@ Wrap existing workers in a small Rust service. Use FFmpeg for inspection, cadenc
 
 ### Reading guide
 
-Pages 2–7 cover previous work, signal diagnosis and restoration recipes. Pages 8–11 compare products, models and speed. Pages 12–16 specify the hardware and software design. Pages 17–20 provide the pilot, quality gates, costs and commands. The final pages link to the sources.
+Pages 2–7 cover prior work and restoration. Pages 8–16 compare products, models, speed and hardware. Pages 17–20 cover testing and costs. Pages 21–22 list the original sources.
+
+**Update, 25 December 2026  /  Pages 23–24 evaluate NVIDIA VSR, DLSS and video generation.**
 
 ## 2. What the earlier chats established
 
@@ -543,3 +545,52 @@ Sources checked 24 December 2026. Version-sensitive claims refer to the pages re
 | 62 | [PySceneDetect](https://github.com/Breakthrough/PySceneDetect/blob/main/scenedetect/detectors/content_detector.py) | Content detector for candidate boundaries |
 | 63 | [TensorRT security guidance](https://docs.nvidia.com/deeplearning/tensorrt/11.5.0/reference/security.html) | Trusted engine and plugin provenance |
 | 64 | [rust-av/nvidia-video-codec-rs](https://github.com/rust-av/nvidia-video-codec-rs) | Lower-level alternative for SDK bindings |
+
+## 23. Which NVIDIA upscaler fits this archive?
+
+_25 December 2026_
+
+**Start with NVIDIA Video Super Resolution in the Linux VFX SDK. The RTX A6000 and 3080 Ti are both Ampere cards. The choice of SDK matters.**
+
+NVIDIA calls its RTX Video Super Resolution model family [DLPP](https://catalog.ngc.nvidia.com/orgs/nvidia/multimedia/models/dlpp/-). Its model card describes a U-Net-based network that accepts a single RGB picture. This makes the method relevant to decoded video. The SDK supplies a usable integration path. A catalog entry alone does not establish that portable ONNX weights are available.
+
+| Option | What it needs | Decision for the Z840 |
+|---|---|---|
+| [VFX SDK VSR](https://docs.nvidia.com/maxine/vfx/latest/Filters/VideoSuperResolution.html) | The [Linux installer](https://docs.nvidia.com/maxine/vfx/latest/LinuxVFXSDK/InstalltheVFXSDK.html) supplies the nvvfxvideosuperres feature separately from the core. Use packed RGBA or BGRA in CUDA memory. | First NVIDIA test if NGC access is available. Check the driver and feature load on each GPU. |
+| [VSR NIM](https://docs.nvidia.com/nim/maxine/vsr/1.0.10/streaming/support-matrix) 1.0.10 | The compressed-video container requires Ada or newer. It has different requirements from the VFX SDK. | Skip on both Ampere cards. A newer driver cannot change the GPU generation. |
+| [DLSS Super Resolution](https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS.md) | The rendering engine supplies per-pixel depth and motion vectors alongside color. A DVD rip lacks those scene buffers. | Skip for recorded TV. Codec block vectors and estimated optical flow do not recover the original rendering data. |
+| [NVIDIA Image Scaling](https://github.com/NVIDIAGameWorks/NVIDIAImageScaling) and [VFX Upscale](https://docs.nvidia.com/maxine/vfx/latest/Filters/Upscale.html) | NIS provides MIT-licensed spatial scaling and sharpening shaders. VFX Upscale is a lightweight SDK effect. | Optional speed controls. Compare weak sharpening against Lanczos and watch for halos. |
+
+### One extra benchmark for the existing worker
+
+After field repair, compare the same 2× output from Lanczos, LiveActionV1 SPAN and VFX VSR Medium (2) and High (3). Use NVVFX_QUALITY_LEVEL. The default 0 selects bicubic. For clean footage, optionally test streaming mode 21 or 23. NVIDIA cautions against these modes on noisy or heavily blocked sources.
+
+> **Count both conversions**
+>
+> Keep the input on the GPU. Convert NV12 to packed RGBA, run VSR, then pack the result for NVENC. Include both conversions in wall time. Only try a fused Rust kernel if the trace shows a meaningful cost. Benchmarking on the workstation remains open.
+
+
+## 24. Can a video generator improve old TV?
+
+_25 December 2026_
+
+**Yes. Lightricks offers an upscaler that takes an existing video as its reference. It can invent convincing details, so use a short scene to check what changes.**
+
+| Candidate | What it operates on | Where it belongs |
+|---|---|---|
+| [LTX-2.3 Pixel Spatial Upscaler](https://huggingface.co/Lightricks/LTX-2.3-22b-IC-LoRA-Pixel-Spatial-Upscaler) | A 2× or 4× IC-LoRA adapter for the 22B base model. The low-resolution clip guides a newly rendered video. | Try 2× on a favorite scene after cleanup. The authors describe creative detail synthesis. Inspect mouths, eyes and readable text. |
+| [LTX-2.3 latent upscalers](https://huggingface.co/Lightricks/LTX-2.3) | The 1.5× and 2× spatial modules operate on the model’s internal video representation. The temporal 2× module adds frames. | For recorded input, measure the encoder and decoder alone before adding spatial scaling. Leave temporal scaling off to retain motion. |
+| [HunyuanVideo 1.5](https://github.com/Tencent-Hunyuan/HunyuanVideo-1.5) SR | Tencent publishes 480-to-720 and 720-to-1080 stages. Its [SR pipeline](https://github.com/Tencent-Hunyuan/HunyuanVideo-1.5/blob/main/hyvideo/pipelines/hunyuan_video_sr_pipeline.py) consumes a low-resolution latent tensor. | Second research option. Evaluate a compatible video encoder and the cost of a round trip before testing the upscale. |
+
+### A small test before processing an episode
+
+- Choose a short continuous shot with speech, a camera move and a sign or logo. Keep one master, one conventionally resized reference and the best ordinary restoration from pages 6–7.
+
+- Use the [Lightricks IC-LoRA example](https://github.com/Lightricks/ComfyUI-LTXVideo) with the 2× Pixel adapter in a separate worker. Start with a 48 GB A6000 if available. Check memory use first. At two bytes per parameter, 22 billion weights alone are about 41 GiB, before activations, the encoder or workspace.
+
+- Hold the seed, input, output dimensions and timing fixed. Compare the reference setting with a lower adapter strength. Disable added frames and generated audio. Keep the source audio and verify the original start offset and running time.
+
+> **Approve by fidelity**
+>
+> Reject changed lettering, altered identity, unstable textures or a changed timeline. Store any preferred creative version separately. The model card lists the LTX-2 Community License. Check the exact terms before product use. No model was run on the archive.
+
