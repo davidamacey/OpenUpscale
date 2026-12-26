@@ -41,9 +41,8 @@ Keep `openupscale.sh` as the front end and video2x as the fallback until the run
 
 ## Stage 3: pilot ([method](testing.md))
 
-First build a small blind review page (the first piece of the [web app](design/app_plan.md)): the same 20-second
-clip from each engine under hidden labels, flip between them in place while playing, side by side, zoom, pause and
-step frames, score and save, reveal names only afterwards.
+First build slice 1 of the [web app](design/app_plan.md), the blind judge. It is the real app, not a throwaway, and
+is used again for every new model.
 
 1. Motion only, no model: lock cadence, field order and geometry for each kind of source.
 2. Picture: Lanczos against the engines on the same frames, judged blind.
@@ -68,7 +67,7 @@ the plain resize.
 - Damaged or favourite scenes: a temporal model (RealBasicVSR, SeedVR2, FlashVSR) on short clips.
 - Video generators (LTX-2.3 Pixel Spatial Upscaler, HunyuanVideo SR) invent detail: optional, kept as a separate
   creative version, never the only copy.
-- The web app ([design](design/app_plan.md)).
+- The rest of the [web app](design/app_plan.md): choosing per kind of source, library, queue.
 
 ## Stage 6: speed, in Rust
 
