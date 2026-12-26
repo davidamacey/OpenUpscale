@@ -8,3 +8,10 @@ runs = ".venv/bin/pytest"
 needs = ["ffmpeg"]
 paths = ["**/test_*.py", "tests/**"]
 markers = []
+
+[tier.frontend]
+description = "Frontend unit tests: viewer sync and zoom, scoring, helpers, style rules."
+runs = "npm --prefix frontend test"
+needs = ["node"]
+paths = ["frontend/src/**/*.test.ts"]
+markers = []
