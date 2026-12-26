@@ -22,6 +22,10 @@ on the current code.
 
 The runner in stage 2 handles timing, rotation and colour, so build those into it rather than twice in bash.
 
+Status 2026-12-26: C1 is fixed and tested on generated clips. Still unreliable: fast pans in interlaced video (read as
+progressive, or with the field order backwards), field-shifted film at low bitrates, mostly still film, and it has not
+been checked on real episodes: compare the detected motion with the picture before judging a clip.
+
 **Gate:** tests fail on each of these defects and pass after the fix, on lossy generated clips.
 
 ## Stage 2: add the engines
