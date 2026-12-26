@@ -82,9 +82,11 @@
             </button>
           {/each}
         </div>
-        {#key `${root}/${path}`}
-          <MediaList {root} {path} selected={file} onopen={open} onselect={(p) => (file = p)} />
-        {/key}
+        {#if root}
+          {#key `${root}/${path}`}
+            <MediaList {root} {path} selected={file} onopen={open} onselect={(p) => (file = p)} />
+          {/key}
+        {/if}
       </div>
 
       <aside class="surface space-y-4 p-4 lg:sticky lg:top-4">
