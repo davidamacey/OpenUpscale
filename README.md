@@ -21,6 +21,19 @@ and `ffmpeg`.
 
 Run `./openupscale.sh help` for all options (`--height`, `--gpu`, `--motion`, `--quality`, `--model`).
 
+## Web app
+
+Browse your media, compare models blind and queue upscales from the browser.
+
+```bash
+./setup-openupscale.sh   # first run writes .env: set the MEDIA_ folders, then run it again
+./openupscale.sh start   # then open http://127.0.0.1:5480
+./openupscale.sh stop
+```
+
+There is no sign-in: the page listens on this machine only unless `APP_BIND` in `.env` says otherwise. To have
+[OpenSuite](https://github.com/davidamacey/OpenSuite) check it, add `docker-compose.suite.yaml` to `COMPOSE_FILE`.
+
 ## What it does
 
 - Keeps the picture's shape (4:3 becomes 1440x1080, with no black bars baked in).

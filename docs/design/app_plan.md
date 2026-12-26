@@ -1,6 +1,6 @@
 # Plan: OpenUpscale web app
 
-Status: planned 2026-12-25, not started. One app, built once and grown in slices: blind judging first, because the
+Status: slices 0 to 3 built 2026-12-26 ([build plan](web_build_plan.md)). One app, built once and grown in slices: blind judging first, because the
 [roadmap](../roadmap.md) pilot needs it, then everything else in the same interface. No separate throwaway viewer.
 
 ## Goal

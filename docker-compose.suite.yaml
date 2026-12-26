@@ -1,0 +1,13 @@
+# Puts the web page on OpenSuite's shared network, so its status check reaches it by name:
+# http://openupscale-frontend:8080/health. The published port is unchanged.
+services:
+  frontend:
+    networks:
+      default: {}
+      suite:
+        aliases: [openupscale-frontend]
+
+networks:
+  suite:
+    external: true
+    name: ${SUITE_NETWORK:?set SUITE_NETWORK in .env}

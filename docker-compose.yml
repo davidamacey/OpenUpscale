@@ -51,6 +51,13 @@ x-media:
     read_only: true
     bind: {create_host_path: false}
 
+  - &media-pictures
+    type: bind
+    source: ${MEDIA_PICTURES:?set MEDIA_PICTURES in .env}
+    target: /media/pictures
+    read_only: true
+    bind: {create_host_path: false}
+
 x-data:
   - &output
     type: bind
@@ -107,7 +114,7 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     environment: *env
-    volumes: [*media-tv, *media-movies, *media-home, *output, *work, *models-ro]
+    volumes: [*media-tv, *media-movies, *media-home, *media-pictures, *output, *work, *models-ro]
     healthcheck:
       test:
         - CMD
@@ -135,7 +142,7 @@ services:
       <<: *env
       WORKER_ROLE: gpu
       NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
-    volumes: [*media-tv, *media-movies, *media-home, *output, *work, *models-ro]
+    volumes: [*media-tv, *media-movies, *media-home, *media-pictures, *output, *work, *models-ro]
     deploy:
       resources:
         reservations:

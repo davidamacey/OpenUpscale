@@ -8,7 +8,7 @@ from pathlib import Path
 
 from sqlalchemy.engine import URL
 
-MEDIA_ROOT_NAMES = ("tv", "movies", "home")
+MEDIA_ROOT_NAMES = ("tv", "movies", "home", "pictures")
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 

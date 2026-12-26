@@ -44,11 +44,11 @@ if [[ ! -f .env ]]; then
     set_env PGID "$(id -g)"
     set_env POSTGRES_PASSWORD "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
     [[ -z $configured_store ]] || set_env MODEL_STORE_DIR "$configured_store"
-    echo "Created .env. Set MEDIA_TV, MEDIA_MOVIES and MEDIA_HOME in it, then run this again."
+    echo "Created .env. Set the MEDIA_ folders in it, then run this again."
     exit 0
 fi
 
-for name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME; do
+for name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES; do
     folder=$(env_value "$name")
     [[ -d $folder ]] || die "$name in .env is not a folder: $folder"
 done
@@ -62,7 +62,7 @@ for name in OUTPUT_DIR WORK_DIR MODEL_STORE_DIR; do
     folder=$(env_value "$name")
     [[ -n $folder ]] || die "$name is not set in .env"
     real=$(realpath -m -- "$folder")
-    for media in MEDIA_TV MEDIA_MOVIES MEDIA_HOME; do
+    for media in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES; do
         source_dir=$(realpath -- "$(env_value "$media")")
         [[ $real/ != "$source_dir"/* ]] || die "$name must not be inside $media"
     done

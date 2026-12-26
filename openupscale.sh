@@ -39,6 +39,7 @@ usage() {
 OpenUpscale: make old SD video sharper and bigger.
 
   ./openupscale.sh setup                     check Docker, GPU and ffmpeg; pull the image
+  ./openupscale.sh start|stop|status|logs    the web app (first time: ./setup-openupscale.sh)
   ./openupscale.sh info    <file>            show size, shape and interlacing
   ./openupscale.sh preview <file> [options]  30 s sample plus a side-by-side picture
   ./openupscale.sh upscale <file|folder> [options]
@@ -180,6 +181,20 @@ cmd_info() {
     local found
     found=$(detect_motion "$1")
     echo "motion: ${found% *} (field order ${found#* })"
+}
+
+# The web app. Its containers and settings are described in docker-compose.yml and .env.
+cmd_stack() { # cmd_stack <start|stop|status|logs> [service]
+    local action=$1
+    shift
+    [[ -f $ROOT/.env ]] || die "no .env yet: run ./setup-openupscale.sh"
+    cd "$ROOT"
+    case $action in
+        start) docker compose up -d "$@" ;;
+        stop) docker compose down "$@" ;; # named volumes are kept
+        status) docker compose ps "$@" ;;
+        logs) docker compose logs --tail 200 "$@" ;;
+    esac
 }
 
 stop_on_signals() {
@@ -341,6 +356,10 @@ cmd_preview() {
 main() {
     local command=${1:-help} target=""
     shift || true
+    if [[ $command =~ ^(start|stop|status|logs)$ ]]; then
+        cmd_stack "$command" "$@"
+        return
+    fi
     while (($#)); do
         case $1 in
             -o | --height | --gpu | --model | --models | --motion | --parity | --seconds | --quality | --start)

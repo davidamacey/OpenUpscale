@@ -8,7 +8,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 # Into the runner's venv, so one interpreter has both the models and the worker.
 COPY backend/requirements.txt /tmp/requirements.txt
-RUN /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
+# The runner venv has no pip of its own.
+RUN pip --python /opt/venv/bin/python install --no-cache-dir -r /tmp/requirements.txt
 ENV PYTHONUNBUFFERED=1 HOME=/tmp OPENUPSCALE_RUNNER=local OPENUPSCALE_GPU=0
 COPY openupscale.sh /app/openupscale.sh
 COPY scripts /app/scripts
