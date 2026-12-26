@@ -2,13 +2,28 @@
 
 ## Start here when the GPUs are free
 
-Read [roadmap.md](roadmap.md) first: some open defects would spoil a comparison.
+Read [roadmap.md](roadmap.md) first. Check `nvidia-smi` and that other projects have finished.
 
-1. `nvidia-smi`, then `./openupscale.sh setup` and `scripts/gpu_smoke.sh 0`. The GPU path has never run since
-   motion handling was added.
-2. Until motion detection is fixed, set `--motion` by hand for every title.
-3. `./openupscale.sh compare` on one clip each from the clip set below; rank them before opening `key.csv`.
-4. Run one full episode, then check length, audio sync, chapters and subtitles yourself.
+```bash
+scripts/fetch_models.sh            # verify the weights (downloads any that are missing)
+scripts/build_runner.sh            # build the model runner image (once)
+./openupscale.sh setup             # pull the video2x engine
+scripts/gpu_smoke.sh 0             # every engine on a 2 s generated clip; add names to run only some
+./openupscale.sh compare "<video>" --models lanczos,span,x2plus,vsr,general --seconds 20
+```
+
+The GPU path has never been run. Until motion detection is confirmed on real titles, set `--motion` by hand.
+
+| Engine | Model | Runs in |
+| --- | --- | --- |
+| `lanczos` | plain resize, the control | ffmpeg |
+| `realesr-animevideov3`, `realesrgan-plus` | Real-ESRGAN | video2x |
+| `span` | 2xLiveActionV1_SPAN | runner |
+| `x2plus`, `anime`, `general` | RealESRGAN_x2plus, realesr-animevideov3, realesr-general-x4v3 | runner |
+| `vsr`, `vsr-ultra` | NVIDIA Video Super Resolution, quality High and Ultra | runner |
+
+The `anime` and `realesr-animevideov3` engines use the same model in two runtimes. The weight folder is
+`MODEL_STORE_DIR`, set in `config.local` (ignored by git); it defaults to `weights/`.
 
 ## Inventory
 
@@ -88,8 +103,7 @@ The kit in `third_party/tv-restoration-lab/` has blind-review sheets.
 
 ## Adding an engine
 
-Add its name to `check_model` in `openupscale.sh`, run it in `upscale_one` so that it turns `$source` into
-`$picture`, and add it to `gpu_smoke.sh`. Candidates, none integrated yet: `2xLiveActionV1_SPAN` and
-`RealESRGAN_x2plus` through [trtvideo](https://github.com/egor-fedorov/trtvideo), SeedVR2, FlashVSR,
-NVIDIA Video Super Resolution ([notes](research/nvidia.md)). See
-[the review](research/review-2026-12-24.md).
+For an image model that [Spandrel](https://github.com/chaiNNer-org/spandrel) can load: add its weights to
+`models/manifest.tsv` and `SPANDREL_WEIGHTS` in `runner/upscale_frames.py`, its name to `runner_engines` in
+`openupscale.sh` (and its scale if it is 4x), and to `scripts/gpu_smoke.sh`. SeedVR2 weights are downloaded
+(`scripts/fetch_models.sh seedvr2`) but it has no runner yet: it needs ComfyUI and whole-clip batches.

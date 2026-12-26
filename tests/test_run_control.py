@@ -118,6 +118,11 @@ def test_compare_reports_a_failed_engine(tmp_path: Path) -> None:
 def test_gpu_smoke_accepts_a_picture_and_rejects_black(
     tmp_path: Path, engine: str, passes: bool
 ) -> None:
-    result = run(environment(tmp_path, engine), ROOT / "scripts" / "gpu_smoke.sh", "0")
+    result = run(
+        environment(tmp_path, engine),
+        ROOT / "scripts" / "gpu_smoke.sh",
+        "0",
+        "realesr-animevideov3",
+    )
     assert (result.returncode == 0) is passes, result.stdout + result.stderr
     assert ("ok   realesr-animevideov3" in result.stdout) is passes

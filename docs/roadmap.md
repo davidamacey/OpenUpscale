@@ -35,6 +35,9 @@ One small Python runner in its own image (PyAV, Spandrel, `nvidia-vfx`), with La
 The runner is how models are chosen, not the final pipeline (stage 6). Keep decode, model and encode behind
 separate interfaces, and log the time each takes, so Rust has a baseline to beat.
 
+Status 2026-12-26: the runner, the engines above, the model manifest and the build script are written; CPU tests pass
+with a stand-in model. The image is not built and nothing has run on a GPU.
+
 Keep `openupscale.sh` as the front end and video2x as the fallback until the runner passes a full episode.
 
 **Gate:** `scripts/gpu_smoke.sh` passes for every engine on each card used.

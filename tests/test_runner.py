@@ -1,0 +1,106 @@
+"""The model runner and how openupscale.sh calls it. Needs ffmpeg and PyAV; no GPU, Docker or torch."""
+
+import importlib.util
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNNER = ROOT / "runner" / "upscale_frames.py"
+
+spec = importlib.util.spec_from_file_location("upscale_frames", RUNNER)
+assert spec
+assert spec.loader
+runner = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(runner)
+
+# Stands in for docker: answers "image inspect" and runs the real runner here with no model.
+FAKE_DOCKER = f"""#!/usr/bin/env bash
+[[ $1 == image ]] && exit 0
+while (($#)); do
+    case $1 in
+        -v) work=${{2%:/work}} ;;
+        --input) in=$work${{2#/work}} ;;
+        --output) out=$work${{2#/work}} ;;
+        --matrix) matrix=$2 ;;
+    esac
+    shift
+done
+exec {sys.executable} {RUNNER} --engine copy --input "$in" --output "$out" --matrix "$matrix"
+"""
+
+
+def ffmpeg(*args: object) -> None:
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", *map(str, args)], check=True)
+
+
+def probe(path: Path, entries: str, stream: str = "v:0") -> list[str]:
+    command = ["ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", entries,
+               "-of", "default=nw=1:nk=1", str(path)]  # fmt: skip
+    return subprocess.run(command, check=True, capture_output=True, text=True).stdout.split()
+
+
+def upscale(tmp_path: Path, source: Path) -> Path:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    (bin_dir / "docker").write_text(FAKE_DOCKER)
+    (bin_dir / "docker").chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "OPENUPSCALE_ENCODER": "x265"}
+    command = [ROOT / "openupscale.sh", "upscale", source, "-o", tmp_path / "out", "--height", "480",
+               "--model", "span", "--motion", "progressive"]  # fmt: skip
+    result = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    return tmp_path / "out" / f"{source.stem}.480p.mkv"
+
+
+def source_clip(path: Path, *extra: object) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ffmpeg("-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=1", *extra, path)
+    return path
+
+
+def test_runner_keeps_uneven_frame_times(tmp_path: Path) -> None:
+    # Every third frame is dropped, so the gaps between frames are not all equal.
+    source = source_clip(tmp_path / "vfr.mkv", "-vf", "select=mod(n\\,3)", "-fps_mode", "vfr",
+                         "-c:v", "ffv1")  # fmt: skip
+    target = tmp_path / "out.mkv"
+    report = runner.upscale(source, target, "copy", tmp_path, "bt601", "cpu")
+    times = probe(source, "frame=pts_time")
+    assert report["frames"] == len(times)
+    assert probe(target, "frame=pts_time") == times
+
+
+def test_black_output_is_refused() -> None:
+    picture = np.full((4, 4, 3), 120, dtype=np.uint8)
+    runner.check_picture(picture, picture, 0)
+    with pytest.raises(RuntimeError, match="engine output is wrong"):
+        runner.check_picture(picture, np.zeros_like(picture), 0)
+
+
+def test_new_engine_goes_through_the_whole_script(tmp_path: Path) -> None:
+    source = source_clip(tmp_path / "in" / "a.mkv", "-f", "lavfi", "-i", "sine=duration=1",
+                         "-c:v", "mpeg4", "-c:a", "aac")  # fmt: skip
+    out = upscale(tmp_path, source)
+    assert probe(out, "stream=width,height") == ["640", "480"]
+    assert probe(out, "stream=codec_name", "a:0") == ["aac"]
+    assert probe(out, "stream=color_space") == ["bt709"]
+
+
+def test_rotated_phone_video_stays_upright(tmp_path: Path) -> None:
+    flat = source_clip(tmp_path / "flat.mp4", "-c:v", "mpeg4")
+    turned = tmp_path / "in" / "turned.mp4"
+    turned.parent.mkdir()
+    ffmpeg("-display_rotation", "90", "-i", flat, "-c", "copy", turned)
+    assert probe(upscale(tmp_path, turned), "stream=width,height") == ["360", "480"]
+
+
+def test_mp4_subtitles_do_not_fail_the_file(tmp_path: Path) -> None:
+    subtitles = tmp_path / "s.srt"
+    subtitles.write_text("1\n00:00:00,000 --> 00:00:00,900\nhello\n")
+    source = source_clip(tmp_path / "in" / "s.mp4", "-i", subtitles, "-c:v", "mpeg4",
+                         "-c:s", "mov_text")  # fmt: skip
+    assert probe(upscale(tmp_path, source), "stream=codec_name", "s:0") == ["subrip"]

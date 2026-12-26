@@ -1,0 +1,2 @@
+# openupscale.sh sources scripts/*.sh: follow them, so that shared variables are seen.
+external-sources=true

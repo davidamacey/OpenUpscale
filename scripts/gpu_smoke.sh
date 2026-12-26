@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Run every GPU engine on a 2 s generated clip and check the result. Needs Docker and an NVIDIA GPU.
-# Usage: scripts/gpu_smoke.sh [gpu number]
+# Usage: scripts/gpu_smoke.sh [gpu number] [engine ...]
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 gpu=${1:-0}
+(($#)) && shift
+engines=("$@")
+((${#engines[@]})) || engines=(realesr-animevideov3 realesrgan-plus span x2plus anime general vsr vsr-ultra)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
@@ -18,9 +21,18 @@ ffmpeg -nostdin -v error -f lavfi -i testsrc=size=320x240:rate=25:duration=2 \
     --model lanczos --motion progressive
 
 failed=0
-for model in realesr-animevideov3 realesrgan-plus; do
+for model in "${engines[@]}"; do
+    # One engine failing must not hide the result of the others.
+    set +e
     "$root/openupscale.sh" upscale "$work/in/in.avi" -o "$work/$model" --height 720 --gpu "$gpu" \
         --model "$model" --motion progressive
+    status=$?
+    set -e
+    if ((status != 0)); then
+        echo "FAIL $model: did not run" >&2
+        failed=1
+        continue
+    fi
     got=$(ffprobe -v error -count_frames -select_streams v:0 \
         -show_entries stream=width,height,nb_read_frames -of csv=p=0 "$work/$model/in.720p.mkv")
     ssim=$(ffmpeg -nostdin -hide_banner -i "$work/$model/in.720p.mkv" -i "$work/lanczos/in.720p.mkv" \

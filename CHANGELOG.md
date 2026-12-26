@@ -8,6 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 - `openupscale.sh`: setup, info, preview, compare and upscale of a file or folder.
 - Motion detection with inverse telecine, field match and field-rate deinterlacing.
+- Model runner for SPAN, Real-ESRGAN and NVIDIA VSR, a checksummed model manifest and an image build script.
+- Fixed: rotated video, MP4 subtitles, DVD LPCM audio, SD to HD colour, and short output being published.
 - Fixed: a failed or interrupted run no longer publishes a cut-off file; `gpu_smoke.sh` can now pass.
 - Read-only library inventory, media profile and model list.
 - Blind engine comparison, plain-resize control engine and a GPU smoke test.

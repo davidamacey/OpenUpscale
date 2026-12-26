@@ -5,6 +5,13 @@ set -euo pipefail
 IMAGE="ghcr.io/k4yt3x/video2x@sha256:e21b6893269b4cb6f5603802726fd7537be241f6b39217b73530478861acbca1"
 VIDEO_RE='\.(avi|mkv|mp4|m4v|mov|mpg|mpeg|ts|wmv)$'
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Local paths (model store) live in config.local, which git ignores.
+# shellcheck source=/dev/null
+[[ -f $ROOT/config.local ]] && source "$ROOT/config.local"
+model_store=${MODEL_STORE_DIR:-$ROOT/weights}
+# Built by scripts/build_runner.sh; runs the models that video2x does not ship.
+runner_image=${OPENUPSCALE_RUNNER_IMAGE:-openupscale-runner:local}
+runner_engines='span|x2plus|anime|general|vsr|vsr-ultra'
 
 height=1080
 model="realesr-animevideov3"
@@ -39,8 +46,9 @@ Options
   -o DIR             output folder (default: ./output)
   --height N         480, 720, 1080 (default) or 2160
   --gpu N            GPU number (default 0, or OPENUPSCALE_GPU)
-  --model NAME       realesr-animevideov3 (default), realesrgan-plus (very slow)
-                     or lanczos (plain resize, no GPU model: the control)
+  --model NAME       lanczos (plain resize, no model: the control)
+                     realesr-animevideov3 (default), realesrgan-plus (very slow): video2x
+                     span, x2plus, anime, general, vsr, vsr-ultra: our runner (docs/testing.md)
   --models A,B       engines for compare (default: all three)
   --seconds N        length of each compare excerpt (default 10)
   --motion M         auto (default), progressive, ivtc, match or bob
@@ -49,7 +57,7 @@ Options
   --start SEC        where a preview or compare begins (default 300)
   --dry-run          print what would happen, change nothing
 
-Audio and subtitles are copied unchanged. Source files are never modified, and
+Audio and subtitles are copied (converted only if mkv cannot hold them). Source files are never modified, and
 finished outputs are skipped, so a stopped folder run can simply be started again.
 EOF
 }
@@ -63,16 +71,63 @@ probe() { # probe <file> <entry>
     ffprobe -v error -select_streams v:0 -show_entries "stream=$2" -of default=nw=1:nk=1 "$1" | head -n 1
 }
 
+# Degrees a player turns the picture (phones record sideways and add this).
+rotation() { # rotation <file>
+    local r
+    r=$(ffprobe -v error -select_streams v:0 -show_entries stream_side_data=rotation -of default=nw=1:nk=1 "$1" | head -n 1)
+    echo "${r:-0}"
+}
+
+# Height of the picture as shown.
+display_height() { # display_height <file>
+    local r
+    r=$(rotation "$1")
+    if ((r % 180 == 0)); then probe "$1" height; else probe "$1" width; fi
+}
+
 # Output width that keeps the picture's shape, including non-square DVD pixels.
 target_width() { # target_width <file> <height>
-    local w h sar
+    local w h sar r
     w=$(probe "$1" width)
     h=$(probe "$1" height)
     sar=$(probe "$1" sample_aspect_ratio)
+    r=$(rotation "$1")
     [[ -n $w && -n $h ]] || die "no video stream in $1"
     [[ $sar =~ ^[1-9][0-9]*:[1-9][0-9]*$ ]] || sar="1:1"
+    ((r % 180 == 0)) || { local t=$w && w=$h && h=$t && sar="${sar#*:}:${sar%:*}"; }
     awk -v w="$w" -v h="$h" -v n="${sar%:*}" -v d="${sar#*:}" -v th="$2" \
         'BEGIN { printf "%d\n", int(w * n / d * th / h / 2 + 0.5) * 2 }'
+}
+
+# Colour matrix of the source. Untagged SD is BT.601, untagged HD is BT.709.
+source_matrix() { # source_matrix <file>
+    case $(probe "$1" color_space) in
+        bt709) echo bt709 ;;
+        smpte170m | bt470bg) echo bt601 ;;
+        *) if (($(probe "$1" height) > 576)); then echo bt709; else echo bt601; fi ;;
+    esac
+}
+
+# Sets stream_args: copy audio and subtitles, converting only what mkv cannot hold.
+set_stream_args() { # set_stream_args <file>
+    local codecs
+    codecs=$(ffprobe -v error -show_entries stream=codec_name -of default=nw=1:nk=1 "$1")
+    stream_args=(-c:a copy -c:s copy)
+    if grep -qxE 'pcm_dvd|pcm_bluray|pcm_s8|adpcm_ima_qt' <<< "$codecs"; then stream_args[1]=flac; fi
+    if grep -qx mov_text <<< "$codecs"; then stream_args[3]=srt; fi
+}
+
+video_packets() { # video_packets <file>
+    ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets -of csv=p=0 "$1" \
+        | head -n 1 | tr -dc '0-9'
+}
+
+# Refuse a result that lost pictures: an engine or encoder can stop early and still exit 0.
+check_result() { # check_result <prepared source> <result>
+    local want got
+    want=$(video_packets "$1")
+    got=$(video_packets "$2")
+    ((got * 100 >= want * 98)) || die "output has $got of $want frames, not published"
 }
 
 # Model scale factor: the smallest of 2, 3 or 4 that reaches 7/8 of the target height.
@@ -84,7 +139,7 @@ scale_factor() { # scale_factor <source height> <target height>
 }
 
 check_model() { # check_model <name>
-    [[ $1 =~ ^(realesr-animevideov3|realesrgan-plus|lanczos)$ ]] || die "unknown model: $1"
+    [[ $1 =~ ^(realesr-animevideov3|realesrgan-plus|lanczos|$runner_engines)$ ]] || die "unknown model: $1"
 }
 
 # resolve_motion <file>  ->  "<mode> <parity>", detecting whatever was left on auto
@@ -146,11 +201,18 @@ upscale_isolated() {
 # upscale_one <input> <output>
 upscale_one() {
     local in=$1 out=$2 h w s pre=() enc found filter
-    h=$(probe "$in" height)
+    h=$(display_height "$in")
     w=$(target_width "$in" "$height")
     s=$(scale_factor "$h" "$height")
     # The container ships this model at 4x only.
     [[ $model == realesrgan-plus ]] && s=4
+    local engine_runs_here=0
+    if [[ $model =~ ^($runner_engines)$ ]]; then
+        engine_runs_here=1
+        # Each of these models has one fixed scale.
+        s=2
+        [[ $model == anime || $model == general ]] && s=4
+    fi
     if ((dry_run)); then
         echo "plan: $in -> $out (${w}x${height}, model ${model} ${s}x)"
         return 0
@@ -158,6 +220,10 @@ upscale_one() {
     if [[ -e $out ]]; then
         echo "skip (already done): $out"
         return 0
+    fi
+    if ((engine_runs_here)); then
+        docker image inspect "$runner_image" > /dev/null 2>&1 || die "no $runner_image image: run scripts/build_runner.sh"
+        [[ $model != vsr* ]] || ((h >= 360)) || echo "note: NVIDIA advises at least 360 lines, this has $h" >&2
     fi
     # Global, so the EXIT trap can still see it.
     work=$(mktemp -d "$(dirname "$out")/.work.XXXXXX")
@@ -169,21 +235,30 @@ upscale_one() {
     filter=$(motion_filter "${found% *}" "${found#* }") || die "unknown motion mode: ${found% *}"
     [[ -n $filter ]] && pre=(-vf "$filter")
     echo "motion: ${found% *}"
+    # Turn rotated video upright by re-encoding it, so that every engine sees it the same way.
+    if (($(rotation "$in") != 0)) && ((${#pre[@]} == 0)); then pre=(-vf null); fi
     ((length > 0)) && pre=(-ss "$start" -t "$length" "${pre[@]}")
+    set_stream_args "$in"
 
     # A lossless intermediate is only needed to deinterlace or to cut a sample.
     local source="$work/source.mkv"
     if ((${#pre[@]})); then
         ffmpeg -nostdin -v error -y -i "$in" -map 0:v:0 -map '0:a?' -map '0:s?' "${pre[@]}" \
-            -c:v ffv1 -c:a copy -c:s copy "$source"
+            -c:v ffv1 "${stream_args[@]}" "$source"
     else
         cp -- "$in" "$source.${in##*.}"
         source="$source.${in##*.}"
     fi
 
     echo "upscaling ${in##*/} (${model}, ${w}x${height})"
-    local picture="$source"
-    if [[ $model != lanczos ]]; then
+    local picture="$source" matrix
+    matrix=$(source_matrix "$source")
+    if ((engine_runs_here)); then
+        docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video --network none \
+            --user "$(id -u):$(id -g)" -v "$model_store:/models:ro" -v "$work:/work" "$runner_image" \
+            --engine "$model" --input "/work/${source##*/}" --output /work/upscaled.mkv --matrix "$matrix"
+        picture="$work/upscaled.mkv"
+    elif [[ $model != lanczos ]]; then
         docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=all \
             --user "$(id -u):$(id -g)" -v "$work:/work" "$IMAGE" \
             -i "/work/${source##*/}" -o /work/upscaled.mkv -p realesrgan \
@@ -192,9 +267,11 @@ upscale_one() {
     fi
 
     read -r -a enc <<< "$(encoder_args)"
+    set_stream_args "$source"
     ffmpeg -nostdin -v error -stats -y -i "$picture" -i "$source" \
-        -map 0:v:0 -map '1:a?' -map '1:s?' -map_chapters 1 -map_metadata 1 -vf "scale=${w}:${height}:flags=lanczos,setsar=1" \
-        "${enc[@]}" -pix_fmt yuv420p -c:a copy -c:s copy "$work/final.mkv"
+        -map 0:v:0 -map '1:a?' -map '1:s?' -map_chapters 1 -map_metadata 1 -vf "scale=${w}:${height}:flags=lanczos:in_color_matrix=${matrix}:out_color_matrix=bt709,setsar=1" \
+        "${enc[@]}" -pix_fmt yuv420p -colorspace bt709 "${stream_args[@]}" "$work/final.mkv"
+    check_result "$source" "$work/final.mkv"
     mv -- "$work/final.mkv" "$out"
     rm -rf -- "$work"
     trap - EXIT

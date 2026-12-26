@@ -1,3 +1,5 @@
 pre_commit==4.7.0
 pytest==9.2.0
 ruff==0.17.8
+av==19.1.0
+numpy==2.5.5
