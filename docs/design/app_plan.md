@@ -1,6 +1,6 @@
 # Plan: OpenUpscale web app
 
-Status: proposed 2026-12-24, not started. Build after the model bake-off in [../plan.md](../roadmap.md), so the
+Status: proposed 2026-12-24, not started. Build after the model pilot in [the roadmap](../roadmap.md), so the
 app is built around models that are known to look good.
 
 ## Goal
