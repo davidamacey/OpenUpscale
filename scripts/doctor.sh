@@ -73,12 +73,12 @@ cmd_doctor() {
     # Set by scripts/checks.sh.
     : "${model_store:?}" "${problems:?}" "${warnings:?}"
     check_tools
-    check_nvenc
     check_docker "$(web_is_set_up && echo web)"
     # The web app has its own card, saved in .env; check that one unless another was asked for.
     local card=${gpu:?} saved
     saved=$(env_value WORKER_GPU)
     [[ -n ${gpu_given:-} || -n ${OPENUPSCALE_GPU:-} || ! $saved =~ ^[0-9]+$ ]] || card=$saved
+    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=$card check_nvenc
     check_gpu "$card"
     check_images
     check_weights

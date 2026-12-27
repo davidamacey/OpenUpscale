@@ -2,7 +2,8 @@
 # OpenUpscale: upscale old video. The model runner (runner/, in Docker) makes the picture, ffmpeg the rest.
 set -euo pipefail
 
-VIDEO_RE='\.(avi|mkv|mp4|m4v|mov|mpg|mpeg|ts|wmv)$'
+# The same list as in backend/app/services/media.py.
+VIDEO_RE='\.(avi|mkv|mp4|m4v|mov|mpg|mpeg|ts|wmv|vob|3gp|mts|m2ts|dv|mod|tod|flv|asf|webm|m2v)$'
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Images, model store and the checks behind setup and doctor.
 # shellcheck source=scripts/checks.sh
@@ -20,7 +21,11 @@ parity="auto"
 seconds=10
 models="lanczos,anime,x4plus"
 start=300
+start_given=0
 length=0
+aspect="source"
+force=0
+blind=0 # compare: no file says which model made it
 dry_run=0
 isolated_status=0 # set by upscale_isolated
 gpu_given=""      # doctor checks the web app's card unless --gpu names one
@@ -29,6 +34,8 @@ gpu_given=""      # doctor checks the web app's card unless --gpu names one
 source "$ROOT/scripts/motion.sh"
 # shellcheck source=scripts/output.sh
 source "$ROOT/scripts/output.sh"
+# shellcheck source=scripts/place.sh
+source "$ROOT/scripts/place.sh"
 # shellcheck source=scripts/compare.sh
 source "$ROOT/scripts/compare.sh"
 # shellcheck source=scripts/doctor.sh
@@ -69,6 +76,8 @@ target_width() { # target_width <file> <height>
     [[ -n $w && -n $h ]] || die "no video stream in $1"
     [[ $sar =~ ^[1-9][0-9]*:[1-9][0-9]*$ ]] || sar="1:1"
     ((r % 180 == 0)) || { local t=$w && w=$h && h=$t && sar="${sar#*:}:${sar%:*}"; }
+    # A wrong shape in the file: the whole picture is shown as 4:3 or 16:9 instead.
+    [[ $aspect == source ]] || { w=${aspect%:*} && h=${aspect#*:} && sar="1:1"; }
     awk -v w="$w" -v h="$h" -v n="${sar%:*}" -v d="${sar#*:}" -v th="$2" \
         'BEGIN { printf "%d\n", int(w * n / d * th / h / 2 + 0.5) * 2 }'
 }
@@ -82,17 +91,16 @@ source_matrix() { # source_matrix <file>
     esac
 }
 
-video_packets() { # video_packets <file>
-    ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets -of csv=p=0 "$1" \
-        | head -n 1 | tr -dc '0-9'
+# The picture has the asked height or width already, so a model has nothing to add.
+is_big_enough() { # is_big_enough <file>
+    local h
+    h=$(display_height "$1")
+    ((h >= height || $(target_width "$1" "$h") * 9 >= height * 16))
 }
 
-# Refuse a result that lost pictures: an engine or encoder can stop early and still exit 0.
-check_result() { # check_result <prepared source> <result>
-    local want got
-    want=$(video_packets "$1")
-    got=$(video_packets "$2")
-    ((got * 100 >= want * 98)) || die "output has $got of $want frames, not published"
+note_odd_shape() { # note_odd_shape <file> <width>
+    [[ $aspect == source ]] && (($2 * 100 > height * 142 && $2 * 100 < height * 164)) || return 0
+    echo "note: ${1##*/} is ${2}x$height, neither 4:3 nor 16:9: if people look too wide, add --aspect 4:3"
 }
 
 check_model() { # check_model <name>
@@ -111,6 +119,19 @@ resolve_motion() {
     echo "$mode $order"
 }
 
+# Adds to mounts. Not -v, which splits a path at every colon; quoted, since --mount splits at commas.
+mount_folder() { # mount_folder <host folder> <container folder> [readonly]
+    mounts+=(--mount "type=bind,\"src=${1//\"/\"\"}\",dst=$2${3:+,$3}")
+}
+
+# Discs and camcorders join recordings whose clocks each begin again. ffmpeg makes one clock of them; the runner,
+# which keeps every time, cannot write them.
+clock_restarts() { # clock_restarts <file>
+    [[ ${1,,} =~ \.(vob|mpg|mpeg|ts|mts|m2ts|mod|tod)$ ]] || return 1
+    ffprobe -v error -select_streams v:0 -show_entries packet=dts_time -of csv=p=0 "$1" \
+        | awk -F, '$1 != "" && $1 != "N/A" { if (seen++ && $1 + 0 < last) back = 1; last = $1 + 0 } END { exit !back }'
+}
+
 # run_engine <source> <finished video> <width>: the picture at its final size, encoded once.
 run_engine() {
     local args=(--engine "$model" --width "$3" --height "$height" --quality "$(quality_number)"
@@ -120,27 +141,31 @@ run_engine() {
     # TensorRT engines are built here on first use. Without a folder to write to, the models run in PyTorch.
     mkdir -p "$engine_cache" 2> /dev/null || true
     if [[ $runner_mode == local ]]; then
-        CUDA_VISIBLE_DEVICES=$gpu python3 "$ROOT/runner/upscale_frames.py" "${args[@]}" \
+        python3 "$ROOT/runner/upscale_frames.py" "${args[@]}" \
             --models "$model_store" --engines "$engine_cache" --input "$1" --output "$2"
     else
+        local mounts=()
+        mount_folder "$work" /work
+        [[ ! -d $model_store ]] || mount_folder "$model_store" /models readonly
+        [[ ! -d $engine_cache ]] || mount_folder "$engine_cache" /engines
         docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video \
-            --network none --user "$(id -u):$(id -g)" \
-            -v "$model_store:/models:ro" -v "$engine_cache:/engines" -v "$work:/work" "$runner_image" \
+            --network none --user "$(id -u):$(id -g)" "${mounts[@]}" "$runner_image" \
             "${args[@]}" --input "/work/${1##*/}" --output "/work/${2##*/}"
     fi
 }
 
-# add_streams <finished video> <source> <result>: the source's audio, subtitles, chapters and tags beside the
+# add_streams <finished video> <source> <result> <note>: the source's audio, subtitles, fonts, chapters and tags beside the
 # new picture. Nothing is encoded here except audio and subtitles that the container cannot hold.
 add_streams() {
-    local start tail=()
+    local start tail=() fonts=()
     # ffmpeg would move each input to zero on its own, and so the sound against a picture that starts later.
     start=$(ffprobe -v error -show_entries format=start_time -of default=nw=1:nk=1 "$2")
     [[ $start =~ ^-?[0-9.]+$ ]] || start=0
     set_stream_args "$2"
     read -r -a tail <<< "$(container_args)"
-    ffmpeg -nostdin -v error -y -copyts -i "$1" -i "$2" -map 0:v:0 -map '1:a?' -map '1:s?' \
-        -map_chapters 1 -map_metadata 1 -c:v copy "${stream_args[@]}" \
+    [[ $container == mp4 ]] || fonts=(-map '1:t?' -c:t copy)
+    ffmpeg -nostdin -v error -y -copyts -i "$1" -i "$2" -map 0:v:0 -map '1:a?' -map '1:s?' "${fonts[@]}" \
+        -map_chapters 1 -map_metadata 1 -c:v copy "${stream_args[@]}" ${4:+-metadata:s:v:0 "handler_name=$4"} \
         -output_ts_offset "$(awk -v s="$start" 'BEGIN { print -s }')" "${tail[@]}" "$3"
 }
 
@@ -209,14 +234,19 @@ upscale_isolated() {
 upscale_one() {
     local in=$1 out=$2 w pre=() found filter
     require_video "$in"
+    if ((! force)) && is_big_enough "$in"; then
+        echo "skip (${in##*/} has $(display_height "$in") lines already, --force upscales it anyway): $in"
+        return 0
+    fi
     check_source "$in"
     w=$(target_width "$in" "$height")
+    note_odd_shape "$in" "$w"
     if ((dry_run)); then
         echo "plan: $in -> $out (${w}x${height}, model ${model})"
         return 0
     fi
     if [[ -e $out ]]; then
-        echo "skip (already done): $out"
+        report_existing "$in" "$out"
         return 0
     fi
     if [[ $runner_mode != local ]]; then
@@ -227,7 +257,12 @@ upscale_one() {
     [[ $model != vsr* ]] || (($(display_height "$in") >= 360)) \
         || echo "note: NVIDIA advises at least 360 lines for $model" >&2
     # Global, so the EXIT trap can still see it.
-    work=$(mktemp -d "$(dirname "$out")/.work.XXXXXX")
+    claim_output "$out"
+    if ((! claimed)) || [[ -e $out ]]; then
+        ((! claimed)) || rm -rf -- "$work"
+        echo "skip (another run is making it): $out"
+        return 0
+    fi
     trap 'rm -rf -- "$work"' EXIT
     # An interrupted ffmpeg or engine can still exit 0, so stop here rather than publish its output.
     stop_on_signals
@@ -237,55 +272,47 @@ upscale_one() {
     [[ -n $filter ]] && pre=(-vf "$filter")
     echo "motion: ${found% *}"
     # Turn rotated video upright by re-encoding it, so that every engine sees it the same way.
-    if (($(rotation "$in") != 0)) && ((${#pre[@]} == 0)); then pre=(-vf null); fi
+    if ((${#pre[@]} == 0)) && { (($(rotation "$in") != 0)) || clock_restarts "$in"; }; then pre=(-vf null); fi
     ((length > 0)) && pre=(-ss "$start" -t "$length" "${pre[@]}")
     set_stream_args "$in" between
+    check_space "$in" "$((${#pre[@]} > 0))" "${found% *}"
 
-    # A lossless intermediate is only needed to deinterlace or to cut a sample.
-    local source="$work/source.mkv"
+    # A lossless intermediate is only needed to deinterlace, to turn, to mend the clock or to cut a sample.
+    local source="$work/source.mkv" name=${in##*/}
     if ((${#pre[@]})); then
-        ffmpeg -nostdin -v error -y -i "$in" -map 0:v:0 -map '0:a?' -map '0:s?' "${pre[@]}" \
-            -c:v ffv1 "${stream_args[@]}" "$source"
+        ffmpeg -nostdin -v error -y -i "$in" -map 0:v:0 -map '0:a?' -map '0:s?' -map '0:t?' "${pre[@]}" \
+            -c:v ffv1 "${stream_args[@]}" -c:t copy "$source"
+    elif [[ $runner_mode == local ]]; then
+        source=$in
     else
-        cp -- "$in" "$source.${in##*.}"
-        source="$source.${in##*.}"
+        # The container sees the work folder only.
+        [[ $name != *.* ]] || source="$work/source.${name##*.}"
+        cp -- "$in" "$source"
     fi
 
     echo "upscaling ${in##*/} (${model}, ${w}x${height})"
     run_engine "$source" "$work/picture.mkv" "$w"
-    add_streams "$work/picture.mkv" "$source" "$work/final.$container"
+    add_streams "$work/picture.mkv" "$source" "$work/final.$container" "$( ((blind)) || record "$in")"
     check_result "$source" "$work/final.$container"
     mv -- "$work/final.$container" "$out"
     rm -rf -- "$work"
+    exec {lock}>&-
     trap - EXIT
     echo "done: $out"
 }
 
-# Refuse to write inside the folder being read, so a library can never be changed.
-check_output_dir() { # check_output_dir <input>
-    local src out
-    src=$(realpath -- "$1")
-    [[ -f $src ]] && src=$(dirname "$src")
-    out=$(realpath -m -- "$out_dir")
-    [[ $out/ != "$src"/* ]] || die "output folder must not be inside the source folder: $src"
-}
-
 cmd_upscale() {
-    local input=$1 files=() f rel failed=0
+    local input=$1 files=() names=() f i failed=0
     [[ -e $input ]] || die "no such file or folder: $input"
     check_output_dir "$input"
-    if [[ -f $input ]]; then
-        files=("$input")
-    else
-        mapfile -d '' files < <(find "$input" -type f -regextype posix-extended -iregex ".*$VIDEO_RE" -print0 | sort -z)
-    fi
+    if [[ -f $input ]]; then files=("$input"); else find_videos "$input"; fi
     ((${#files[@]})) || die "no video files in $input"
+    name_results "$input"
     stop_on_signals
-    for f in "${files[@]}"; do
-        if [[ -f $input ]]; then rel=$(basename "$f"); else rel=${f#"${input%/}"/}; fi
-        rel="${rel%.*}.${height}p.$container"
-        ((dry_run)) || mkdir -p "$(dirname "$out_dir/$rel")"
-        upscale_isolated "$f" "$out_dir/$rel"
+    for i in "${!files[@]}"; do
+        f=${files[i]}
+        ((dry_run)) || mkdir -p "$(dirname "$out_dir/${names[i]}")"
+        upscale_isolated "$f" "$out_dir/${names[i]}"
         if ((isolated_status != 0)); then
             echo "failed: $f" >&2
             failed=$((failed + 1))
@@ -294,23 +321,36 @@ cmd_upscale() {
     ((failed == 0)) || die "$failed of ${#files[@]} files failed"
 }
 
+# preview and compare are asked for one video, so there is nothing to go on with.
+require_small() { # require_small <file>
+    ((force)) || ! is_big_enough "$1" \
+        || die "${1##*/} has $(display_height "$1") lines already: add --force, or a larger --height"
+}
+
 cmd_preview() {
-    local input=$1 name out
+    local input=$1 name out w middle
     [[ -f $input ]] || die "preview needs one video file"
+    require_video "$input"
     check_output_dir "$input"
-    name=$(basename "${input%.*}")
-    out="$out_dir/previews/$name.${height}p.$container"
+    require_small "$input"
+    name=$(basename "$input")
+    out="$out_dir/previews/${name%.*}.${height}p.$container"
     length=30
-    ((dry_run)) || mkdir -p "$out_dir/previews"
-    rm -f -- "$out"
+    place_excerpt "$input" "$length"
+    if ((! dry_run)); then
+        mkdir -p "$out_dir/previews"
+        rm -f -- "$out"
+    fi
     upscale_one "$input" "$out"
     ((dry_run)) && return 0
-    # Left: plain resize. Right: OpenUpscale.
-    local w
+    # Left: plain resize. Right: OpenUpscale. Both from the middle of the sample.
     w=$(target_width "$input" "$height")
-    ffmpeg -nostdin -v error -y -ss "$((start + 10))" -i "$input" -ss 10 -i "$out" -filter_complex \
+    middle=$(awk -v d="$(duration "$out")" 'BEGIN { print d / 2 }')
+    ffmpeg -nostdin -v error -y -ss "$(awk -v s="$start" -v m="$middle" 'BEGIN { print s + m }')" -i "$input" \
+        -ss "$middle" -i "$out" -filter_complex \
         "[0:v]scale=${w}:${height}:flags=bicubic,setsar=1[a];[a][1:v]hstack" \
         -frames:v 1 "${out%.*}.compare.png"
+    [[ -s ${out%.*}.compare.png ]] || die "could not make the side-by-side picture of $out"
     echo "compare: ${out%.*}.compare.png"
 }
 
@@ -339,7 +379,7 @@ main() {
     while (($#)); do
         case $1 in
             -o | --height | --gpu | --model | --models | --motion | --parity | --seconds | --quality | --start | \
-                --codec | --bits | --container | --audio)
+                --aspect | --codec | --bits | --container | --audio)
                 (($# >= 2)) || die "$1 needs a value"
                 case $1 in
                     -o) out_dir=$2 ;;
@@ -351,13 +391,18 @@ main() {
                     --parity) parity=$2 ;;
                     --seconds) seconds=$2 ;;
                     --quality) quality=$2 ;;
-                    --start) start=$2 ;;
+                    --start) start=$2 start_given=1 ;;
+                    --aspect) aspect=$2 ;;
                     --codec) codec=$2 ;;
                     --bits) bits=$2 ;;
                     --container) container=$2 ;;
                     --audio) audio=$2 ;;
                 esac
                 shift 2
+                ;;
+            --force)
+                force=1
+                shift
                 ;;
             --dry-run)
                 dry_run=1
@@ -377,8 +422,16 @@ main() {
     [[ $seconds =~ ^[1-9][0-9]*$ ]] || die "--seconds must be a positive number"
     [[ $gpu =~ ^[0-9]+$ ]] || die "--gpu must be a GPU number, as nvidia-smi lists them"
     [[ $start =~ ^[0-9]+$ ]] || die "--start must be a number of seconds"
+    start=$((10#$start)) # 08 is not an octal number
+    [[ $aspect =~ ^(source|4:3|16:9)$ ]] || die "--aspect must be source, 4:3 or 16:9"
     check_output_options
     check_model "$model"
+    # Absolute, since ffmpeg takes a relative "S01:Pilot.avi" for a protocol. A link keeps its own name.
+    [[ -z $target ]] || target=$(realpath -ms -- "$target")
+    out_dir=$(realpath -ms -- "$out_dir")
+    # The numbers of nvidia-smi, also where the cards differ: CUDA's own order puts the fastest first.
+    # https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/environment-variables.html
+    [[ $command == doctor ]] || export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=$gpu
 
     case $command in
         doctor) cmd_doctor ;;

@@ -177,7 +177,8 @@ def render_engine(
         [
             str(context.settings.openupscale), "upscale", str(excerpt.file), "-o", str(folder),
             "--height", str(height), "--motion", excerpt.motion, "--parity", excerpt.parity,
-            "--model", engine, *(output_args(written) if written else ()),
+            # It was asked for, whatever the size of the clip.
+            "--model", engine, "--force", *(output_args(written) if written else ()),
         ],
         f"upscaling with {engine}",
         _script_env(context),

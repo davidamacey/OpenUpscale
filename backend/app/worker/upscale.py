@@ -28,6 +28,7 @@ from app.worker.lease import Lease, closed_on_error, stored, tried
 
 JOB_TIMEOUT_S = 48 * 3600
 SKIPPED = "skipped: this file was already there"
+BIG_ALREADY = "the video has this height or width already: choose a larger one"
 UNEXPECTED = "stopped by an unexpected error, the reason is in the worker's log"
 
 
@@ -123,7 +124,8 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
         final.parent.mkdir(parents=True, exist_ok=True)
         _close(context, job, "done", done.log, made, final)
     else:
-        _close(context, job, "failed", done.log)
+        big = done.ok and "lines already" in done.log
+        _close(context, job, "failed", done.log, note=BIG_ALREADY if big else None)
 
 
 def _claim(context: Context) -> UUID | None:
