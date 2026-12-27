@@ -1,7 +1,12 @@
 # Shared settings of the guards in scripts/guards/. Regexes are matched against repo-relative paths.
 [scope]
-# legacy/ is archived earlier work, kept unchanged and not maintained.
-exclude = ["^scripts/guards/", "^(vendor|third_party|node_modules)/", "^legacy/"]
+# legacy/ is archived earlier work, kept unchanged and not maintained. schema.d.ts is generated.
+exclude = [
+  "^scripts/guards/",
+  "^(vendor|third_party|node_modules)/",
+  "^legacy/",
+  "^frontend/src/lib/api/schema\\.d\\.ts$",
+]
 
 [docs_vs_code]
 # Environment variable prefixes docs may name; each must be read by code. Example: ["APP_"]
