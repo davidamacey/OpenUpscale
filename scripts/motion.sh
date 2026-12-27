@@ -6,6 +6,9 @@
 
 # A window counts as combed when more than this share of its frames are, in percent.
 COMBED_PERCENT=15
+# The same for a file that says it is interlaced: there much of a drawn film stands still, and what moves is combed.
+# Discs also say it of progressive film, which has next to no combed frames.
+COMBED_PERCENT_IF_SAID=3
 # Film is recognised when more than this share of 5-frame cycles repeat a frame, in percent.
 CADENCE_PERCENT=60
 # With fewer than this in one part of a film, that part is video: inverse telecine drops real pictures there.
@@ -78,7 +81,7 @@ sample_starts() { # sample_starts <file>
 
 # detect_motion <file>  ->  "<mode> <parity>"
 detect_motion() {
-    local t b u order tff bff decided seen left m_total parity=tff other=bff fps
+    local t b u order tff bff decided seen left m_total parity=tff other=bff fps limit=$COMBED_PERCENT
     read -r tff bff u seen <<< "$(idet_totals "$1")"
     decided=$((seen - u))
     ((seen > 0)) || echo "note: no pictures where motion was looked for: check it, or set --motion" >&2
@@ -97,16 +100,18 @@ detect_motion() {
     fi
     # Frames idet cannot decide say nothing either way: the share is of those it can.
     # Real interlacing also has one order: detail that idet flags both ways is just detail.
+    [[ $(ffprobe -v error -select_streams v:0 -show_entries stream=field_order -of default=nw=1:nk=1 "$1" | head -n 1) != [tb][tb] ]] || limit=$COMBED_PERCENT_IF_SAID
     local major=$((tff > bff ? tff : bff)) minor=$((tff > bff ? bff : tff))
-    if ((decided == 0 || (tff + bff) * 100 <= decided * COMBED_PERCENT || major < 2 * minor)); then
+    if ((decided == 0 || (tff + bff) * 100 <= decided * limit || major < 2 * minor)); then
         echo "progressive $parity"
         return
     fi
     # Combed. Fields that only need matching come out clean. Combing of either parity counts, since
-    # matching interlaced fields can flip it, and so do frames idet cannot decide.
+    # matching interlaced fields can flip it, and so do frames idet cannot decide. Nor was matching the answer when
+    # half of the combing is left.
     read -r t b u m_total <<< "$(idet_totals "$1" "fieldmatch=order=$parity")"
     left=$((t + b + u))
-    if ((left * 100 > m_total * COMBED_PERCENT)); then
+    if ((left * 100 > m_total * COMBED_PERCENT || left * 2 > tff + bff)); then
         echo "bob $parity"
     else
         echo "match $parity"

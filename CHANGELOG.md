@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Interlaced video in which little moves, such as a drawn film on a DVD, was taken for progressive and kept its comb
+  lines. A file that says it is interlaced now needs far fewer combed pictures to be deinterlaced.
+- A video that was trimmed without being encoded again, as phones do, is no longer refused after the work is done: the
+  pictures that the trim hides were counted as missing.
+
 ### Added
 
 - Your own upscaling model: `./openupscale.sh add-model file.safetensors --name ... --licence ... --source ...` tries a
