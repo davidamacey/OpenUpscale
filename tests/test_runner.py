@@ -120,6 +120,36 @@ def test_stage_times_add_up_to_the_whole_run(tmp_path: Path) -> None:
     assert 0 < report["wall_seconds"] < elapsed
 
 
+class Module:
+    """As much of torch.nn.Module as fuse_span uses."""
+
+    def __init__(self, **children: object) -> None:
+        self.__dict__.update(children)
+
+    def named_children(self) -> list[tuple[str, object]]:
+        return list(self.__dict__.items())
+
+
+class Conv3XC(Module):
+    def __init__(self, has_relu: bool) -> None:
+        self.has_relu = has_relu
+        self.eval_conv = Module()
+        self.updates = 0
+
+    def update_params(self) -> None:
+        self.updates += 1
+
+
+def test_span_weights_are_fused_once_and_other_layers_are_left() -> None:
+    block, relu, other = Conv3XC(has_relu=False), Conv3XC(has_relu=True), Module()
+    model = Module(inner=Module(block=block, relu=relu), other=other)
+    assert runner.fuse_span(model) == 1
+    assert block.updates == 1
+    assert model.inner.block is block.eval_conv
+    assert model.inner.relu is relu
+    assert model.other is other
+
+
 def test_black_output_is_refused() -> None:
     picture = np.full((4, 4, 3), 120, dtype=np.uint8)
     runner.check_picture(picture, picture, 0)

@@ -79,6 +79,20 @@ class Copy:
         return rgb
 
 
+def fuse_span(module) -> int:
+    """SPAN's Conv3XC blocks work out their final weights again for every frame: do it once, and keep only
+    the plain convolution they end in. Returns how many were replaced; other models have none."""
+    fused = 0
+    for name, child in list(module.named_children()):
+        if type(child).__name__ != "Conv3XC":
+            fused += fuse_span(child)
+        elif not child.has_relu:
+            child.update_params()
+            setattr(module, name, child.eval_conv)
+            fused += 1
+    return fused
+
+
 class Spandrel:
     """Any image model that Spandrel can load (SPAN, Real-ESRGAN)."""
 
@@ -92,7 +106,8 @@ class Spandrel:
         self.torch = torch
         self.device = device
         self.wait = profile and device != "cpu"
-        self.model = model.to(device).eval()
+        fuse_span(model.model.eval())
+        self.model = model.to(device)
 
     def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> np.ndarray:
         torch = self.torch
