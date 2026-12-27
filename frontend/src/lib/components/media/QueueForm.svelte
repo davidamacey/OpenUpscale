@@ -73,7 +73,7 @@
   <label class="block text-meta text-fg-2">
     Kind of source
     <select class="select mt-1 w-full" bind:value={kind} onchange={fill}>
-      <option value="" disabled>Choose, to fill in the model saved on Judge</option>
+      <option value="" disabled>Choose (optional)</option>
       {#each sourceKinds as value (value)}
         <option {value}>{SOURCE_KINDS[value]}</option>
       {/each}
