@@ -114,9 +114,9 @@ def test_stage_times_add_up_to_the_whole_run(tmp_path: Path) -> None:
     assert report["frames"] == 100
     # The first 50 frames are warm-up.
     assert report["timed_frames"] == 50
-    stages = {k: v for k, v in report.items() if k.endswith("_seconds") and k != "wall_seconds"}
-    assert {"decode_seconds", "colour_in_seconds", "colour_out_seconds"} < set(stages)
-    assert sum(stages.values()) == pytest.approx(report["wall_seconds"], rel=0.05)
+    assert {"decode", "colour_in"} < set(report["read"])
+    assert {"colour_out", "encode"} < set(report["write"])
+    assert sum(report["write"].values()) == pytest.approx(report["wall_seconds"], rel=0.05)
     assert 0 < report["wall_seconds"] < elapsed
 
 

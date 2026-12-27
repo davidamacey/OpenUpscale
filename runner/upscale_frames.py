@@ -11,6 +11,7 @@ import argparse
 import heapq
 import json
 import logging
+import signal
 import sys
 from collections import deque
 from dataclasses import dataclass
@@ -21,10 +22,11 @@ from typing import TYPE_CHECKING, Protocol
 import av
 import numpy as np
 from av.video.reformatter import VideoReformatter
-from measure import WARM_UP, Stopwatch
+from measure import Stopwatch
+from overlap import run_overlapped
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Generator, Iterator
 
 LOG = logging.getLogger("openupscale.runner")
 MATRICES = {"bt601": "itu601", "bt709": "itu709"}
@@ -39,6 +41,8 @@ SPANDREL_WEIGHTS = {
     "general": "realesr-general-x4v3.pth",
 }
 VSR_QUALITY = {"vsr": "HIGH", "vsr-ultra": "ULTRA"}
+# Batches that may wait before the model, and again before the encoder.
+QUEUE_BATCHES = 3
 ENCODER = ("libx264", {"crf": "10", "preset": "veryfast"})
 LOSSLESS = ("ffv1", {})
 ENGINES = ("copy", *SPANDREL_WEIGHTS, *VSR_QUALITY)
@@ -60,11 +64,13 @@ class Job:
 
 @dataclass(frozen=True)
 class Upscaled:
-    """A batch of pictures (number, height, width, 3; 8-bit)."""
+    """A batch of pictures (number, height, width, 3; 8-bit). Call ready before reading either array."""
 
     pictures: np.ndarray
     # Per picture, how far the mean brightness (0-255) is from the source's.
     shifts: np.ndarray
+    # Waits until the GPU has finished copying into the arrays.
+    ready: Callable[[], None] = lambda: None
 
 
 class Engine(Protocol):
@@ -89,7 +95,8 @@ class TorchEngine:
         self.torch = torch
         self.device = device
         self.dtype = dtype
-        self.profile = profile and device != "cpu"
+        self.on_gpu = device != "cpu"
+        self.profile = profile and self.on_gpu
 
     def run(self, batch):
         """From (number, 3, height, width) in 0 to 1 to the same, larger."""
@@ -105,7 +112,10 @@ class TorchEngine:
             lap(stage)
 
         with torch.no_grad():
-            source = torch.from_numpy(rgb).to(self.device)
+            source = torch.from_numpy(rgb)
+            if self.on_gpu:
+                source = source.pin_memory()
+            source = source.to(self.device, non_blocking=True)
             # permute() only changes the view; NVIDIA VSR refuses a tensor that is not contiguous in memory.
             batch = source.permute(0, 3, 1, 2).contiguous().to(self.dtype) / 255
             done("upload")
@@ -117,9 +127,23 @@ class TorchEngine:
             shifts = (out.mean(whole) - source.mean(whole, dtype=torch.float)).abs()
             out = out.permute(0, 2, 3, 1).round().byte().contiguous()
             done("check")
-            result = Upscaled(out.cpu().numpy(), shifts.cpu().numpy())
+            result = self.download(out, shifts)
             done("download")
             return result
+
+    def download(self, out, shifts) -> Upscaled:
+        """Start the copy back and return at once, so that the next batch can start."""
+        torch = self.torch
+        if not self.on_gpu:
+            return Upscaled(out.numpy(), shifts.numpy())
+        host = []
+        for tensor in (out, shifts):
+            # PyTorch keeps freed pinned memory for reuse, and not before a copy into it has finished.
+            pinned = torch.empty(tensor.shape, dtype=tensor.dtype, pin_memory=True)
+            host.append(pinned.copy_(tensor, non_blocking=True).numpy())
+        copied = torch.cuda.Event(blocking=True)
+        copied.record()
+        return Upscaled(*host, ready=copied.synchronize)
 
 
 def fuse_span(module) -> int:
@@ -214,60 +238,112 @@ def in_order(frames: Iterator[av.VideoFrame]) -> Iterator[tuple[av.VideoFrame, i
         yield held.popleft(), heapq.heappop(times)
 
 
-def upscale(job: Job) -> dict:
-    """Write the upscaled picture of source to target and return frame count and time per stage."""
-    colorspace = MATRICES[job.matrix]
-    watch = Stopwatch()
-    count = 0
-    engine: Engine | None = None
-    # One converter each way for the whole run: frame.reformat() sets up a new one, with threads, per frame.
-    to_rgb, to_yuv = VideoReformatter(), VideoReformatter()
-    with av.open(str(job.source)) as reader, av.open(str(job.target), "w") as writer:
+@dataclass(frozen=True)
+class Batch:
+    """Source pictures (number, height, width, 3; 8-bit RGB), and what the encoder needs to know."""
+
+    pictures: np.ndarray
+    times: list[int]
+    rate: Fraction
+    time_base: Fraction
+
+
+@dataclass(frozen=True)
+class Finished:
+    upscaled: Upscaled
+    batch: Batch
+
+
+def read_batches(job: Job, watch: Stopwatch) -> Generator[Batch]:
+    # One converter for the whole run: frame.reformat() sets up a new one, with threads, per frame.
+    to_rgb = VideoReformatter()
+    with av.open(str(job.source)) as reader:
         video = reader.streams.video[0]
         # Decode several frames at once as well as several slices. The frames themselves do not change.
         video.codec_context.thread_type = "AUTO"
         rate = video.average_rate or Fraction(30000, 1001)
-        codec, options = LOSSLESS if job.lossless else ENCODER
-        stream = writer.add_stream(codec, rate=rate, options=options)
-        stream.codec_context.pix_fmt = "yuv420p"
-        stream.codec_context.time_base = video.time_base
-        # 1 is BT.709, 6 is BT.601 (SMPTE 170M), as numbered by the video standards.
-        stream.codec_context.colorspace = 1 if job.matrix == "bt709" else 6
         for frame, pts in in_order(reader.decode(video)):
             watch.lap("decode")
-            rgb = to_rgb.reformat(frame, format="rgb24", src_colorspace=colorspace).to_ndarray()
+            rgb = to_rgb.reformat(frame, format="rgb24", src_colorspace=MATRICES[job.matrix])
+            batch = Batch(rgb.to_ndarray()[None], [pts], rate, frame.time_base)
             watch.lap("colour_in")
-            if engine is None:
-                engine = make_engine(job, frame.width, frame.height)
-                watch.lap("load")
-            upscaled = engine(rgb[None], watch.lap)
-            check_brightness(upscaled.shifts, count)
-            result = upscaled.pictures[0]
-            if count == 0:
-                stream.codec_context.height, stream.codec_context.width = result.shape[:2]
-            picture = av.VideoFrame.from_numpy_buffer(result, format="rgb24")
-            output = to_yuv.reformat(picture, format="yuv420p", dst_colorspace=colorspace)
-            output.pts, output.time_base = pts, frame.time_base
-            watch.lap("colour_out")
-            writer.mux(stream.encode(output))
-            watch.lap("encode")
-            count += 1
-            if count == WARM_UP:
-                watch.restart()
-        if not count:
+            yield batch
+            watch.lap("wait")
+            watch.start(1)
+
+
+def write_batches(job: Job, watch: Stopwatch, finished: Iterator[Finished]) -> None:
+    to_yuv = VideoReformatter()
+    colorspace = MATRICES[job.matrix]
+    codec, options = LOSSLESS if job.lossless else ENCODER
+    with av.open(str(job.target), "w") as writer:
+        stream = None
+        for item in finished:
+            watch.lap("wait")
+            watch.start(len(item.batch.times))
+            item.upscaled.ready()
+            watch.lap("wait_gpu")
+            check_brightness(item.upscaled.shifts, watch.frames - len(item.batch.times))
+            if stream is None:
+                stream = writer.add_stream(codec, rate=item.batch.rate, options=options)
+                context = stream.codec_context
+                context.pix_fmt = "yuv420p"
+                context.time_base = item.batch.time_base
+                # 1 is BT.709, 6 is BT.601 (SMPTE 170M), as numbered by the video standards.
+                context.colorspace = 1 if job.matrix == "bt709" else 6
+                context.height, context.width = item.upscaled.pictures.shape[1:3]
+            for picture, pts in zip(item.upscaled.pictures, item.batch.times, strict=True):
+                rgb = av.VideoFrame.from_numpy_buffer(picture, format="rgb24")
+                output = to_yuv.reformat(rgb, format="yuv420p", dst_colorspace=colorspace)
+                output.pts, output.time_base = pts, item.batch.time_base
+                watch.lap("colour_out")
+                writer.mux(stream.encode(output))
+                watch.lap("encode")
+        if stream is None:
             raise RuntimeError(f"no video frames in {job.source}")
         writer.mux(stream.encode(None))
         watch.lap("encode")
-    timed_frames = count - WARM_UP if count > WARM_UP else count
+
+
+def upscale(job: Job) -> dict:
+    """Write the upscaled picture of source to target and return the frame count and where time went."""
+    reading, modelling, writing = Stopwatch(), Stopwatch(), Stopwatch()
+    engine: Engine | None = None
+
+    def model(batch: Batch) -> Finished:
+        nonlocal engine
+        modelling.lap("wait")
+        if engine is None:
+            engine = make_engine(job, *batch.pictures.shape[2:0:-1])
+            modelling.lap("load")
+        modelling.start(len(batch.times))
+        return Finished(engine(batch.pictures, modelling.lap), batch)
+
+    run_overlapped(
+        read_batches(job, reading),
+        model,
+        lambda finished: write_batches(job, writing, finished),
+        QUEUE_BATCHES,
+    )
     return {
         "engine": job.engine,
-        "frames": count,
-        "timed_frames": timed_frames,
-        "fps": round(timed_frames / watch.wall, 2),
-        "wall_seconds": round(watch.wall, 3),
-        **{f"{stage}_seconds": round(spent, 3) for stage, spent in watch.seconds.items()},
+        "frames": writing.frames,
+        "timed_frames": writing.timed_frames,
+        "fps": round(writing.timed_frames / writing.wall, 2),
+        "wall_seconds": round(writing.wall, 3),
+        # Seconds per stage of each thread. The thread that waits least is the one to make faster.
+        "read": reading.report(),
+        "model": modelling.report(),
+        "write": writing.report(),
         "peak_vram_mb": peak_vram_mb(job.engine),
     }
+
+
+def stop(number: int, _frame: object) -> None:
+    """End through the normal clean-up, once: a second signal must not interrupt it."""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    raise SystemExit(128 + number)
 
 
 def main() -> int:
@@ -287,7 +363,10 @@ def main() -> int:
         "--lossless", action="store_true", help="write FFV1, to compare pictures exactly"
     )
     args = parser.parse_args()
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
     logging.basicConfig(format="%(levelname)s: %(message)s", level=logging.INFO)
+    report = None
     try:
         report = upscale(
             Job(
@@ -303,8 +382,10 @@ def main() -> int:
         )
     except (OSError, RuntimeError, TypeError, av.FFmpegError):
         LOG.exception("upscaling %s with %s failed", args.input, args.engine)
-        args.output.unlink(missing_ok=True)
         return 1
+    finally:
+        if report is None:
+            args.output.unlink(missing_ok=True)
     sys.stdout.write(json.dumps(report) + "\n")
     return 0
 
