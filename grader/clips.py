@@ -5,13 +5,13 @@ The frames are chosen once, on the plain resize, and used for every version of t
 
 from __future__ import annotations
 
-import re
-import subprocess
 from dataclasses import dataclass
 from functools import cached_property
 from typing import TYPE_CHECKING
 
 import av
+
+from grader.frames import frame_values
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -19,7 +19,6 @@ if TYPE_CHECKING:
 
     import numpy as np
 
-FFMPEG_TIMEOUT_S = 600
 STILLS = 24
 RUN_LENGTH = 12
 RUN_CENTRES = (0.25, 0.5, 0.75)
@@ -27,25 +26,6 @@ EDGE_S = 0.5
 # Frames left out on each side of a cut.
 CUT_MARGIN = 2
 SCENE_THRESHOLD = 10.0
-
-
-def frame_values(file: Path, filters: str) -> list[dict[str, float]]:
-    """Run an ffmpeg filter chain and return the metadata it leaves on each frame."""
-    done = subprocess.run(
-        [
-            "ffmpeg", "-nostdin", "-v", "error", "-i", str(file), "-map", "0:v:0",
-            "-vf", f"{filters},metadata=mode=print:file=-", "-fps_mode", "passthrough",
-            "-f", "null", "-",
-        ],
-        capture_output=True, text=True, timeout=FFMPEG_TIMEOUT_S, check=True,
-    )  # fmt: skip
-    frames: list[dict[str, float]] = []
-    for line in done.stdout.splitlines():
-        if line.startswith("frame:"):
-            frames.append({})
-        elif found := re.match(r"lavfi\.([\w.]+)=(.+)", line):
-            frames[-1][found[1]] = float(found[2])
-    return frames
 
 
 @dataclass(frozen=True)

@@ -76,3 +76,10 @@ def test_white_and_black_stay_white_and_black() -> None:
     assert set(uv.ravel()) == {128}
     y, uv = to_nv12(np, rgb, bits=10)
     assert (set(y.ravel()), set(uv.ravel())) == ({64, 940}, {512})
+
+
+def test_grain_does_not_wrap_around_at_the_ends_of_the_scale() -> None:
+    rgb = np.zeros((3, 4, 4))
+    for bits, top in ((8, 255), (10, 1023)):
+        assert to_nv12(np, rgb, bits, grain=-30.0)[0].min() == 0
+        assert to_nv12(np, rgb + 1, bits, grain=30.0)[0].max() == top

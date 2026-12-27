@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 from decode import CardDecodeFailed
-from encode import ON_CPU, Picture, VideoFile, encoders
+from encode import CODECS, QUALITY, Picture, VideoFile, encoders
 from job import EngineOptions, Job, Source
 from measure import Progress, Stopwatch
 from on_cpu import OnCpu
@@ -134,6 +134,7 @@ def upscale(route: Route, sampler: Any = None) -> dict:
             "model": route.model,
             "encode": output.used.name if output.used else None,
         },
+        "codec": output.used.codec if output.used else None,
         "encode_fell_back": output.reasons,
         # Seconds per stage of each thread. The thread that waits least is the one to make faster.
         "read": watches.read.report(),
@@ -224,9 +225,15 @@ def even(text: str) -> int:
     return value
 
 
+def quality(text: str) -> str:
+    if text not in QUALITY["hevc_nvenc"] and not text.isdecimal():
+        raise argparse.ArgumentTypeError(f"{text} is not smaller, balanced, best or a number")
+    return text
+
+
 def read_jobs(args: argparse.Namespace) -> list[Job]:
     shared = {"engine": ALIASES.get(args.engine, args.engine), "quality": args.quality, "nvenc": args.encoder == "auto",
-              "lossless": args.lossless, "codec": args.codec, "bits": args.bits}  # fmt: skip
+              "lossless": args.lossless, "grain": args.grain, "codec": args.codec, "bits": args.bits}  # fmt: skip
     if args.decode == "card":
         shared["cpu_decode"] = None
     if args.jobs is None:
@@ -273,14 +280,20 @@ def main() -> int:
         help="pictures to compare with the model in full precision; 0 for all",
     )
     parser.add_argument(
-        "--quality", type=int, default=20, help="constant quality, smaller is better"
+        "--quality",
+        type=quality,
+        default="balanced",
+        help="smaller, balanced, best, or the encoder's own number, where lower is better",
     )
-    parser.add_argument("--codec", choices=tuple(ON_CPU), default="hevc")
+    parser.add_argument("--codec", choices=CODECS, default="hevc")
     parser.add_argument("--bits", type=int, choices=(8, 10), default=8)
     parser.add_argument("--encoder", choices=("auto", "x265"), default="auto", help="x265 keeps to the CPU, "
                         "for every codec")  # fmt: skip
     parser.add_argument(
         "--lossless", action="store_true", help="write FFV1, to compare pictures exactly"
+    )
+    parser.add_argument(
+        "--grain", action="store_true", help="light film grain over the finished picture"
     )
     args = parser.parse_args()
     single = [args.input, args.output, args.width, args.height]

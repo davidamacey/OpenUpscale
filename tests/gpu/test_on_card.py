@@ -66,7 +66,7 @@ def test_every_picture_reaches_the_encoder_whole_and_in_order(
     exact, coded = tmp_path / "exact.mkv", tmp_path / "coded.mkv"
     size = {"width": width, "height": height}
     run(Job(source, exact, "lanczos", lossless=True, **size))
-    report = run(Job(source, coded, "lanczos", quality=8, **size))
+    report = run(Job(source, coded, "lanczos", quality="8", **size))
     assert report["route"]["encode"] == "nvenc-gpu", report["encode_fell_back"]
     want, got = pictures(exact), pictures(coded)
     assert [number_of(p) for p in got] == list(range(FRAMES))
@@ -76,19 +76,22 @@ def test_every_picture_reaches_the_encoder_whole_and_in_order(
 
 @pytest.mark.parametrize(
     ("codec", "bits", "route"),
-    [("hevc", 10, "nvenc-gpu"), ("h264", 8, "nvenc-gpu"), ("av1", 10, "svtav1")],
-)
+    [("hevc", 10, "nvenc-gpu"), ("h264", 8, "nvenc-gpu"), ("av1", 10, "nvenc-gpu"),
+     ("av1-cpu", 10, "svtav1")],
+)  # fmt: skip
 def test_other_codecs_and_depths_hold_the_same_pictures(
     tmp_path: Path, codec: str, bits: int, route: str
 ) -> None:
     source = clip(tmp_path / "in.mkv")
     size = {"width": 482, "height": 362, "bits": bits}
     run(Job(source, tmp_path / "exact.mkv", "lanczos", lossless=True, **size))
-    report = run(Job(source, tmp_path / "a.mkv", "lanczos", codec=codec, quality=8, **size))
+    report = run(Job(source, tmp_path / "a.mkv", "lanczos", codec=codec, quality="8", **size))
     assert report["route"]["encode"] == route, report["encode_fell_back"]
     with av.open(str(tmp_path / "a.mkv")) as reader:
         video = reader.streams.video[0]
-        assert video.codec_context.name.removeprefix("lib").startswith((codec, "dav1d"))
+        kind = video.codec_context.codec.canonical_name
+        # A card without AV1 writes HEVC.
+        assert kind in {codec.removesuffix("-cpu"), "hevc" if codec == "av1" else codec}
         assert video.codec_context.pix_fmt == ("yuv420p" if bits == 8 else "yuv420p10le")
         assert video.codec_context.colorspace == 1
     want, got = pictures(tmp_path / "exact.mkv"), pictures(tmp_path / "a.mkv")
@@ -105,6 +108,36 @@ def test_the_same_run_twice_gives_the_same_pictures(tmp_path: Path) -> None:
         run(Job(source, tmp_path / name, "lanczos", width=480, height=360, lossless=True))
         made.append(pictures(tmp_path / name))
     np.testing.assert_array_equal(*made)
+
+
+@pytest.mark.parametrize("bits", [8, 10])
+def test_grain_is_light_new_in_every_picture_and_the_same_in_the_next_run(
+    tmp_path: Path, bits: int
+) -> None:
+    source = clip(tmp_path / "in.mkv")
+    made = []
+    for name, grain in (("plain", False), ("grainy", True), ("again", True)):
+        file = tmp_path / f"{name}.mkv"
+        run(Job(source, file, "lanczos", width=480, height=360, lossless=True, bits=bits, grain=grain))  # fmt: skip
+        made.append(np.stack(pictures(file)) / 2 ** (bits - 8))
+    plain, grainy, again = made
+    np.testing.assert_array_equal(grainy, again)
+    added = grainy - plain
+    assert added.std(axis=(1, 2)) == pytest.approx([4] * FRAMES, abs=0.2)
+    assert np.diff(added, axis=0).std(axis=(1, 2)) == pytest.approx([5.66] * (FRAMES - 1), abs=0.3)
+
+
+def test_the_encoder_keeps_a_good_part_of_the_grain(tmp_path: Path) -> None:
+    """Of grain as fine as a pixel, NVENC kept a twentieth at this quality."""
+    source = clip(tmp_path / "in.mkv")
+    made = {}
+    for grain in (False, True):
+        for lossless in (False, True):
+            file = tmp_path / f"{grain}{lossless}.mkv"
+            run(Job(source, file, "lanczos", width=960, height=720, lossless=lossless, grain=grain))
+            made[grain, lossless] = np.stack(pictures(file)[:40])
+    asked, got = (made[True, lossless] - made[False, lossless] for lossless in (True, False))
+    assert (asked * got).sum() / (asked**2).sum() > 0.3
 
 
 @pytest.mark.parametrize(("width", "height"), [(480, 360), (200, 150)])

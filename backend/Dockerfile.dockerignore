@@ -7,5 +7,9 @@
 !models/manifest.tsv
 !scripts/env_file.sh
 !scripts/fetch_models.sh
+!scripts/motion.sh
+!grader/__init__.py
+!grader/frames.py
+!grader/source.py
 !VERSION
 **/__pycache__

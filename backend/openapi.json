@@ -324,6 +324,57 @@
         "title": "BitDepthChoice",
         "type": "object"
       },
+      "CleanupChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "deblock",
+              "denoise",
+              "dehalo",
+              "grain"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "CleanupChoice",
+        "type": "object"
+      },
       "Clip": {
         "properties": {
           "frame_rate": {
@@ -450,7 +501,8 @@
             "enum": [
               "hevc",
               "h264",
-              "av1"
+              "av1",
+              "av1-cpu"
             ],
             "title": "Value",
             "type": "string"
@@ -713,6 +765,20 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "encodes": {
+            "description": "with its own encoder, found by trying; empty until then",
+            "items": {
+              "enum": [
+                "hevc",
+                "h264",
+                "av1",
+                "av1-cpu"
+              ],
+              "type": "string"
+            },
+            "title": "Encodes",
+            "type": "array"
+          },
           "hold": {
             "anyOf": [
               {
@@ -770,7 +836,8 @@
           "online",
           "enabled",
           "busy",
-          "hold"
+          "hold",
+          "encodes"
         ],
         "title": "Gpu",
         "type": "object"
@@ -1013,6 +1080,19 @@
             "description": "the only card that may take it; null: any",
             "title": "Card"
           },
+          "cleanup": {
+            "items": {
+              "enum": [
+                "deblock",
+                "denoise",
+                "dehalo",
+                "grain"
+              ],
+              "type": "string"
+            },
+            "title": "Cleanup",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1185,6 +1265,7 @@
           "height",
           "motion",
           "aspect",
+          "cleanup",
           "status",
           "output_settings",
           "progress",
@@ -1485,6 +1566,19 @@
             "description": "the only card that may take it; null: any",
             "title": "Card"
           },
+          "cleanup": {
+            "items": {
+              "enum": [
+                "deblock",
+                "denoise",
+                "dehalo",
+                "grain"
+              ],
+              "type": "string"
+            },
+            "title": "Cleanup",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1653,6 +1747,7 @@
           "height",
           "motion",
           "aspect",
+          "cleanup",
           "status",
           "output_settings",
           "progress",
@@ -1915,6 +2010,49 @@
         "title": "MediaInfo",
         "type": "object"
       },
+      "MediaScan": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it failed",
+            "title": "Note"
+          },
+          "status": {
+            "description": "idle: nobody has looked at this file yet",
+            "enum": [
+              "idle",
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "MediaScan",
+        "type": "object"
+      },
       "MotionChoice": {
         "properties": {
           "default": {
@@ -2054,6 +2192,13 @@
             "title": "Bit Depths",
             "type": "array"
           },
+          "cleanups": {
+            "items": {
+              "$ref": "#/components/schemas/CleanupChoice"
+            },
+            "title": "Cleanups",
+            "type": "array"
+          },
           "codecs": {
             "items": {
               "$ref": "#/components/schemas/CodecChoice"
@@ -2136,6 +2281,7 @@
           "source_kinds",
           "motions",
           "aspects",
+          "cleanups",
           "heights",
           "codecs",
           "qualities",
@@ -2304,7 +2450,8 @@
             "enum": [
               "hevc",
               "h264",
-              "av1"
+              "av1",
+              "av1-cpu"
             ],
             "title": "Codec",
             "type": "string"
@@ -2351,6 +2498,26 @@
             ],
             "description": "the shape of the whole picture, for a file that has it wrong",
             "title": "Aspect"
+          },
+          "cleanup": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "deblock",
+                    "denoise",
+                    "dehalo",
+                    "grain"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleanup"
           },
           "engine": {
             "anyOf": [
@@ -2615,6 +2782,20 @@
             "title": "Built In",
             "type": "boolean"
           },
+          "cleanup": {
+            "default": [],
+            "items": {
+              "enum": [
+                "deblock",
+                "denoise",
+                "dehalo",
+                "grain"
+              ],
+              "type": "string"
+            },
+            "title": "Cleanup",
+            "type": "array"
+          },
           "engine": {
             "anyOf": [
               {
@@ -2739,6 +2920,20 @@
             ],
             "title": "Aspect",
             "type": "string"
+          },
+          "cleanup": {
+            "default": [],
+            "items": {
+              "enum": [
+                "deblock",
+                "denoise",
+                "dehalo",
+                "grain"
+              ],
+              "type": "string"
+            },
+            "title": "Cleanup",
+            "type": "array"
           },
           "engine": {
             "anyOf": [
@@ -2934,6 +3129,19 @@
             "title": "Can Queue",
             "type": "boolean"
           },
+          "cleanup": {
+            "items": {
+              "enum": [
+                "deblock",
+                "denoise",
+                "dehalo",
+                "grain"
+              ],
+              "type": "string"
+            },
+            "title": "Cleanup",
+            "type": "array"
+          },
           "engine": {
             "title": "Engine",
             "type": "string"
@@ -3025,6 +3233,7 @@
           "engine",
           "height",
           "aspect",
+          "cleanup",
           "output_settings",
           "time_s",
           "size_bytes",
@@ -3778,6 +3987,25 @@
         "title": "RoundSummary",
         "type": "object"
       },
+      "ScanRequest": {
+        "properties": {
+          "path": {
+            "maxLength": 2000,
+            "title": "Path",
+            "type": "string"
+          },
+          "root": {
+            "title": "Root",
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "path"
+        ],
+        "title": "ScanRequest",
+        "type": "object"
+      },
       "Score": {
         "properties": {
           "note": {
@@ -3930,6 +4158,43 @@
           "help"
         ],
         "title": "SourceKindChoice",
+        "type": "object"
+      },
+      "Suggestion": {
+        "description": "Where to start for a video, from what was measured of it. Nothing uses it until a person does.",
+        "properties": {
+          "cleanup": {
+            "items": {
+              "enum": [
+                "deblock",
+                "denoise",
+                "dehalo",
+                "grain"
+              ],
+              "type": "string"
+            },
+            "title": "Cleanup",
+            "type": "array"
+          },
+          "preset_id": {
+            "title": "Preset Id",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "why, and what could not be told, for people",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "preset_id",
+          "cleanup",
+          "reasons"
+        ],
+        "title": "Suggestion",
         "type": "object"
       },
       "System": {
@@ -6077,6 +6342,198 @@
           }
         },
         "summary": "Media Roots",
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/api/media/scan": {
+      "get": {
+        "operationId": "scan_status_api_media_scan_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "root",
+            "required": true,
+            "schema": {
+              "title": "Root",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "maxLength": 4096,
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaScan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Scan Status",
+        "tags": [
+          "media"
+        ]
+      },
+      "post": {
+        "description": "Measure a video in the background, to suggest settings for it.",
+        "operationId": "scan_start_api_media_scan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaScan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Scan Start",
         "tags": [
           "media"
         ]

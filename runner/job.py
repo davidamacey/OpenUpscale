@@ -28,15 +28,17 @@ class Job:
     # Why the CPU decodes; None lets the card do it where it can. The card says nothing about damaged data and shows
     # rubbish there, and it is no faster than the CPU, so it has to be asked for.
     cpu_decode: str | None = "the card was not asked to"
-    # hevc, h264 or av1, and bits per value: 8 or 10.
+    # hevc, h264, av1 or av1-cpu, and bits per value: 8 or 10. A card without AV1 writes HEVC for av1.
     codec: str = "hevc"
     bits: int = 8
-    # Constant quality of the encoder; smaller is better and larger.
-    quality: int = 20
+    # smaller, balanced, best, or the encoder's own number, where lower is better and larger.
+    quality: str = "balanced"
     # Try NVENC first; False encodes on the CPU.
     nvenc: bool = True
     # Write FFV1 with the pictures the encoder would get, to compare two runs exactly.
     lossless: bool = False
+    # Film grain over the finished picture: new in every one, and in the brightness only.
+    grain: bool = False
 
 
 @dataclass(frozen=True)

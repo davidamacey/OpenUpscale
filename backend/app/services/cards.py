@@ -54,6 +54,14 @@ def _hold(row: WorkerState, gpu: dict | None, needed_mb: int) -> str | None:
     )
 
 
+def encodes(row: WorkerState) -> list[str]:
+    """The codecs that the card itself encodes, without the processor."""
+    found = (
+        e["codec"] for e in row.encoders or [] if e["works"] and e["encoder"].endswith("_nvenc")
+    )
+    return list(dict.fromkeys(found))
+
+
 def _wire(row: WorkerState) -> schemas.Gpu:
     return schemas.Gpu(
         index=row.card,
@@ -63,6 +71,7 @@ def _wire(row: WorkerState) -> schemas.Gpu:
         busy=row.busy,
         # Known here before the worker has looked again.
         hold=row.hold if row.enabled else f"card {row.card} is switched off",
+        encodes=encodes(row),
     )
 
 

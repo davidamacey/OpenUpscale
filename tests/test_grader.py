@@ -13,7 +13,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from grader.clips import choose_frames, frame_values, survey
+from grader.clips import choose_frames, survey
+from grader.frames import frame_values
 from grader.grade_clips import Grader
 from grader.metrics import Encoding, Flicker, Halo, Reading
 

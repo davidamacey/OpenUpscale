@@ -27,6 +27,7 @@ from app.worker import (
     previews,
     recover,
     render,
+    source_scan,
     upscale,
 )
 from app.worker.celery_app import make_celery
@@ -125,6 +126,11 @@ def run_model_files() -> None:
 @app.task(name="openupscale.index_library")
 def index_library() -> None:
     library.index(context())
+
+
+@app.task(name="openupscale.scans")
+def run_scans() -> None:
+    source_scan.run_waiting(context())
 
 
 @worker_ready.connect

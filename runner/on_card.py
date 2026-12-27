@@ -23,6 +23,7 @@ from checked import Checked
 from checks import check_brightness
 from decode import decode
 from engines import make_engine
+from grain import film_grain
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterator
@@ -163,6 +164,7 @@ class OnCard:
         self._streams = [torch.cuda.Stream(self.device) for _ in range(3)]
         self._times = [StageTimes() for _ in range(3)]
         self._cv_stream = cvcuda.as_stream(self._streams[2])
+        self._random = torch.Generator(self.device)
 
     @property
     def model(self) -> str:
@@ -228,13 +230,22 @@ class OnCard:
                 if rgb.shape[2:] != (height, width):
                     rgb = self._resize(rgb, height, width)
             with times.stage("colour_out"):
-                made = for_encoder(*colour.to_nv12(torch, rgb[0], self.job.bits), self.job.bits)
+                grain = self._grain(height, width, number) if self.job.grain else 0.0
+                made = for_encoder(
+                    *colour.to_nv12(torch, rgb[0], self.job.bits, grain), self.job.bits
+                )
         lap("finish")
         # The encoder reads the memory outside this stream, so the picture must be done.
         stream.synchronize()
         lap("wait_gpu")
         check_brightness(upscaled.shift.item(), number)
         return made
+
+    def _grain(self, height: int, width: int, number: int) -> Any:
+        # The number of the picture as the seed: the same run gives the same file.
+        self._random.manual_seed(number)
+        noise = torch.randn((height, width), generator=self._random, device=self.device)
+        return film_grain(torch, noise)
 
     def _resize(self, rgb: Any, height: int, width: int) -> Any:
         source = rgb.permute(0, 2, 3, 1).contiguous()

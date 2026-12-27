@@ -42,6 +42,7 @@ FFMPEG = """#!/bin/sh
 case "$*" in
     *-encoders*) echo "V..... hevc_nvenc"; echo "V..... libx265" ;;
     *hevc_nvenc*) exit "${FAKE_NVENC:-0}" ;;
+    *av1_nvenc*) exit "${FAKE_AV1:-1}" ;;
 esac
 """
 
@@ -229,6 +230,13 @@ def test_doctor_passes_after_setup(machine: Machine) -> None:
 )
 def test_doctor_reports_gpu_problems(machine: Machine, env: dict[str, str], message: str) -> None:
     assert message in machine.doctor(**env).stdout
+
+
+@pytest.mark.parametrize(
+    ("fails", "said"), [("0", "the card encodes AV1"), ("1", "av1 writes HEVC")]
+)
+def test_doctor_says_whether_the_card_encodes_av1(machine: Machine, fails: str, said: str) -> None:
+    assert said in machine.doctor(FAKE_AV1=fails).stdout
 
 
 def test_doctor_checks_the_web_app_without_printing_secrets(machine: Machine) -> None:

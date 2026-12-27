@@ -24,6 +24,7 @@ from app.repositories import (
     presets,
     previews,
     rounds,
+    scans,
     state,
 )
 from app.repositories.lease import Gone
@@ -203,6 +204,12 @@ def calls(session: Session) -> dict[Callable, tuple]:
         presets.listing: (50,),
         presets.get: (uuid4(),),
         presets.remove: (saved,),
+        scans.get: ("tv", "x.mkv"),
+        scans.any_waiting: (),
+        scans.claim_next: (now,),
+        scans.renew: (-1, now),
+        scans.finish: (-1, "done", {}),
+        scans.requeue_stale: (old,),
         state.ping: (),
         state.profiles: (),
         state.save_profile: ("film", "span", None),
@@ -220,7 +227,18 @@ def calls(session: Session) -> dict[Callable, tuple]:
 def every_query() -> set[Callable]:
     """Public functions, without those that only build a statement or add a row."""
     found = set()
-    for module in (batches, grades, jobs, library, model_files, presets, previews, rounds, state):
+    for module in (
+        batches,
+        grades,
+        jobs,
+        library,
+        model_files,
+        presets,
+        previews,
+        rounds,
+        scans,
+        state,
+    ):
         for name, function in inspect.getmembers(module, inspect.isfunction):
             own = function.__module__ == module.__name__ and not name.startswith("_")
             if own and not name.endswith("_query") and not name.startswith("add"):
@@ -235,9 +253,9 @@ def every_query() -> set[Callable]:
     }
 
 
-def scans(node: dict) -> list[str]:
+def scanned_tables(node: dict) -> list[str]:
     own = [node["Relation Name"]] if node["Node Type"] == "Seq Scan" else []
-    return own + [name for child in node.get("Plans", []) for name in scans(child)]
+    return own + [name for child in node.get("Plans", []) for name in scanned_tables(child)]
 
 
 @pytest.mark.db
@@ -266,7 +284,7 @@ def test_no_query_scans_a_large_table(engine: Engine) -> None:
             for statement, parameters in statements:
                 explain = f"EXPLAIN (FORMAT JSON) {statement}"
                 plan = session.connection().exec_driver_sql(explain, parameters).scalar_one()
-                if found := set(scans(plan[0]["Plan"])) & set(LARGE):
+                if found := set(scanned_tables(plan[0]["Plan"])) & set(LARGE):
                     name = f"{function.__module__}.{function.__name__} {arguments} {named}"
                     scanned[name] = (function, found)
         event.remove(engine, "before_cursor_execute", remember)

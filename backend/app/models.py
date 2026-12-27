@@ -223,6 +223,7 @@ class Job(Public, Timed, Shared, Base):
     motion: Mapped[str] = mapped_column(String(16))
     # The shape of the whole picture, for a file that has it wrong: source, 4:3 or 16:9.
     aspect: Mapped[str] = mapped_column(String(8), default="source", server_default="source")
+    cleanup: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     status: Mapped[str] = mapped_column(String(16), default="queued")
     target: Mapped[str] = mapped_column(Text)
     # schemas.OutputSettings, as they were when the job was queued.
@@ -281,6 +282,7 @@ class PreviewOutput(Public, Base):
     engine: Mapped[str] = mapped_column(String(32))
     height: Mapped[int]
     aspect: Mapped[str] = mapped_column(String(8), default="source", server_default="source")
+    cleanup: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     output_settings: Mapped[dict] = mapped_column(JSON)
     # The finished file of a job, below the output folder: it is shown instead of rendering anything.
     finished: Mapped[str | None] = mapped_column(Text)
@@ -328,6 +330,23 @@ class MediaFile(Public, Base):
     sort: Mapped[str] = mapped_column(Text)
 
 
+class MediaScan(Keyed, Leased, Base):
+    """What was measured of a video, to suggest settings for it. One row a video, which the next look replaces."""
+
+    __tablename__ = "media_scans"
+    __table_args__ = (UniqueConstraint("root", "path"), Index(None, "status", "id"))
+
+    root: Mapped[str] = mapped_column(String(32))
+    path: Mapped[str] = mapped_column(Text)
+    # Of the file that was measured: one that differs now is another file.
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    mtime_ns: Mapped[int] = mapped_column(BigInteger)
+    # queued, running, done or failed.
+    status: Mapped[str] = mapped_column(String(16))
+    # The numbers themselves, so that a new rule needs no new look.
+    found: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+
+
 class Profile(Keyed, Base):
     __tablename__ = "profiles"
     __table_args__ = (Index(None, "round_id"),)
@@ -349,6 +368,7 @@ class Preset(Public, Base):
     height: Mapped[int]
     motion: Mapped[str] = mapped_column(String(16))
     aspect: Mapped[str] = mapped_column(String(8), default="source", server_default="source")
+    cleanup: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     output_settings: Mapped[dict] = mapped_column(JSON)
 
 
