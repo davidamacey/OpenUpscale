@@ -27,8 +27,8 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-# Virtual environments (not used — Docker-first)
-.venv/
+# Virtual environments (no slash: a worktree links to the main one)
+.venv
 venv/
 env/
 

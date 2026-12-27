@@ -47,7 +47,7 @@ def from_this_site(request: HTTPConnection) -> bool:
 
 
 def _is_address_or_short_name(host: str) -> bool:
-    """192.168.1.20, [fd00::1], localhost or nas: none can be the name of a site on the internet."""
+    """An IP address, localhost or nas: none can be the name of a site on the internet."""
     try:
         name = urlsplit(f"//{host}").hostname or ""
     except ValueError:

@@ -96,7 +96,7 @@ What belongs to the machine is in `.env`, the only settings file, which setup wr
 
 The page listens on this machine only. `APP_BIND=0.0.0.0` in `.env` opens it to your home network, where anybody can then use it.
 
-It opens by address (`http://192.168.1.20:5480`) or by any name, and other apps and scripts can call it. Only changes that a page of another web site asks for are refused. A reverse proxy must therefore pass on the `Host` it was asked for, or send `X-Forwarded-Host`.
+It opens by the address of the machine or by any name, and other apps and scripts can call it. Only changes that a page of another web site asks for are refused. A reverse proxy must therefore pass on the `Host` it was asked for, or send `X-Forwarded-Host`.
 
 Without sign-in, a web site could still point its own name at your machine and read what the app shows (DNS rebinding). To stop that too, list the names you use in `ALLOWED_HOSTS`; addresses, short names and `.local` names always work.
 

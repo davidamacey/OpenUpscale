@@ -56,6 +56,15 @@ repos:
         stages: [pre-push]
         always_run: true
 
+  # What gitleaks does not look for.
+  - repo: local
+    hooks:
+      - id: public-repo-scan
+        name: No private IPs, personal e-mails or credentials
+        entry: python3 -B scripts/hooks/public_repo_scan.py
+        language: system
+        types: [text]
+
   # Conventional commits, scope optional. The global exclude must never match .git/.
   - repo: https://github.com/compilerla/conventional-pre-commit
     rev: v4.5.0
@@ -184,7 +193,7 @@ repos:
 
 
   # The frontend, with its own node_modules (npm ci in frontend/); a missing node_modules fails the hook. All
-  # but the build take seconds and run at commit and merge: this repo has no remote, so nothing is ever pushed.
+  # but the build take seconds and run at commit and merge, so that a merge that is not pushed yet is checked too.
   # svelte-check is the type check (in place of the kit's bare tsc, which does not read .svelte files).
   - repo: local
     hooks:
