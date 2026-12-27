@@ -50,18 +50,29 @@ export class PagedList<T> {
   };
 
   /** Begins again, for another search. What is shown stays until the answer; only the last search counts. */
-  restart = async (): Promise<void> => {
+  restart = (): Promise<void> => this.#begin(0);
+
+  /** Asks again for as much as is shown, for a list whose order or members change. */
+  reload = (): Promise<void> => this.#begin(this.items.length);
+
+  async #begin(atLeast: number): Promise<void> {
     const begun = ++this.#begun;
     this.loading = true;
     try {
-      const page = await this.#fetch(null);
-      if (begun !== this.#begun) return;
-      this.items = page.items;
-      this.cursor = page.next_cursor;
+      let items: T[] = [];
+      let cursor: string | null = null;
+      do {
+        const page: Page<T> = await this.#fetch(cursor);
+        if (begun !== this.#begun) return;
+        items = append(items, page.items, this.#id);
+        cursor = page.next_cursor;
+      } while (cursor && items.length < atLeast);
+      this.items = items;
+      this.cursor = cursor;
     } finally {
       if (begun === this.#begun) this.loading = false;
     }
-  };
+  }
 
   /** What is new or has changed since the last time. */
   async refresh(): Promise<void> {

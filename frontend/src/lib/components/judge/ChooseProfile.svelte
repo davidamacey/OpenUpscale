@@ -2,7 +2,9 @@
 <script lang="ts">
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
-  import { SOURCE_KINDS } from '#lib/api/options.js';
+  import { followers } from '#lib/lastPreset.js';
+  import { labelOf } from '#lib/choices.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import type { Engine, Round } from '#lib/api/types.js';
 
@@ -13,10 +15,14 @@
     engines.filter((e) => round.clips.some((c) => c.outputs.some((o) => o.engine === e.id)))
   );
 
+  const kind = $derived(labelOf(optionsStore.all.source_kinds, round.source_kind).toLowerCase());
+
   async function save() {
     try {
       await api.setProfile(round.source_kind, { engine: chosen, round_id: round.id });
-      toast.success(`Saved the model for ${SOURCE_KINDS[round.source_kind].toLowerCase()}`);
+      const name = engines.find((e) => e.id === chosen)?.name;
+      const used = followers(await api.presets(), round.source_kind);
+      toast.success(`${name} is now used by the preset ${used}`);
     } catch (err) {
       toast.error(errorText(err));
     }
@@ -25,7 +31,7 @@
 
 <div class="surface flex flex-wrap items-center gap-2 p-3">
   <label class="flex flex-wrap items-center gap-2 text-body">
-    Model to use for {SOURCE_KINDS[round.source_kind].toLowerCase()}
+    Model to use for {kind}
     <select class="select w-auto" bind:value={chosen}>
       <option value="" disabled>Choose a model</option>
       {#each compared as engine (engine.id)}

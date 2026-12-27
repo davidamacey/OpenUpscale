@@ -38,6 +38,22 @@ Docker, the NVIDIA driver, the [NVIDIA Container Toolkit](https://docs.nvidia.co
 - It is not quick: a 30 s 640x480 sample took about 3 minutes on an RTX A6000 that other jobs were also using.
 - Motion detection is automatic but not infallible. Check `info` and a preview; override with `--motion`.
 
+## The finished file
+
+The default is HEVC, 8-bit, balanced quality, in MKV with the original sound and subtitles. To change it:
+
+| Option | Values | Good to know |
+| --- | --- | --- |
+| `--codec` | `hevc`, `h264`, `av1` | H.264 plays anywhere; AV1 is the smallest and slow, on the processor |
+| `--quality` | `smaller`, `balanced`, `best`, or a number | the number is the encoder's own, lower is better, and differs per codec |
+| `--bits` | `8`, `10` | 10 can reduce banding, not add detail; not with H.264 |
+| `--container` | `mkv`, `mp4` | MP4 turns text subtitles into its own kind and cannot hold those of DVD and Blu-ray |
+| `--audio` | `copy`, `aac` | copied sound is converted only when the file type cannot hold it |
+
+`./openupscale.sh encoders` tries what this machine can encode. HDR video is refused for now: its colours would come out wrong.
+
+The three quality words are starting values, not yet compared by eye for H.264 and AV1.
+
 ## Web app
 
 ```bash
@@ -47,7 +63,7 @@ Docker, the NVIDIA driver, the [NVIDIA Container Toolkit](https://docs.nvidia.co
 ./openupscale.sh stop
 ```
 
-Settings are in `.env`, which setup writes (`.env.example` explains each). Secrets are files in `secrets/`, readable only by you; `scripts/make_secrets.sh` creates them and moves values that an earlier version kept in `.env`. Keep a copy of `secrets/`: the database password cannot be shown again. To have [OpenSuite](https://github.com/davidamacey/OpenSuite) check the app, add `docker-compose.suite.yaml` to `COMPOSE_FILE`.
+What belongs to the machine is in `.env`, the only settings file, which setup writes (`.env.example` explains each); the command line takes its model store from there too. What you prefer (the preset to start with, how much disk space and card memory to keep free) is on the **Settings** page. A media folder you do not have stays empty and is not shown. Secrets are files in `secrets/`, readable only by you; `scripts/make_secrets.sh` creates them and moves values that an earlier version kept in `.env`. Keep a copy of `secrets/`: the database password cannot be shown again. To have [OpenSuite](https://github.com/davidamacey/OpenSuite) check the app, add `docker-compose.suite.yaml` to `COMPOSE_FILE`.
 
 ### Who can open it
 
@@ -73,6 +89,12 @@ Behind a home sign-in gate (a reverse proxy that signs people in), use `docker-c
 Press `/` on **Videos**, **Judge** or **Queue** and type: every word must match, in the title, the show, the episode (`S07E03`, `s7e3` or `7x03`) or the path. Filters narrow the list by type (media folder), resolution (SD is up to 576 lines) and whether an upscale exists. The address keeps the search, so it can be bookmarked or sent.
 
 The app reads the media folders every hour, and at **Look for new videos**. The first time takes about ten minutes for 5,000 files; what has been read can be searched at once. A folder that is empty or cannot be read, such as a share that is away, keeps its videos in the index.
+
+### The queue
+
+The page shows what runs now with its speed and time left, what waits in its order, and what is finished. A waiting video can go to the top; a failed or cancelled one can be tried again with the settings it had, and starts from the beginning. Videos queued together can be cancelled together.
+
+**Pause after this video** lets the running file finish and starts no other, also after a restart. Blind rounds and the smoke test do not wait for the queue: they run before the next video. No video starts while less than 10 GB are free in the output folder; **Settings** changes that, and can also make the queue wait until enough card memory is free.
 
 ### Plex
 

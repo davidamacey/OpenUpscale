@@ -8,11 +8,16 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
-from app.models import Profile, Round, TaskRun, WorkerState
+from app.models import Preferences, Profile, Round, TaskRun, WorkerState
 
 
 def ping(session: Session) -> None:
     session.execute(select(1))
+
+
+def preferences(session: Session, *, lock: bool = False) -> Preferences:
+    """The one row, which the migration made. Index: pk_preferences."""
+    return session.get_one(Preferences, 1, with_for_update=lock or None)
 
 
 def profiles(session: Session) -> list:
@@ -102,3 +107,8 @@ def save_worker(session: Session, name: str, gpus: list, seen_at: datetime) -> N
         session.add(row)
     row.gpus = gpus
     row.seen_at = seen_at
+
+
+def save_encoders(session: Session, name: str, encoders: list) -> None:
+    """Index: uq_worker_state_name."""
+    session.execute(update(WorkerState).where(WorkerState.name == name).values(encoders=encoders))

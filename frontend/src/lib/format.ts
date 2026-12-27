@@ -32,3 +32,12 @@ export function formatBytes(bytes: number): string {
 export function formatMb(mb: number): string {
   return `${(mb / 1024).toFixed(1)} GB`;
 }
+
+/** For an estimate: "5 min", "2 h 10 min", "3 days". */
+export function formatDuration(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
+  return `${Math.round(hours / 24)} days`;
+}

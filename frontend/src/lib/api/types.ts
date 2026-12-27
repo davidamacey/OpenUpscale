@@ -2,7 +2,7 @@
  * Names for the contract's types. `schema.d.ts` is generated from backend/openapi.json: run
  * `npm run types` after the contract changes, and never edit it by hand.
  */
-import type { components, operations } from './schema';
+import type { components } from './schema';
 
 type Schemas = components['schemas'];
 
@@ -13,11 +13,14 @@ type Sent<T> = T extends (infer Item)[]
     ? { [Key in keyof T]-?: Sent<Exclude<T[Key], undefined>> }
     : T;
 
-export type Page<T> = Omit<Sent<Schemas['Page_Job_']>, 'items'> & { items: T[] };
+export type Page<T> = Omit<Sent<Schemas['Page_JobSummary_']>, 'items'> & { items: T[] };
 
 export type Session = Sent<Schemas['Session']>;
 export type System = Sent<Schemas['System']>;
 export type Task = Sent<Schemas['Task']>;
+export type Options = Sent<Schemas['Options']>;
+export type Choice<V> = Omit<Sent<Schemas['MotionChoice']>, 'value'> & { value: V };
+export type OutputSettings = Sent<Schemas['OutputSettings']>;
 export type Engine = Sent<Schemas['Engine']>;
 export type MediaEntry = Sent<Schemas['MediaEntry']>;
 export type MediaHit = Sent<Schemas['MediaHit']>;
@@ -29,21 +32,25 @@ export type RoundSummary = Sent<Schemas['RoundSummary']>;
 export type Round = Sent<Schemas['Round']>;
 export type Result = Sent<Schemas['Result']>;
 export type Agreement = Sent<Schemas['Agreement']>;
+export type Preset = Sent<Schemas['Preset']>;
 export type Profile = Sent<Schemas['Profile']>;
 export type Job = Sent<Schemas['Job']>;
-export type QueuedJobs = Sent<Schemas['QueuedJobs']>;
+export type JobSummary = Sent<Schemas['JobSummary']>;
+export type Batch = Sent<Schemas['Batch']>;
+export type Preferences = Sent<Schemas['Preferences']>;
+export type Queue = Sent<Schemas['Queue']>;
+export type QueuedBatch = Sent<Schemas['QueuedBatch']>;
 
 export type ClipRequest = Schemas['ClipRequest'];
 export type RoundRequest = Schemas['RoundRequest'];
 export type Scores = Schemas['Scores'];
 export type ProfileRequest = Schemas['ProfileRequest'];
+export type PresetRequest = Schemas['PresetRequest'];
 export type JobRequest = Schemas['JobRequest'];
 
 export type SourceKind = RoundSummary['source_kind'];
 export type Motion = Round['motion'];
-export type Resolution = NonNullable<
-  NonNullable<operations['search_api_media_search_get']['parameters']['query']>['resolution']
->;
+export type OnExisting = JobRequest['on_existing'];
 export type Height = Round['height'];
 export type GradeFlag = Grade['flags'][number];
 export type GradeMetric = Grade['parts'][number]['name'];

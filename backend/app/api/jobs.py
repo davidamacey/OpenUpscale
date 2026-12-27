@@ -17,12 +17,14 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 @router.post("")
 def create_jobs(
     request: schemas.JobRequest, db: Db, settings: Config, queue: Queue
-) -> schemas.QueuedJobs:
+) -> schemas.QueuedBatch:
     return jobs.create(db, settings, queue, request)
 
 
 @router.get("")
-def list_jobs(db: Db, query: Annotated[schemas.JobQuery, Query()]) -> schemas.Page[schemas.Job]:
+def list_jobs(
+    db: Db, query: Annotated[schemas.JobQuery, Query()]
+) -> schemas.Page[schemas.JobSummary]:
     return jobs.page(db, query)
 
 
@@ -34,3 +36,13 @@ def get_job(job_id: UUID, db: Db) -> schemas.Job:
 @router.post("/{job_id}/cancel")
 def cancel_job(job_id: UUID, db: Db) -> schemas.Job:
     return jobs.cancel(db, job_id)
+
+
+@router.post("/{job_id}/retry")
+def retry_job(job_id: UUID, db: Db, queue: Queue) -> schemas.Job:
+    return jobs.retry(db, queue, job_id)
+
+
+@router.post("/{job_id}/move")
+def move_job(job_id: UUID, _where: schemas.MoveRequest, db: Db) -> schemas.Job:
+    return jobs.move_to_top(db, job_id)

@@ -2,51 +2,119 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import QueueForm from '#lib/components/media/QueueForm.svelte';
+import type { Batch, Job } from '#lib/api/types.js';
 import QueuePage from '../routes/queue/+page.svelte';
-import { answer, changes, ENGINES, job, page } from './server';
+import { openAt } from './navigation.svelte';
+import { answer, changes, ENGINES, job, page, PRESETS, QUEUE, refuse, WRITTEN } from './server';
 
-const form = (folder: boolean) =>
-  render(QueueForm, {
-    root: 'tv',
-    path: 'Show',
-    folder,
-    engines: ENGINES,
-    profiles: [
-      { source_kind: 'film', engine: 'span', round_id: null },
-      { source_kind: 'animation', engine: 'vsr', round_id: null },
-    ],
-  });
-const model = () => screen.getByLabelText('Model');
-const kind = () => screen.getByLabelText('Kind of source');
+vi.mock('$app/state', () => import('./navigation.svelte'));
+vi.mock('$app/navigation', () => import('./navigation.svelte'));
+
+const form = (folder: boolean, presets = PRESETS, root = 'tv') =>
+  render(QueueForm, { root, path: 'Show', folder, lines: 288, engines: ENGINES, presets });
+const preset = () => screen.getByLabelText('What is it?');
+const queue = () => userEvent.click(screen.getByRole('button', { name: 'Queue' }));
+const batch = (number: number, changed: Partial<Batch> = {}): Batch => ({
+  id: 'b',
+  label: 'tv/Show',
+  created_at: '2026-12-26T10:00:00Z',
+  queued: number,
+  running: 0,
+  done: 0,
+  failed: 0,
+  cancelled: 0,
+  ...changed,
+});
+const queued = (number: number) => ({
+  batch: batch(number),
+  already: 0,
+  finished: 0,
+  skipped: 0,
+});
+const asked = { root: 'tv', path: 'Show', overrides: {}, on_existing: 'skip' };
 
 describe('queueing', () => {
   it('queues a whole folder only after a confirmation', async () => {
-    answer('POST /jobs', () => ({ jobs: [job('a'), job('b')], skipped: 0 }));
+    answer('POST /jobs', () => queued(2));
     form(true);
-    await userEvent.selectOptions(model(), 'span');
-    await userEvent.click(screen.getByRole('button', { name: 'Queue' }));
+    await queue();
     expect(changes).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Queue them' }));
-    const body = { root: 'tv', path: 'Show', engine: 'span', height: 1080, motion: 'auto' };
-    expect(changes).toEqual([['POST /jobs', body]]);
+    expect(changes).toEqual([['POST /jobs', { ...asked, preset_id: 'live-action' }]]);
   });
 
-  it('starts from the model saved on Judge for the kind of source', async () => {
+  it('says what will happen and on what ground, and remembers the preset per folder', async () => {
+    const { unmount } = form(false);
+    expect(preset()).toHaveValue('live-action');
+    expect(screen.getByText('Suggested, not judged yet')).toBeVisible();
+    await userEvent.selectOptions(preset(), 'Plain-resize');
+    expect(screen.getByText(/Engine lanczos to 1080p/)).toBeVisible();
+    unmount();
     form(false);
-    await userEvent.selectOptions(kind(), 'Film');
-    expect(model()).toHaveValue('span');
-    // Another choice still goes.
-    await userEvent.selectOptions(model(), 'lanczos');
-    expect(model()).toHaveValue('lanczos');
+    expect(preset()).toHaveValue('plain-resize');
   });
 
-  it('says why no model is filled in', async () => {
+  it('sends only what differs from the preset, and drops a depth the codec lacks', async () => {
+    answer('POST /jobs', () => queued(1));
     form(false);
-    await userEvent.selectOptions(kind(), 'Animation');
-    expect(model()).toHaveValue('');
-    expect(screen.getByText('Engine vsr is saved for animation but not installed.')).toBeVisible();
-    await userEvent.selectOptions(kind(), 'Interlaced');
-    expect(screen.getByText('No model is saved for interlaced yet.')).toBeVisible();
+    await userEvent.click(screen.getByText('Change settings'));
+    await userEvent.selectOptions(screen.getByLabelText('Quality'), 'best');
+    await userEvent.click(screen.getByText('More file options'));
+    await userEvent.selectOptions(screen.getByLabelText('Bit depth'), '10');
+    await userEvent.selectOptions(screen.getByLabelText('Codec'), 'h264');
+    expect(screen.getByLabelText('Bit depth')).toHaveValue('8');
+    expect(screen.getByRole('option', { name: '10 (not with H264)' })).toBeDisabled();
+    expect(screen.getByRole('option', { name: 'Av1 (no encoder)' })).toBeDisabled();
+    expect(screen.getByText(/with your changes/)).toBeVisible();
+    await queue();
+    const output_settings = { ...WRITTEN, quality: 'best', codec: 'h264' };
+    expect(changes).toEqual([
+      ['POST /jobs', { ...asked, preset_id: 'live-action', overrides: { output_settings } }],
+    ]);
+  });
+
+  it('warns of a missing model and of a small picture', async () => {
+    form(false, PRESETS, 'home');
+    expect(screen.getByText(/Engine vsr is not downloaded/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Queue' })).toBeDisabled();
+    await userEvent.selectOptions(preset(), 'Film');
+    expect(screen.getByText(/has 288 lines and Engine span is advised from 360/)).toBeVisible();
+    await userEvent.selectOptions(preset(), 'Plain-resize');
+    expect(screen.queryByText(/lines/)).toBeNull();
+  });
+
+  it('saves the settings as a preset, and changes and deletes that one only', async () => {
+    const mine = { ...PRESETS[0], id: 'm', name: 'Mine', built_in: false, height: 720, roots: [] };
+    answer('POST /presets', () => mine);
+    answer('PUT /presets/m', () => ({ ...mine, height: 480 }));
+    answer('DELETE /presets/m', () => null);
+    form(false);
+    await userEvent.click(screen.getByText('Change settings'));
+    expect(screen.queryByRole('button', { name: 'Delete preset' })).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText('Output height'), '720');
+    await userEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Mine');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const body = {
+      name: 'Mine',
+      source_kind: 'live-action',
+      engine: null,
+      height: 720,
+      motion: 'auto',
+      output_settings: WRITTEN,
+    };
+    expect(changes).toEqual([['POST /presets', body]]);
+    await vi.waitFor(() => expect(preset()).toHaveValue('m'));
+    await userEvent.selectOptions(screen.getByLabelText('Output height'), '480');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(changes[1]).toEqual(['PUT /presets/m', { ...body, height: 480 }]);
+    await vi.waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Delete preset' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await vi.waitFor(() => expect(preset()).toHaveValue('live-action'));
+    expect(screen.queryByRole('option', { name: 'Mine' })).toBeNull();
   });
 });
 
@@ -60,6 +128,7 @@ describe('the Queue page', () => {
         const next = start + 25;
         return page(all.slice(start, next), next < all.length ? String(next) : null);
       });
+      openAt('/queue?status=done');
       render(QueuePage);
       expect(await screen.findAllByRole('article')).toHaveLength(5);
       all.unshift(...Array.from({ length: 40 }, (_, i) => job(`new-${i}`)));
@@ -68,11 +137,98 @@ describe('the Queue page', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       await user.click(screen.getByRole('button', { name: 'Load more' }));
       expect(await screen.findByText('old-4.mkv')).toBeVisible();
-      expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(
+      expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(
         all.map((j) => j.source)
       );
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  /** What the lists of the page get, by view. */
+  const views = (now: Job[], waiting: Job[], finished: Job[] = [], state = {}) => {
+    const lists = { now, waiting, finished };
+    answer('GET /jobs', ({ params }) => page(lists[params.view as keyof typeof lists]));
+    answer('GET /queue', () => ({ ...QUEUE, waiting: waiting.length, waiting_s: 7800, ...state }));
+    openAt('/queue');
+    render(QueuePage);
+  };
+  const names = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent.trim());
+  const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+
+  it('shows what runs, what waits in its order with its batch, and what became of the rest', async () => {
+    const together = { batch: { id: 'b', label: 'tv/Show' } };
+    const progress = { stage: 'upscaling' as const, frames_done: 250, frames_total: 1000, fps: 25 };
+    answer('GET /batches', () => page([batch(2, { done: 3, failed: 1 })]));
+    views(
+      [job('runs', 'running', { progress: { ...progress, left_s: 30 } })],
+      [job('w1', 'queued', together), job('w2', 'queued', together)],
+      [
+        job('ok', 'done', { output: 'tv/ok.mkv', output_bytes: 2e9 }),
+        job('bad', 'failed', { note: 'the disk is full' }),
+      ]
+    );
+    expect(await screen.findByText(/frame 250 of 1000/)).toHaveTextContent(
+      'Upscaling, frame 250 of 1000 at 25.0 fps, 0:30 left'
+    );
+    expect(screen.getByRole('progressbar', { name: 'Progress of runs.mkv' })).toBeVisible();
+    expect(screen.getByText('Waiting: 2, about 2 h 10 min')).toBeVisible();
+    expect(names()).toEqual([
+      'runs.mkv',
+      'tv/Show: 2 waiting, 3 done, 1 failed',
+      'w1.mkv',
+      'w2.mkv',
+      'ok.mkv',
+      'bad.mkv',
+    ]);
+    expect(screen.getByText(/2.00 GB/)).toBeVisible();
+    expect(screen.getByText('the disk is full')).toBeVisible();
+    expect(document.title).toContain('2 waiting');
+  });
+
+  it('moves, tries again, pauses, and cancels a whole batch after asking', async () => {
+    answer('GET /batches', () => page([batch(2)]));
+    answer('POST /jobs/w1/move', () => job('w1', 'queued'));
+    answer('POST /jobs/bad/retry', () => refuse(409, 'the job is still being stopped'));
+    answer('PUT /queue', () => QUEUE);
+    answer('POST /batches/b/cancel', () => batch(0));
+    views(
+      [],
+      [job('w1', 'queued', { batch: { id: 'b', label: 'tv/Show' } })],
+      [job('bad', 'failed')]
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Move to top' }));
+    await press('Try again');
+    await press('Pause after this video');
+    await press('Cancel all of these');
+    expect(changes.map(([where]) => where)).not.toContain('POST /batches/b/cancel');
+    // Two buttons that both say Cancel would be a trap.
+    expect(screen.getByRole('button', { name: 'Keep them' })).toBeVisible();
+    await press('Cancel them');
+    expect(changes).toEqual([
+      ['POST /jobs/w1/move', { to: 'top' }],
+      ['POST /jobs/bad/retry', undefined],
+      ['PUT /queue', { paused: true }],
+      ['POST /batches/b/cancel', undefined],
+    ]);
+  });
+
+  it('names a preset once when it is called like its model', async () => {
+    views([], [job('w1', 'queued', { preset: 'Engine span', engine: 'span' })], []);
+    expect(await screen.findAllByText('Engine span')).toHaveLength(1);
+  });
+
+  it('asks for a log only when it is opened', async () => {
+    answer('GET /jobs/ok', () => job('ok', 'done', { log: 'motion: ivtc' }));
+    views([], [], [job('ok')]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Show log' }));
+    expect(await screen.findByText('motion: ivtc')).toBeVisible();
+  });
+
+  it('says why nothing starts', async () => {
+    const held = { paused: true, hold: 'the queue is paused' };
+    views([], [job('w1', 'queued')], [], held);
+    expect(await screen.findByText(/the queue is paused/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Resume the queue' })).toBeVisible();
   });
 });

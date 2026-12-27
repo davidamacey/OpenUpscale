@@ -3,12 +3,13 @@
   import { goto } from '$app/navigation';
   import Icon from '../ui/Icon.svelte';
   import RenderOptions from '../RenderOptions.svelte';
+  import ChoiceSelect from '../ui/ChoiceSelect.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
-  import { SOURCE_KINDS, sourceKinds } from '#lib/api/options.js';
   import { formatTime } from '#lib/format.js';
   import { MAX_CLIPS, MAX_ENGINES, MIN_ENGINES } from '#lib/basket.js';
   import { basket } from '#lib/stores/basket.svelte.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import type { Engine, Height, Motion, SourceKind } from '#lib/api/types.js';
 
@@ -82,14 +83,11 @@
       Name
       <input class="input mt-1 w-full" maxlength="120" required bind:value={name} />
     </label>
-    <label class="block text-meta text-fg-2">
-      Kind of source
-      <select class="select mt-1 w-full" bind:value={kind}>
-        {#each sourceKinds as value (value)}
-          <option {value}>{SOURCE_KINDS[value]}</option>
-        {/each}
-      </select>
-    </label>
+    <ChoiceSelect
+      label="Kind of source"
+      choices={optionsStore.all.source_kinds}
+      bind:value={kind}
+    />
     <RenderOptions bind:height bind:motion />
   </div>
 

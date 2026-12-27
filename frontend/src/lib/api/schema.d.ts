@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Batches */
+        get: operations["list_batches_api_batches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{batch_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Batch */
+        post: operations["cancel_batch_api_batches__batch_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clips/{clip_id}/original": {
         parameters: {
             query?: never;
@@ -128,6 +162,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/{job_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Job */
+        post: operations["move_job_api_jobs__job_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Job */
+        post: operations["retry_job_api_jobs__job_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/media/browse": {
         parameters: {
             query?: never;
@@ -234,6 +302,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Option List */
+        get: operations["option_list_api_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/outputs/{output_id}/video": {
         parameters: {
             query?: never;
@@ -246,6 +331,60 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Preferences */
+        get: operations["get_preferences_api_preferences_get"];
+        /** Save Preferences */
+        put: operations["save_preferences_api_preferences_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Presets */
+        get: operations["list_presets_api_presets_get"];
+        put?: never;
+        /** Create Preset */
+        post: operations["create_preset_api_presets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presets/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Preset */
+        put: operations["update_preset_api_presets__preset_id__put"];
+        post?: never;
+        /** Delete Preset */
+        delete: operations["delete_preset_api_presets__preset_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -278,6 +417,24 @@ export interface paths {
         get?: never;
         /** Put Profile */
         put: operations["put_profile_api_profiles__source_kind__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Queue State */
+        get: operations["queue_state_api_queue_get"];
+        /** Steer Queue */
+        put: operations["steer_queue_api_queue_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -526,6 +683,98 @@ export interface components {
              */
             wrongly_flagged: number;
         };
+        /** AudioChoice */
+        AudioChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "copy" | "aac";
+        };
+        /**
+         * Batch
+         * @description How many of its jobs have each status.
+         */
+        Batch: {
+            /** Cancelled */
+            cancelled: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Queued */
+            queued: number;
+            /** Running */
+            running: number;
+        };
+        /** BatchName */
+        BatchName: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** BitDepthChoice */
+        BitDepthChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {integer}
+             */
+            value: 8 | 10;
+        };
         /** Clip */
         Clip: {
             /**
@@ -562,6 +811,65 @@ export interface components {
             /** Start S */
             start_s: number;
         };
+        /** CodecChoice */
+        CodecChoice: {
+            /**
+             * Bit Depths
+             * @default []
+             */
+            bit_depths: (8 | 10)[];
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "hevc" | "h264" | "av1";
+        };
+        /** ContainerChoice */
+        ContainerChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "mkv" | "mp4";
+        };
         /** Engine */
         Engine: {
             /** Description */
@@ -572,6 +880,11 @@ export interface components {
             installed: boolean;
             /** Licence */
             licence: string;
+            /**
+             * Min Lines
+             * @description fewest lines of a source it is advised for
+             */
+            min_lines: number;
             /** Name */
             name: string;
         };
@@ -582,6 +895,11 @@ export interface components {
         };
         /** Folder */
         Folder: {
+            /**
+             * Empty
+             * @description holds nothing: not used, or a share that is away
+             */
+            empty: boolean;
             /** Free Gb */
             free_gb: number;
             /** Name */
@@ -655,8 +973,37 @@ export interface components {
              */
             status: "off" | "not-installed" | "ready";
         };
+        /** HeightChoice */
+        HeightChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {integer}
+             */
+            value: 480 | 720 | 1080 | 2160;
+        };
         /** Job */
         Job: {
+            /** @description what it was queued with */
+            batch: components["schemas"]["BatchName"] | null;
             /**
              * Created At
              * Format: date-time
@@ -664,6 +1011,162 @@ export interface components {
             created_at: string;
             /** Engine */
             engine: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Height
+             * @enum {integer}
+             */
+            height: 480 | 720 | 1080 | 2160;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Log */
+            log: string;
+            /**
+             * Motion
+             * @enum {string}
+             */
+            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
+            /**
+             * Note
+             * @description why it failed or was skipped, in one line
+             */
+            note: string | null;
+            /** Output */
+            output: string | null;
+            /** Output Bytes */
+            output_bytes: number | null;
+            output_settings: components["schemas"]["OutputSettings"];
+            /**
+             * Preset
+             * @description the name of the preset it was queued with
+             */
+            preset: string | null;
+            /** @description only while it runs */
+            progress: components["schemas"]["JobProgress"] | null;
+            /** Source */
+            source: string;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed" | "cancelled";
+        };
+        /** JobProgress */
+        JobProgress: {
+            /** Fps */
+            fps: number | null;
+            /** Frames Done */
+            frames_done: number | null;
+            /**
+             * Frames Total
+             * @description null while it is not known
+             */
+            frames_total: number | null;
+            /**
+             * Left S
+             * @description null until the speed has settled
+             */
+            left_s: number | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "preparing" | "repairing" | "upscaling" | "writing";
+        };
+        /** JobRequest */
+        JobRequest: {
+            /**
+             * On Existing
+             * @description what to do when a finished file has the name already
+             * @default skip
+             * @enum {string}
+             */
+            on_existing: "skip" | "keep_both";
+            /** @default {} */
+            overrides: components["schemas"]["Overrides"];
+            /**
+             * Path
+             * @description a video file, or a folder to queue every video in it
+             */
+            path: string;
+            /** Preset Id */
+            preset_id: string;
+            /** Root */
+            root: string;
+        };
+        /** JobStageChoice */
+        JobStageChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "preparing" | "repairing" | "upscaling" | "writing";
+        };
+        /** JobStatusChoice */
+        JobStatusChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "queued" | "running" | "done" | "failed" | "cancelled";
+        };
+        /** JobSummary */
+        JobSummary: {
+            /** @description what it was queued with */
+            batch: components["schemas"]["BatchName"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Engine */
+            engine: string;
+            /** Finished At */
+            finished_at: string | null;
             /**
              * Height
              * @enum {integer}
@@ -675,48 +1178,36 @@ export interface components {
              */
             id: string;
             /**
-             * Log
-             * @default
-             */
-            log: string;
-            /**
              * Motion
              * @enum {string}
              */
             motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
+            /**
+             * Note
+             * @description why it failed or was skipped, in one line
+             */
+            note: string | null;
             /** Output */
-            output?: string | null;
+            output: string | null;
+            /** Output Bytes */
+            output_bytes: number | null;
+            output_settings: components["schemas"]["OutputSettings"];
+            /**
+             * Preset
+             * @description the name of the preset it was queued with
+             */
+            preset: string | null;
+            /** @description only while it runs */
+            progress: components["schemas"]["JobProgress"] | null;
             /** Source */
             source: string;
+            /** Started At */
+            started_at: string | null;
             /**
              * Status
              * @enum {string}
              */
             status: "queued" | "running" | "done" | "failed" | "cancelled";
-        };
-        /** JobRequest */
-        JobRequest: {
-            /** Engine */
-            engine: string;
-            /**
-             * Height
-             * @default 1080
-             * @enum {integer}
-             */
-            height: 480 | 720 | 1080 | 2160;
-            /**
-             * Motion
-             * @default auto
-             * @enum {string}
-             */
-            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
-            /**
-             * Path
-             * @description a video file, or a folder to queue every video in it
-             */
-            path: string;
-            /** Root */
-            root: string;
         };
         /** MediaEntry */
         MediaEntry: {
@@ -810,6 +1301,100 @@ export interface components {
             /** Width */
             width: number;
         };
+        /** MotionChoice */
+        MotionChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "auto" | "progressive" | "ivtc" | "match" | "bob";
+        };
+        /** MoveRequest */
+        MoveRequest: {
+            /**
+             * To
+             * @constant
+             */
+            to: "top";
+        };
+        /** OnExistingChoice */
+        OnExistingChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "skip" | "keep_both";
+        };
+        /**
+         * Options
+         * @description Every fixed choice, in the order to show it.
+         */
+        Options: {
+            /** Audio */
+            audio: components["schemas"]["AudioChoice"][];
+            /** Bit Depths */
+            bit_depths: components["schemas"]["BitDepthChoice"][];
+            /** Codecs */
+            codecs: components["schemas"]["CodecChoice"][];
+            /** Containers */
+            containers: components["schemas"]["ContainerChoice"][];
+            /** Heights */
+            heights: components["schemas"]["HeightChoice"][];
+            /** Job Stages */
+            job_stages: components["schemas"]["JobStageChoice"][];
+            /** Job Statuses */
+            job_statuses: components["schemas"]["JobStatusChoice"][];
+            /** Motions */
+            motions: components["schemas"]["MotionChoice"][];
+            /** On Existing */
+            on_existing: components["schemas"]["OnExistingChoice"][];
+            /** Qualities */
+            qualities: components["schemas"]["QualityChoice"][];
+            /** Resolutions */
+            resolutions: components["schemas"]["ResolutionChoice"][];
+            /** Round Statuses */
+            round_statuses: components["schemas"]["RoundStatusChoice"][];
+            /** Source Kinds */
+            source_kinds: components["schemas"]["SourceKindChoice"][];
+        };
         /**
          * Original
          * @description The excerpt before any upscaling, to compare with. Not an entry: it has no label and no score.
@@ -852,10 +1437,66 @@ export interface components {
             /** Video Url */
             video_url?: string | null;
         };
-        /** Page[Job] */
-        Page_Job_: {
+        /**
+         * OutputSettings
+         * @description How the finished file is written. The same rules are in scripts/output.sh, for the command line.
+         */
+        OutputSettings: {
+            /**
+             * Audio
+             * @default copy
+             * @enum {string}
+             */
+            audio: "copy" | "aac";
+            /**
+             * Bit Depth
+             * @default 8
+             * @enum {integer}
+             */
+            bit_depth: 8 | 10;
+            /**
+             * Codec
+             * @default hevc
+             * @enum {string}
+             */
+            codec: "hevc" | "h264" | "av1";
+            /**
+             * Container
+             * @default mkv
+             * @enum {string}
+             */
+            container: "mkv" | "mp4";
+            /**
+             * Quality
+             * @default balanced
+             * @enum {string}
+             */
+            quality: "smaller" | "balanced" | "best";
+        };
+        /**
+         * Overrides
+         * @description What to do differently from the preset, for these videos only.
+         */
+        Overrides: {
+            /** Engine */
+            engine?: string | null;
+            /** Height */
+            height?: (480 | 720 | 1080 | 2160) | null;
+            /** Motion */
+            motion?: ("auto" | "progressive" | "ivtc" | "match" | "bob") | null;
+            output_settings?: components["schemas"]["OutputSettings"] | null;
+        };
+        /** Page[Batch] */
+        Page_Batch_: {
             /** Items */
-            items: components["schemas"]["Job"][];
+            items: components["schemas"]["Batch"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[JobSummary] */
+        Page_JobSummary_: {
+            /** Items */
+            items: components["schemas"]["JobSummary"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -880,6 +1521,132 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Preferences */
+        Preferences: {
+            /**
+             * Default Preset
+             * @description what Videos starts with; null: the preset made for the media folder
+             */
+            default_preset: string | null;
+            /**
+             * Min Free Disk Gb
+             * @description in the output folder
+             */
+            min_free_disk_gb: number;
+            /**
+             * Min Free Gpu Mb
+             * @description 0: not looked at
+             */
+            min_free_gpu_mb: number;
+        };
+        /**
+         * Preset
+         * @description Everything a job needs, for one kind of source.
+         */
+        Preset: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "judged" | "suggested" | "chosen";
+            /** Basis Label */
+            basis_label: string;
+            /**
+             * Built In
+             * @description cannot be changed
+             */
+            built_in: boolean;
+            /**
+             * Engine
+             * @description null: the model judged best for this kind of source
+             */
+            engine?: string | null;
+            /**
+             * Height
+             * @default 1080
+             * @enum {integer}
+             */
+            height: 480 | 720 | 1080 | 2160;
+            /** Id */
+            id: string;
+            /**
+             * Installed
+             * @description that model is downloaded
+             */
+            installed: boolean;
+            /**
+             * Motion
+             * @default auto
+             * @enum {string}
+             */
+            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
+            /** Name */
+            name: string;
+            /**
+             * @default {
+             *       "audio": "copy",
+             *       "bit_depth": 8,
+             *       "codec": "hevc",
+             *       "container": "mkv",
+             *       "quality": "balanced"
+             *     }
+             */
+            output_settings: components["schemas"]["OutputSettings"];
+            /**
+             * Roots
+             * @description the media folders that start with this preset
+             */
+            roots: string[];
+            /** Source Kind */
+            source_kind: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | null;
+            /**
+             * Summary
+             * @description what will be made, in one line
+             */
+            summary: string;
+            /**
+             * Uses
+             * @description the model a job queued now gets
+             */
+            uses: string;
+        };
+        /** PresetRequest */
+        PresetRequest: {
+            /**
+             * Engine
+             * @description null: the model judged best for this kind of source
+             */
+            engine?: string | null;
+            /**
+             * Height
+             * @default 1080
+             * @enum {integer}
+             */
+            height: 480 | 720 | 1080 | 2160;
+            /**
+             * Motion
+             * @default auto
+             * @enum {string}
+             */
+            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
+            /** Name */
+            name: string;
+            /**
+             * @default {
+             *       "audio": "copy",
+             *       "bit_depth": 8,
+             *       "codec": "hevc",
+             *       "container": "mkv",
+             *       "quality": "balanced"
+             *     }
+             */
+            output_settings: components["schemas"]["OutputSettings"];
+            /**
+             * Source Kind
+             * @enum {string}
+             */
+            source_kind: "live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video";
+        };
         /** Profile */
         Profile: {
             /** Engine */
@@ -899,18 +1666,112 @@ export interface components {
             /** Round Id */
             round_id?: string | null;
         };
+        /** QualityChoice */
+        QualityChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "smaller" | "balanced" | "best";
+        };
+        /** Queue */
+        Queue: {
+            /**
+             * Free Disk Gb
+             * @description in the output folder
+             */
+            free_disk_gb: number;
+            /**
+             * Hold
+             * @description why no waiting job starts now
+             */
+            hold: string | null;
+            /** Paused */
+            paused: boolean;
+            /** Waiting */
+            waiting: number;
+            /**
+             * Waiting S
+             * @description for all that wait, about; null unless a job with the same model and height has finished for each
+             */
+            waiting_s: number | null;
+        };
+        /** QueueRequest */
+        QueueRequest: {
+            /**
+             * Paused
+             * @description the job that runs finishes; none starts. Rounds still run
+             */
+            paused: boolean;
+        };
         /**
-         * QueuedJobs
-         * @description One job per video. A video that was already queued or running has its earlier job here.
+         * QueuedBatch
+         * @description What became of a request for jobs.
          */
-        QueuedJobs: {
-            /** Jobs */
-            jobs: components["schemas"]["Job"][];
+        QueuedBatch: {
+            /**
+             * Already
+             * @description videos that were queued or running already
+             */
+            already: number;
+            /** @description null when no job was made */
+            batch: components["schemas"]["Batch"] | null;
+            /**
+             * Finished
+             * @description videos left out because their finished file is there
+             */
+            finished: number;
             /**
              * Skipped
              * @description videos left out because their name is not valid UTF-8
              */
             skipped: number;
+        };
+        /** ResolutionChoice */
+        ResolutionChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "sd" | "hd" | "uhd";
         };
         /**
          * Result
@@ -1026,6 +1887,33 @@ export interface components {
              */
             source_kind: "live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video";
         };
+        /** RoundStatusChoice */
+        RoundStatusChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "rendering" | "ready" | "scored" | "failed" | "cancelled";
+        };
         /** RoundSummary */
         RoundSummary: {
             /**
@@ -1107,6 +1995,33 @@ export interface components {
              */
             passphrase: string;
         };
+        /** SourceKindChoice */
+        SourceKindChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video";
+        };
         /** System */
         System: {
             /** Folders */
@@ -1119,6 +2034,8 @@ export interface components {
              * @enum {string}
              */
             plex: "off" | "connected" | "error";
+            /** Version */
+            version: string;
             /** Worker Online */
             worker_online: boolean;
         };
@@ -1147,6 +2064,161 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_batches_api_batches_get: {
+        parameters: {
+            query?: {
+                /** @description only those with jobs waiting or running */
+                active?: boolean;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Batch_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancel_batch_api_batches__batch_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     original_video_api_clips__clip_id__original_get: {
         parameters: {
             query?: never;
@@ -1537,6 +2609,8 @@ export interface operations {
                 cursor?: string | null;
                 limit?: number;
                 status?: ("queued" | "running" | "done" | "failed" | "cancelled") | null;
+                /** @description waiting: in the order of the queue; the others newest first */
+                view?: ("now" | "waiting" | "finished") | null;
             };
             header?: never;
             path?: never;
@@ -1550,7 +2624,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_Job_"];
+                    "application/json": components["schemas"]["Page_JobSummary_"];
                 };
             };
             /** @description Bad Request */
@@ -1628,7 +2702,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QueuedJobs"];
+                    "application/json": components["schemas"]["QueuedBatch"];
                 };
             };
             /** @description Bad Request */
@@ -1764,6 +2838,162 @@ export interface operations {
         };
     };
     cancel_job_api_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    move_job_api_jobs__job_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retry_job_api_jobs__job_id__retry_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -2377,6 +3607,80 @@ export interface operations {
             };
         };
     };
+    option_list_api_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Options"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     output_video_api_outputs__output_id__video_get: {
         parameters: {
             query?: never;
@@ -2405,6 +3709,464 @@ export interface operations {
                 content: {
                     "video/mp4": unknown;
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_preferences_api_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    save_preferences_api_preferences_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preferences"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    list_presets_api_presets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preset"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    create_preset_api_presets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preset"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    update_preset_api_presets__preset_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preset"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    delete_preset_api_presets__preset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
@@ -2558,6 +4320,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    queue_state_api_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queue"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    steer_queue_api_queue_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queue"];
                 };
             };
             /** @description Bad Request */

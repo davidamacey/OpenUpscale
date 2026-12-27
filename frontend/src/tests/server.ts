@@ -1,7 +1,20 @@
 /** A stand-in for the API, under the app's own HTTP client. An address nobody set up answers 404. */
 import { AxiosError, type AxiosResponse } from 'axios';
 import { http } from '#lib/api/client.js';
-import type { Engine, Job, Output, Page, Round } from '#lib/api/types.js';
+import type {
+  Choice,
+  Engine,
+  Job,
+  Options,
+  Output,
+  OutputSettings,
+  Page,
+  Preferences,
+  Preset,
+  Queue,
+  Round,
+  System,
+} from '#lib/api/types.js';
 
 interface Request {
   body: unknown;
@@ -39,25 +52,97 @@ export const ENGINES: Engine[] = ['lanczos', 'span', 'vsr'].map((id) => ({
   description: '',
   licence: 'MIT',
   installed: id !== 'vsr',
+  min_lines: id === 'lanczos' ? 0 : 360,
 }));
+
+const choices = <V extends string | number>(...values: V[]): Choice<V>[] =>
+  values.map((value, i) => {
+    const words = String(value).replaceAll('-', ' ');
+    return {
+      value,
+      label: words.charAt(0).toUpperCase() + words.slice(1),
+      help: '',
+      default: i === 0,
+      supported: true,
+      reason: null,
+    };
+  });
+export const OPTIONS: Options = {
+  source_kinds: choices(
+    'live-action',
+    'film',
+    'interlaced',
+    'black-and-white',
+    'animation',
+    'home-video'
+  ),
+  motions: choices('auto', 'progressive', 'ivtc', 'match', 'bob'),
+  heights: choices(1080, 480, 720, 2160),
+  codecs: [
+    { ...choices('hevc')[0], bit_depths: [8, 10] },
+    { ...choices('h264')[0], bit_depths: [8] },
+    { ...choices('av1')[0], bit_depths: [], supported: false, reason: 'no encoder' },
+  ],
+  qualities: choices('balanced', 'smaller', 'best'),
+  bit_depths: choices(8, 10),
+  containers: choices('mkv', 'mp4'),
+  audio: choices('copy', 'aac'),
+  on_existing: choices('skip', 'keep_both'),
+  resolutions: choices('sd', 'hd', 'uhd'),
+  round_statuses: choices('rendering', 'ready', 'scored', 'failed', 'cancelled'),
+  job_stages: choices('preparing', 'repairing', 'upscaling', 'writing'),
+  job_statuses: choices('queued', 'running', 'done', 'failed', 'cancelled'),
+};
+export const WRITTEN: OutputSettings = {
+  codec: 'hevc',
+  quality: 'balanced',
+  bit_depth: 8,
+  container: 'mkv',
+  audio: 'copy',
+};
+
+const preset = (id: string, kind: Preset['source_kind'], uses: string, root?: string): Preset => {
+  const name = id.charAt(0).toUpperCase() + id.slice(1);
+  return {
+    id,
+    name,
+    built_in: true,
+    source_kind: kind,
+    engine: kind ? null : uses,
+    height: 1080,
+    motion: 'auto',
+    output_settings: WRITTEN,
+    uses,
+    basis: 'suggested',
+    basis_label: 'Suggested, not judged yet',
+    installed: uses !== 'vsr',
+    summary: `Engine ${uses} to 1080p`,
+    roots: root ? [root] : [],
+  };
+};
+export const PRESETS: Preset[] = [
+  preset('live-action', 'live-action', 'span', 'tv'),
+  preset('film', 'film', 'span', 'movies'),
+  preset('home-video', 'home-video', 'vsr', 'home'),
+  preset('plain-resize', null, 'lanczos'),
+];
 
 export function resetServer(): void {
   changes = [];
   answers = {
     'GET /session': () => ({ mode: 'open', signed_in: true, sign_out_url: null }),
-    'GET /system': () => ({
-      gpus: [],
-      folders: [],
-      worker_online: true,
-      plex: 'off',
-      grading: { status: 'off', faces: 'off' },
-    }),
+    'GET /system': () => SYSTEM,
+    'GET /preferences': () => PREFERENCES,
+    'GET /options': () => OPTIONS,
     'GET /engines': () => ENGINES,
+    'GET /presets': () => PRESETS,
     'GET /profiles': () => [],
     'GET /results': () => [],
     'GET /results/agreement': () => [],
     'GET /rounds': () => page([]),
     'GET /jobs': () => page([]),
+    'GET /queue': () => QUEUE,
+    'GET /batches': () => page([]),
   };
 }
 
@@ -129,14 +214,56 @@ export function scoredRound(): Round {
   return round;
 }
 
-export const job = (id: string, status: Job['status'] = 'done'): Job => ({
+const folder = (name: string, empty: boolean) => ({
+  name,
+  path: `/media/${name}`,
+  writable: false,
+  free_gb: 100,
+  empty,
+});
+export const SYSTEM: System = {
+  version: '0.1.0',
+  gpus: [{ index: 0, name: 'Test card', memory_used_mb: 2000, memory_total_mb: 24000 }],
+  folders: [folder('tv', false), folder('movies', true)],
+  worker_online: true,
+  plex: 'off',
+  grading: { status: 'off', faces: 'off' },
+};
+const PREFERENCES: Preferences = {
+  default_preset: null,
+  min_free_disk_gb: 10,
+  min_free_gpu_mb: 0,
+};
+
+export const QUEUE: Queue = {
+  paused: false,
+  hold: null,
+  waiting: 0,
+  waiting_s: null,
+  free_disk_gb: 500,
+};
+
+export const job = (
+  id: string,
+  status: Job['status'] = 'done',
+  changed: Partial<Job> = {}
+): Job => ({
   id,
   source: `${id}.mkv`,
+  batch: null,
+  preset: 'Film',
   engine: 'span',
   height: 1080,
   motion: 'auto',
   status,
+  output_settings: WRITTEN,
+  progress: null,
+  note: null,
   output: null,
+  output_bytes: null,
   log: '',
   created_at: '2026-12-26T10:00:00Z',
+  started_at: null,
+  finished_at: null,
+  ...changed,
 });

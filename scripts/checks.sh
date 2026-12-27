@@ -3,12 +3,8 @@
 # setup-openupscale.sh, which set ROOT first. Each failed check prints what to do about it.
 
 IMAGE="ghcr.io/k4yt3x/video2x@sha256:e21b6893269b4cb6f5603802726fd7537be241f6b39217b73530478861acbca1"
-# Local paths (model store) live in config.local, which git ignores. The environment goes first.
-given_store=${MODEL_STORE_DIR:-}
-# shellcheck source=/dev/null
-[[ -f $ROOT/config.local ]] && source "$ROOT/config.local"
-MODEL_STORE_DIR=${given_store:-${MODEL_STORE_DIR:-}}
-model_store=${MODEL_STORE_DIR:-$ROOT/weights}
+# shellcheck source=scripts/env_file.sh
+source "$ROOT/scripts/env_file.sh"
 manifest=${MODEL_MANIFEST:-$ROOT/models/manifest.tsv}
 # Built by scripts/build_runner.sh; runs the models that video2x does not ship.
 runner_image=${OPENUPSCALE_RUNNER_IMAGE:-openupscale-runner:local}
@@ -30,30 +26,11 @@ bad() {
     problems=$((problems + 1))
 }
 
-# env_value <name> [file]: read one setting of the web app without running the file, unquoting it as
-# Compose does. Only scripts/make_secrets.sh asks for a secret.
-env_value() {
-    local value
-    value=$(sed -n "s/^$1=//p" "${2:-$ROOT/.env}" | tail -n 1)
-    value=${value%$'\r'}
-    case $value in
-        \"*) value=${value#\"} && value=${value%%\"*} ;;
-        \'*) value=${value#\'} && value=${value%%\'*} ;;
-        *)
-            value=${value%%[[:space:]]#*}
-            value=${value%"${value##*[![:space:]]}"}
-            ;;
-    esac
-    printf '%s\n' "$value"
-}
-
 # secrets_dir [file]: the folder of the secret files; a relative one is relative to the repository.
 secrets_dir() {
-    local folder=""
-    [[ ! -f ${1:-$ROOT/.env} ]] || folder=$(env_value SECRETS_DIR "${1:-$ROOT/.env}")
-    folder=${folder:-./secrets}
-    [[ $folder == /* ]] || folder="$ROOT/${folder#./}"
-    printf '%s\n' "$folder"
+    local folder
+    folder=$(env_value SECRETS_DIR "${1:-$ROOT/.env}")
+    from_root "${folder:-secrets}"
 }
 
 # The volumes of the web app's database: PostgreSQL 17 before, 18 now.

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import cache
 from uuid import UUID
 
@@ -10,6 +12,7 @@ from celery.signals import worker_ready
 
 from app.config import load_settings
 from app.db import make_sessions
+from app.services import queue
 from app.services.dispatch import CeleryDispatcher
 from app.worker import grade, heartbeat, library, maintenance, originals, recover, render, upscale
 from app.worker.celery_app import make_celery
@@ -24,32 +27,52 @@ def context() -> Context:
     return Context(settings, make_sessions(settings))
 
 
+def _wake() -> None:
+    with context().sessions() as session:
+        queue.wake(session, CeleryDispatcher(app))
+
+
+@contextmanager
+def _before_jobs() -> Iterator[None]:
+    """For what goes before the jobs: they have stood aside for it, so call them afterwards."""
+    try:
+        yield
+    finally:
+        _wake()
+
+
 @app.task(name="openupscale.render_round")
 def render_round(round_id: str) -> None:
-    try:
-        render.render_round(context(), UUID(round_id))
-    finally:
-        grade.send_waiting(context(), CeleryDispatcher(app))
+    with _before_jobs():
+        try:
+            render.render_round(context(), UUID(round_id))
+        finally:
+            grade.send_waiting(context(), CeleryDispatcher(app))
 
 
 @app.task(name="openupscale.grade_round")
 def grade_round(round_id: str) -> None:
-    grade.grade_round(context(), UUID(round_id))
+    with _before_jobs():
+        grade.grade_round(context(), UUID(round_id))
 
 
 @app.task(name="openupscale.make_originals")
 def make_originals(round_id: str) -> None:
-    originals.make_originals(context(), UUID(round_id))
+    with _before_jobs():
+        originals.make_originals(context(), UUID(round_id))
 
 
-@app.task(name="openupscale.upscale_job")
-def upscale_job(job_id: str) -> None:
-    upscale.run_job(context(), UUID(job_id))
+@app.task(name="openupscale.next_job")
+def next_job() -> None:
+    # One that is held back does not wake itself again: the sweep asks every half minute.
+    if upscale.run_next(context()):
+        _wake()
 
 
 @app.task(name="openupscale.smoke")
 def smoke() -> None:
-    maintenance.smoke(context())
+    with _before_jobs():
+        maintenance.smoke(context())
 
 
 @app.task(name="openupscale.download")

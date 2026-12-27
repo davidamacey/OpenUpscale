@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, Field, SecretStr
+from pydantic import AfterValidator, BaseModel, Field, SecretStr, field_validator, model_validator
 
 MAX_PASSPHRASE_CHARS = 200
 MAX_QUERY_CHARS = 200
@@ -17,9 +17,17 @@ SourceKind = Literal[
 Motion = Literal["auto", "progressive", "ivtc", "match", "bob"]
 Height = Literal[480, 720, 1080, 2160]
 Resolution = Literal["sd", "hd", "uhd"]
+Codec = Literal["hevc", "h264", "av1"]
+Quality = Literal["smaller", "balanced", "best"]
+BitDepth = Literal[8, 10]
+Container = Literal["mkv", "mp4"]
+Audio = Literal["copy", "aac"]
+OnExisting = Literal["skip", "keep_both"]
 TaskStatus = Literal["idle", "queued", "running", "done", "failed"]
 RoundStatus = Literal["rendering", "ready", "scored", "failed", "cancelled"]
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
+JobStage = Literal["preparing", "repairing", "upscaling", "writing"]
+JobView = Literal["now", "waiting", "finished"]
 GradeStatus = Literal["off", "queued", "running", "done", "failed"]
 GradeFlag = Literal["halo", "drift", "invented", "face", "lettering", "flicker"]
 GradeMetric = Literal[
@@ -44,6 +52,104 @@ def _without_nul(value: str) -> str:
 
 # Text that is stored: PostgreSQL cannot hold a NUL character.
 StoredText = Annotated[str, AfterValidator(_without_nul)]
+
+
+class OutputSettings(BaseModel):
+    """How the finished file is written. The same rules are in scripts/output.sh, for the command line."""
+
+    codec: Codec = "hevc"
+    quality: Quality = "balanced"
+    bit_depth: BitDepth = 8
+    container: Container = "mkv"
+    audio: Audio = "copy"
+
+    @model_validator(mode="after")
+    def _can_be_played(self) -> Self:
+        if self.codec == "h264" and self.bit_depth == 10:
+            raise ValueError("H.264 has no 10-bit that common players can show: use HEVC")
+        return self
+
+
+class Choice(BaseModel):
+    """One choice of a form, in words."""
+
+    value: str
+    label: str
+    help: str
+    default: bool = False
+    supported: bool = True
+    reason: str | None = Field(default=None, description="why it cannot be chosen")
+
+
+class SourceKindChoice(Choice):
+    value: SourceKind
+
+
+class MotionChoice(Choice):
+    value: Motion
+
+
+class HeightChoice(Choice):
+    value: Height
+
+
+class CodecChoice(Choice):
+    value: Codec
+    bit_depths: list[BitDepth] = []
+
+
+class QualityChoice(Choice):
+    value: Quality
+
+
+class BitDepthChoice(Choice):
+    value: BitDepth
+
+
+class ContainerChoice(Choice):
+    value: Container
+
+
+class AudioChoice(Choice):
+    value: Audio
+
+
+class OnExistingChoice(Choice):
+    value: OnExisting
+
+
+class ResolutionChoice(Choice):
+    value: Resolution
+
+
+class RoundStatusChoice(Choice):
+    value: RoundStatus
+
+
+class JobStatusChoice(Choice):
+    value: JobStatus
+
+
+class JobStageChoice(Choice):
+    value: JobStage
+
+
+class Options(BaseModel):
+    """Every fixed choice, in the order to show it."""
+
+    source_kinds: list[SourceKindChoice]
+    motions: list[MotionChoice]
+    heights: list[HeightChoice]
+    codecs: list[CodecChoice]
+    qualities: list[QualityChoice]
+    bit_depths: list[BitDepthChoice]
+    containers: list[ContainerChoice]
+    audio: list[AudioChoice]
+    on_existing: list[OnExistingChoice]
+    resolutions: list[ResolutionChoice]
+    round_statuses: list[RoundStatusChoice]
+    job_statuses: list[JobStatusChoice]
+    job_stages: list[JobStageChoice]
 
 
 class Page[T](BaseModel):
@@ -75,6 +181,7 @@ class Folder(BaseModel):
     path: str
     writable: bool
     free_gb: float
+    empty: bool = Field(description="holds nothing: not used, or a share that is away")
 
 
 class Grading(BaseModel):
@@ -85,6 +192,7 @@ class Grading(BaseModel):
 
 
 class System(BaseModel):
+    version: str
     gpus: list[Gpu]
     folders: list[Folder]
     worker_online: bool
@@ -105,6 +213,7 @@ class Engine(BaseModel):
     description: str
     licence: str
     installed: bool
+    min_lines: int = Field(description="fewest lines of a source it is advised for")
 
 
 class MediaEntry(BaseModel):
@@ -136,6 +245,15 @@ class RoundQuery(ListQuery):
 
 class JobQuery(ListQuery):
     status: JobStatus | None = None
+    view: JobView | None = Field(
+        default=None, description="waiting: in the order of the queue; the others newest first"
+    )
+
+
+class BatchQuery(BaseModel):
+    active: bool = Field(default=False, description="only those with jobs waiting or running")
+    limit: int = Field(default=25, ge=1, le=100)
+    cursor: UUID | None = None
 
 
 class MediaQuery(ListQuery):
@@ -312,28 +430,135 @@ class Profile(ProfileRequest):
     source_kind: SourceKind
 
 
+class PresetRequest(BaseModel):
+    name: StoredText = Field(min_length=1, max_length=120)
+    source_kind: SourceKind
+    engine: str | None = Field(
+        default=None, description="null: the model judged best for this kind of source"
+    )
+    height: Height = 1080
+    motion: Motion = "auto"
+    output_settings: OutputSettings = OutputSettings()
+
+    @field_validator("name")
+    @classmethod
+    def _says_something(cls, name: str) -> str:
+        if not name.strip():
+            raise ValueError("give the preset a name")
+        return name.strip()
+
+
+class Preset(PresetRequest):
+    """Everything a job needs, for one kind of source."""
+
+    id: str
+    built_in: bool = Field(description="cannot be changed")
+    source_kind: SourceKind | None
+    uses: str = Field(description="the model a job queued now gets")
+    basis: Literal["judged", "suggested", "chosen"]
+    basis_label: str
+    installed: bool = Field(description="that model is downloaded")
+    summary: str = Field(description="what will be made, in one line")
+    roots: list[str] = Field(description="the media folders that start with this preset")
+
+
+class Overrides(BaseModel):
+    """What to do differently from the preset, for these videos only."""
+
+    engine: str | None = None
+    height: Height | None = None
+    motion: Motion | None = None
+    output_settings: OutputSettings | None = None
+
+
 class JobRequest(BaseModel):
     root: str
     path: str = Field(description="a video file, or a folder to queue every video in it")
-    engine: str
-    height: Height = 1080
-    motion: Motion = "auto"
+    preset_id: str
+    overrides: Overrides = Overrides()
+    on_existing: OnExisting = Field(
+        default="skip", description="what to do when a finished file has the name already"
+    )
 
 
-class Job(BaseModel):
+class JobProgress(BaseModel):
+    stage: JobStage
+    frames_done: int | None
+    frames_total: int | None = Field(description="null while it is not known")
+    fps: float | None
+    left_s: int | None = Field(description="null until the speed has settled")
+
+
+class BatchName(BaseModel):
+    id: UUID
+    label: str
+
+
+class JobSummary(BaseModel):
     id: UUID
     source: str
+    batch: BatchName | None = Field(description="what it was queued with")
+    preset: str | None = Field(description="the name of the preset it was queued with")
     engine: str
     height: Height
     motion: Motion
     status: JobStatus
-    output: str | None = None
-    log: str = ""
+    output_settings: OutputSettings
+    progress: JobProgress | None = Field(description="only while it runs")
+    output: str | None
+    output_bytes: int | None
+    note: str | None = Field(description="why it failed or was skipped, in one line")
     created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
 
 
-class QueuedJobs(BaseModel):
-    """One job per video. A video that was already queued or running has its earlier job here."""
+class Job(JobSummary):
+    log: str
 
-    jobs: list[Job]
+
+class Batch(BatchName):
+    """How many of its jobs have each status."""
+
+    created_at: datetime
+    queued: int
+    running: int
+    done: int
+    failed: int
+    cancelled: int
+
+
+class QueuedBatch(BaseModel):
+    """What became of a request for jobs."""
+
+    batch: Batch | None = Field(description="null when no job was made")
+    already: int = Field(description="videos that were queued or running already")
+    finished: int = Field(description="videos left out because their finished file is there")
     skipped: int = Field(description="videos left out because their name is not valid UTF-8")
+
+
+class MoveRequest(BaseModel):
+    to: Literal["top"]
+
+
+class Preferences(BaseModel):
+    default_preset: str | None = Field(
+        description="what Videos starts with; null: the preset made for the media folder"
+    )
+    min_free_disk_gb: int = Field(ge=0, le=100_000, description="in the output folder")
+    min_free_gpu_mb: int = Field(ge=0, le=1_000_000, description="0: not looked at")
+
+
+class Queue(BaseModel):
+    paused: bool
+    hold: str | None = Field(description="why no waiting job starts now")
+    waiting: int
+    waiting_s: int | None = Field(
+        description="for all that wait, about; null unless a job with the same model and height has "
+        "finished for each"
+    )
+    free_disk_gb: float = Field(description="in the output folder")
+
+
+class QueueRequest(BaseModel):
+    paused: bool = Field(description="the job that runs finishes; none starts. Rounds still run")

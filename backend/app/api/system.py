@@ -6,7 +6,7 @@ from fastapi import APIRouter
 
 from app import schemas
 from app.api.deps import Config, Db, Plex, Queue
-from app.services import engines, system
+from app.services import engines, options, system
 
 router = APIRouter(tags=["system"])
 
@@ -37,6 +37,11 @@ def smoke_status(db: Db) -> schemas.Task:
 @router.post("/system/smoke")
 def smoke_start(db: Db, queue: Queue) -> schemas.Task:
     return system.start_task(db, queue, "smoke")
+
+
+@router.get("/options")
+def option_list(db: Db) -> schemas.Options:
+    return options.listing(db)
 
 
 @router.get("/engines")

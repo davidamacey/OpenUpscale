@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from app.config import Settings
 from app.db import make_sessions
 from app.main import create_app
-from app.models import Base
+from app.models import Base, Preferences
 from app.services import grading, weights
 from app.worker.context import Context
 from fastapi.testclient import TestClient
@@ -37,8 +37,8 @@ class FakeQueue:
     def make_originals(self, round_id) -> None:
         self.sent.append(("make_originals", round_id))
 
-    def upscale_job(self, job_id) -> None:
-        self.sent.append(("upscale_job", job_id))
+    def next_job(self) -> None:
+        self.sent.append(("next_job",))
 
     def smoke(self) -> None:
         self.sent.append(("smoke",))
@@ -77,6 +77,24 @@ class Outage:
 
     def over(self) -> None:
         self.down = False
+
+
+def job_body(
+    path: str, *, preset_id: str = "plain-resize", on_existing: str = "skip", **choices
+) -> dict:
+    """A request for jobs. The choices are what differs from the preset."""
+    overrides = choices.pop("overrides", {}) | choices
+    asked = {"root": "tv", "path": path, "preset_id": preset_id, "on_existing": on_existing}
+    return asked | {"overrides": overrides}
+
+
+def queue_videos(client, path: str = "Show/one.mkv", **choices) -> list[dict]:
+    """Queues them, and gives the new jobs in their order."""
+    answer = client.post("/api/jobs", json=job_body(path, **choices))
+    assert answer.status_code == 200, answer.text
+    batch = answer.json()["batch"]
+    rows = client.get("/api/jobs", params={"view": "waiting"}).json()["items"]
+    return [row for row in rows if batch and row["batch"]["id"] == batch["id"]]
 
 
 def readings(delta: float = 0.0, **changed) -> dict:
@@ -131,6 +149,9 @@ def settings(tmp_path, sample) -> Settings:
 def context(settings) -> Context:
     sessions = make_sessions(settings)
     Base.metadata.create_all(sessions.kw["bind"])
+    with sessions.begin() as session:
+        # As the migration does. The disk of the test machine is not under test.
+        session.add(Preferences(id=1, min_free_disk_gb=0))
     yield Context(settings, sessions)
     sessions.kw["bind"].dispose()
 

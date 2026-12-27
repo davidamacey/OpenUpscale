@@ -13,25 +13,29 @@
   import Skeleton from '#lib/components/ui/Skeleton.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
-  import { ROUND_STATUSES, SOURCE_KINDS, sourceKinds } from '#lib/api/options.js';
+  import { labels } from '#lib/choices.js';
   import { formatDate } from '#lib/format.js';
   import { PagedList } from '#lib/pagedList.svelte.js';
   import { poll } from '#lib/poll.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import { UrlFilters } from '#lib/urlFilters.svelte.js';
   import type {
     Agreement,
     Engine,
+    Preset,
     Profile,
     Result,
     RoundSummary,
     SourceKind,
   } from '#lib/api/types.js';
 
+  const kinds = labels(optionsStore.all.source_kinds);
+  const statuses = labels(optionsStore.all.round_statuses);
   const filters = new UrlFilters('/judge', {
     q: null,
-    status: Object.keys(ROUND_STATUSES),
-    source_kind: sourceKinds,
+    status: Object.keys(statuses),
+    source_kind: Object.keys(kinds),
   });
   const rounds = new PagedList<RoundSummary>(
     (cursor) => api.rounds(cursor, filters.values),
@@ -45,6 +49,7 @@
   let results = $state<Result[]>([]);
   let agreement = $state<Agreement[]>([]);
   let profiles = $state<Profile[]>([]);
+  let presets = $state<Preset[]>([]);
   let listError = $state('');
   let loaded = $state(false);
   let error = $state('');
@@ -60,16 +65,18 @@
   async function load() {
     error = '';
     try {
-      const [e, r, p, a] = await Promise.all([
+      const [e, r, p, a, s] = await Promise.all([
         api.engines(),
         api.results(),
         api.profiles(),
         api.agreement(),
+        api.presets(),
       ]);
       engines = e;
       results = r;
       profiles = p;
       agreement = a;
+      presets = s;
       loaded = true;
     } catch (err) {
       error = errorText(err);
@@ -80,7 +87,7 @@
     try {
       const profile = await api.setProfile(kind, { engine, round_id: null });
       profiles = [...profiles.filter((p) => p.source_kind !== kind), profile];
-      toast.success(`Saved the model for ${SOURCE_KINDS[kind].toLowerCase()}`);
+      toast.success(`Saved the model for ${kinds[kind].toLowerCase()}`);
     } catch (err) {
       toast.error(errorText(err));
       // Emptied first, so that the select goes back to what the server holds.
@@ -140,14 +147,14 @@
           <FilterSelect
             label="Status"
             all="Any status"
-            options={ROUND_STATUSES}
+            options={statuses}
             value={filters.values.status}
             onchange={(value) => filters.set('status', value)}
           />
           <FilterSelect
             label="Kind of source"
             all="Any kind"
-            options={SOURCE_KINDS}
+            options={kinds}
             value={filters.values.source_kind}
             onchange={(value) => filters.set('source_kind', value)}
           />
@@ -164,9 +171,9 @@
                   <span class="min-w-0 flex-1 basis-full text-body break-words sm:basis-0">
                     {round.name}
                   </span>
-                  <span class="chip">{SOURCE_KINDS[round.source_kind]}</span>
+                  <span class="chip">{kinds[round.source_kind]}</span>
                   {#if round.held_out}<span class="chip">Held out</span>{/if}
-                  <span class="chip {TONE[round.status]}">{round.status}</span>
+                  <span class="chip {TONE[round.status]}">{statuses[round.status]}</span>
                   <span class="text-meta text-fg-3">{formatDate(round.created_at)}</span>
                 </a>
               </li>
@@ -178,7 +185,7 @@
         {/if}
       </section>
 
-      <Results {results} {agreement} {profiles} {engines} onchoose={choose} />
+      <Results {results} {agreement} {profiles} {presets} {engines} onchoose={choose} />
     </div>
   {/if}
 </PageShell>

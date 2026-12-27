@@ -1,0 +1,125 @@
+<!-- One video of the queue: what is made of it, how far it is, and what can be done with it now. -->
+<script lang="ts">
+  import Icon from '../ui/Icon.svelte';
+  import LogView from '../LogView.svelte';
+  import { api } from '#lib/api/index.js';
+  import { errorText } from '#lib/api/client.js';
+  import { labelOf } from '#lib/choices.js';
+  import { formatBytes, formatDate, formatTime } from '#lib/format.js';
+  import { isActive } from '#lib/jobs.js';
+  import { poll } from '#lib/poll.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
+  import { toast } from '#lib/stores/toast.svelte.js';
+  import type { Job, JobSummary } from '#lib/api/types.js';
+
+  let {
+    job,
+    engine,
+    onchanged,
+  }: { job: JobSummary; engine: string; onchanged: (job: Job) => void } = $props();
+
+  const TONE = {
+    queued: '',
+    running: 'chip-warn',
+    done: 'chip-success',
+    failed: 'chip-danger',
+    cancelled: '',
+  };
+  const options = optionsStore.all;
+  const progress = $derived(job.progress);
+  let open = $state(false);
+  let log = $state('');
+  let busy = $state(false);
+
+  // The list comes without logs, so it is asked for while it is open, and again while it can grow.
+  $effect(() => {
+    if (!open) return;
+    const { id, status } = job;
+    return poll(async () => {
+      log = (await api.job(id)).log;
+      return status === 'running';
+    }, 3000);
+  });
+
+  async function act(action: (id: string) => Promise<Job>) {
+    busy = true;
+    try {
+      onchanged(await action(job.id));
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<article class="surface space-y-2 p-3">
+  <div class="flex flex-wrap items-center gap-2">
+    <h3 class="min-w-0 flex-1 basis-full text-body font-semibold break-all sm:basis-0">
+      {job.source}
+    </h3>
+    {#if job.preset && job.preset !== engine}<span class="chip">{job.preset}</span>{/if}
+    <span class="chip">{engine}</span>
+    <span class="chip">{job.height}p</span>
+    {#if job.motion !== 'auto'}
+      <span class="chip">{labelOf(options.motions, job.motion)}</span>
+    {/if}
+    <span class="chip">{labelOf(options.containers, job.output_settings.container)}</span>
+    <span class="chip {TONE[job.status]}">{labelOf(options.job_statuses, job.status)}</span>
+    <span class="text-meta text-fg-3">{formatDate(job.finished_at ?? job.created_at)}</span>
+  </div>
+
+  {#if progress}
+    <div class="space-y-1">
+      <p class="text-body text-fg-2">
+        {labelOf(options.job_stages, progress.stage)}{#if progress.frames_done}, frame
+          {progress.frames_done}{progress.frames_total ? ` of ${progress.frames_total}` : ''}{/if}
+        {#if progress.fps}at {progress.fps.toFixed(1)} fps{/if}{#if progress.left_s !== null},
+          {formatTime(progress.left_s)} left{/if}
+      </p>
+      {#if progress.frames_total}
+        <progress
+          class="progress"
+          aria-label="Progress of {job.source}"
+          max={progress.frames_total}
+          value={progress.frames_done}
+        ></progress>
+      {/if}
+    </div>
+  {/if}
+  {#if job.note}<p class="text-body break-words text-fg-2">{job.note}</p>{/if}
+  {#if job.output}
+    <p class="text-meta break-all text-fg-2">
+      Output: <code>{job.output}</code>{job.output_bytes
+        ? `, ${formatBytes(job.output_bytes)}`
+        : ''}
+    </p>
+  {/if}
+
+  <div class="flex flex-wrap gap-2">
+    {#if job.status === 'queued'}
+      <button type="button" class="btn-sm" disabled={busy} onclick={() => act(api.moveJobToTop)}>
+        Move to top
+      </button>
+    {:else}
+      <button
+        type="button"
+        class="btn-sm btn-ghost"
+        aria-expanded={open}
+        onclick={() => (open = !open)}
+      >
+        {open ? 'Hide log' : 'Show log'}
+      </button>
+    {/if}
+    {#if isActive(job)}
+      <button type="button" class="btn-sm" disabled={busy} onclick={() => act(api.cancelJob)}>
+        <Icon name="x" size={14} /> Cancel
+      </button>
+    {:else if job.status !== 'done'}
+      <button type="button" class="btn-sm" disabled={busy} onclick={() => act(api.retryJob)}>
+        <Icon name="refresh-cw" size={14} /> Try again
+      </button>
+    {/if}
+  </div>
+  {#if open}<LogView text={log || 'Nothing was printed.'} />{/if}
+</article>

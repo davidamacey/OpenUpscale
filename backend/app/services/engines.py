@@ -20,6 +20,10 @@ ENGINES = {
 }
 
 
+# NVIDIA's advice for its VSR; the others have none.
+MIN_LINES = {"vsr": 360, "vsr-ultra": 360}
+
+
 def listing(settings: Settings) -> list[schemas.Engine]:
     listed = {item.name: item for item in weights.listed(settings, weights.CORE)}
     found = []
@@ -37,15 +41,20 @@ def listing(settings: Settings) -> list[schemas.Engine]:
                 description=description,
                 licence=licence,
                 installed=installed,
+                min_lines=MIN_LINES.get(engine, 0),
             )
         )
     return found
 
 
+def require_known(engine: str) -> None:
+    if engine not in ENGINES:
+        raise Invalid(f"unknown engine: {engine}")
+
+
 def require_installed(settings: Settings, wanted: list[str]) -> None:
     installed = {engine.id: engine.installed for engine in listing(settings)}
     for engine in wanted:
-        if engine not in installed:
-            raise Invalid(f"unknown engine: {engine}")
+        require_known(engine)
         if not installed[engine]:
-            raise Invalid(f"engine {engine} is not downloaded yet")
+            raise Invalid(f"{ENGINES[engine][0]} is not downloaded yet")

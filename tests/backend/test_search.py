@@ -15,7 +15,7 @@ from app.repositories import state
 from app.services import library as service
 from app.services.plex_index import Art, SuffixIndex, split
 from app.worker import library, recover, upscale
-from conftest import make_video
+from conftest import job_body, make_video, queue_videos
 from sqlalchemy import select
 
 
@@ -123,9 +123,8 @@ def test_an_upscale_is_known_from_the_output_folder_and_from_the_queue(shows, fa
     index(client, context)
     assert found(client, upscaled=True) == ["movies/Big Film (2001)/Big Film (2001).mkv"]
 
-    body = {"root": "tv", "path": "Show/one.mkv", "engine": "lanczos"}
-    job = client.post("/api/jobs", json=body).json()["jobs"][0]
-    upscale.run_job(context, UUID(job["id"]))
+    job = queue_videos(client)[0]
+    upscale.run_next(context)
     assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "done"
     assert "tv/Show/one.mkv" in found(client, upscaled=True)
     assert "tv/Show/one.mkv" not in found(client, upscaled=False)
@@ -135,6 +134,17 @@ def test_an_upscale_is_known_from_the_output_folder_and_from_the_queue(shows, fa
     assert found(client, q="big film", upscaled=False) == [
         "movies/Big Film (2001)/Big Film (2001).mkv"
     ]
+
+
+@pytest.mark.parametrize(
+    "name", ["one.1080p.span.mkv", "one.1080p.span.mp4", "one.1080p.span.bob (2).mkv", "one.mkv.480p.vsr.mp4"]
+)  # fmt: skip
+def test_every_name_a_job_gives_counts_as_an_upscale(client, context, name):
+    made = context.settings.output_dir / "tv/Show" / name
+    made.parent.mkdir(parents=True)
+    made.write_bytes(b"x")
+    index(client, context)
+    assert found(client, upscaled=True) == ["tv/Show/one.mkv"]
 
 
 def test_a_second_run_reads_only_what_changed(client, context, settings, sample, monkeypatch):
@@ -242,8 +252,7 @@ def test_rounds_are_found_by_name_and_by_their_videos(client, context):
 
 def test_jobs_are_found_by_their_video_and_status(client):
     for name in ("one", "two"):
-        body = {"root": "tv", "path": f"Show/{name}.mkv", "engine": "lanczos"}
-        client.post("/api/jobs", json=body).raise_for_status()
+        client.post("/api/jobs", json=job_body(f"Show/{name}.mkv")).raise_for_status()
 
     def sources(**params) -> list[str]:
         return [j["source"] for j in client.get("/api/jobs", params=params).json()["items"]]
