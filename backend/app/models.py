@@ -55,9 +55,15 @@ class Timed:
     )
 
 
-class Round(Public, Timed, Base):
+class Leased:
+    """Work in progress says so here again and again. NULL: nobody is working on it."""
+
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Round(Public, Timed, Leased, Base):
     __tablename__ = "rounds"
-    # Startup recovery reads the rounds still rendering, and those waiting for a grade.
+    # The worker's sweep reads the rounds still rendering, and those waiting for a grade.
     __table_args__ = (Index(None, "status", "id"), Index(None, "grade_status", "id"))
 
     name: Mapped[str] = mapped_column(String(120))
@@ -66,6 +72,8 @@ class Round(Public, Timed, Base):
     height: Mapped[int]
     motion: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16))
+    # Shown for a failed round, so it never names an engine or a label.
+    error: Mapped[str | None] = mapped_column(Text)
     # Never leaves the backend before the round is scored.
     grade_status: Mapped[str] = mapped_column(String(16), default="off", server_default="off")
     clips: Mapped[list[Clip]] = relationship(order_by="Clip.position", cascade="all, delete-orphan")
@@ -115,10 +123,10 @@ class OutputGrade(Keyed, Timed, Base):
     metrics: Mapped[dict] = mapped_column(JSON)
 
 
-class Job(Public, Timed, Base):
+class Job(Public, Timed, Leased, Base):
     __tablename__ = "jobs"
     __table_args__ = (
-        # Startup recovery reads jobs by status.
+        # The worker's sweep reads jobs by status.
         Index(None, "status", "id"),
         # Two live jobs must never write the same file.
         Index(
@@ -149,7 +157,7 @@ class Profile(Keyed, Base):
     round_id: Mapped[int | None] = mapped_column(BigKey, ForeignKey("rounds.id"))
 
 
-class TaskRun(Keyed, Base):
+class TaskRun(Keyed, Leased, Base):
     """Latest run of a background action: weight download or GPU smoke test."""
 
     __tablename__ = "task_runs"

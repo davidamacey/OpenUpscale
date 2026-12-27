@@ -16,7 +16,8 @@ log = logging.getLogger(__name__)
 WIDTH = 480
 AT = 0.2
 FFMPEG_TIMEOUT_S = 60
-WAIT_TIMEOUT_S = 60
+# Every waiting request holds one of the threads that serve all routes; the page asks again.
+WAIT_TIMEOUT_S = 1
 # At most two ffmpeg runs at once.
 _SLOTS = threading.BoundedSemaphore(2)
 
@@ -40,7 +41,7 @@ def make(video: Path, target: Path) -> bool:
     if failed.exists():
         return False
     if not _SLOTS.acquire(timeout=WAIT_TIMEOUT_S):
-        raise Unavailable("too many pictures are being made")
+        raise Unavailable("many pictures are being made, try again")
     try:
         if target.is_file():
             return True

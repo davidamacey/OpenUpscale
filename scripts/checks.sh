@@ -3,9 +3,11 @@
 # setup-openupscale.sh, which set ROOT first. Each failed check prints what to do about it.
 
 IMAGE="ghcr.io/k4yt3x/video2x@sha256:e21b6893269b4cb6f5603802726fd7537be241f6b39217b73530478861acbca1"
-# Local paths (model store) live in config.local, which git ignores.
+# Local paths (model store) live in config.local, which git ignores. The environment goes first.
+given_store=${MODEL_STORE_DIR:-}
 # shellcheck source=/dev/null
 [[ -f $ROOT/config.local ]] && source "$ROOT/config.local"
+MODEL_STORE_DIR=${given_store:-${MODEL_STORE_DIR:-}}
 model_store=${MODEL_STORE_DIR:-$ROOT/weights}
 manifest=${MODEL_MANIFEST:-$ROOT/models/manifest.tsv}
 # Built by scripts/build_runner.sh; runs the models that video2x does not ship.

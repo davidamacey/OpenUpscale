@@ -1,6 +1,7 @@
 """Grade a finished round by machine. The round can be judged before, during and without this.
 
-Grading gives way: when a round is waiting to be rendered it stops, and starts again after that round. Whatever
+Grading gives way: when a round is waiting to be rendered it stops, and starts again after that round. A round
+that lost its worker does not block it for ever: the sweep (recover.py) has it rendered again. Whatever
 goes wrong only sets grade_status to failed and logs why.
 """
 
@@ -10,12 +11,14 @@ import json
 import logging
 import shutil
 import sys
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.models import Clip, OutputGrade, Round
+from app.db import AWAY
+from app.models import Clip, OutputGrade, Round, utcnow
 from app.repositories import grades
 from app.repositories import rounds as rounds_repo
 from app.services import grading, probe, weights
@@ -24,6 +27,7 @@ from app.services.errors import ServiceError, Unavailable
 from app.services.rounds import review_path
 from app.worker import process, render
 from app.worker.context import Context
+from app.worker.lease import Lease, closed_on_error, stored, tried
 
 LOG = logging.getLogger("openupscale.grade")
 GRADE_TIMEOUT_S = 30 * 60
@@ -34,10 +38,6 @@ class GradeError(Exception):
     pass
 
 
-class GiveWay(Exception):
-    """A round is waiting for the GPU."""
-
-
 def send_waiting(context: Context, dispatcher: Dispatcher) -> None:
     """Queue every round that waits for a grade. A task too many is harmless: each one claims its round."""
     with context.sessions() as session:
@@ -46,42 +46,42 @@ def send_waiting(context: Context, dispatcher: Dispatcher) -> None:
         try:
             dispatcher.grade_round(round_id)
         except Unavailable:
-            LOG.exception("round %s will be graded after the next one, or on a restart", round_id)
+            LOG.exception("round %s will be graded later", round_id)
             return
 
 
 def grade_round(context: Context, round_id: UUID) -> None:
-    with context.sessions.begin() as session:
-        if not grades.claim(session, round_id):
-            return
-        round_ = rounds_repo.get(session, round_id)
-    status, found = "failed", []
-    try:
-        found = _grade(context, round_)
-        status = "done"
-    except GiveWay:
-        LOG.info("round %s gives way to a round that waits", round_id)
-        status = "queued"
-    except (GradeError, render.RenderError, ServiceError, OSError, KeyError, ValueError):
-        LOG.exception("round %s was not graded", round_id)
-    finally:
-        # Also after an error nobody expected: the page must not wait for a grade that never comes.
-        _close(context, round_, status, found)
+    if not stored(context, lambda s: grades.claim(s, round_id, utcnow())):
+        return
+    round_ = stored(context, lambda s: rounds_repo.get(s, round_id))
+    lease = Lease(context, lambda s, now: grades.renew(s, round_.id, now))
+    own = replace(context, should_stop=lambda: lease.lost() or _round_waits(context))
+    # The page must not wait for a grade that never comes.
+    with closed_on_error(lambda: _close(context, round_, "failed", [])):
+        try:
+            found = _grade(own, round_)
+        except process.Stopped:
+            LOG.info("round %s gives way to a round that waits", round_id)
+            _close(context, round_, "queued", [])
+        except (GradeError, render.RenderError, ServiceError, OSError, KeyError, ValueError):
+            LOG.exception("round %s was not graded", round_id)
+            _close(context, round_, "failed", [])
+        else:
+            _close(context, round_, "done", found)
 
 
 def _close(context: Context, round_: Round, status: str, found: list[OutputGrade]) -> None:
     try:
-        with context.sessions.begin() as session:
-            grades.finish(session, round_.id, status, found)
+        stored(context, lambda s: grades.finish(s, round_.id, status, found))
+    except AWAY:
+        raise
     except SQLAlchemyError:
         LOG.exception("the grades of round %s could not be stored", round_.public_id)
-        with context.sessions.begin() as session:
-            grades.finish(session, round_.id, "failed", [])
+        stored(context, lambda s: grades.finish(s, round_.id, "failed", []))
 
 
 def _round_waits(context: Context) -> bool:
-    with context.sessions() as session:
-        return bool(rounds_repo.rendering_ids(session))
+    return tried(context, rounds_repo.any_rendering, otherwise=False)
 
 
 def _baseline(context: Context, round_: Round, clip: Clip, folder: Path) -> Path:
@@ -94,7 +94,7 @@ def _baseline(context: Context, round_: Round, clip: Clip, folder: Path) -> Path
         excerpt = render.cut_excerpt(context, clip, round_.motion, folder)
         made = folder / "baseline"
         master = render.render_engine(context, excerpt, PLAIN_RESIZE, round_.height, made)
-        render.review_copy(excerpt, master, target)
+        render.review_copy(context, excerpt, master, target)
         shutil.rmtree(made, ignore_errors=True)
     return target
 
@@ -108,8 +108,8 @@ def _request(context: Context, round_: Round) -> dict:
     """What the grader is told: files and output ids, never an engine or a rank."""
     clips = []
     for clip in round_.clips:
-        if _round_waits(context):
-            raise GiveWay
+        if context.should_stop():
+            raise process.Stopped("between two clips")
         folder = context.settings.work_dir / "rounds" / str(round_.public_id) / str(clip.public_id)
         baseline = _baseline(context, round_, clip, folder)
         files = {
@@ -140,10 +140,10 @@ def run_grader(context: Context, request: dict, folder: Path) -> dict[str, dict]
         command,
         timeout_s=GRADE_TIMEOUT_S,
         env={"PYTHONPATH": str(context.settings.repo_root), "HF_HUB_OFFLINE": "1"},
-        should_stop=lambda: _round_waits(context),
+        should_stop=context.should_stop,
     )
     if done.stopped:
-        raise GiveWay
+        raise process.Stopped("grading")
     if not done.ok:
         raise GradeError(f"the grader stopped with code {done.code}:\n{done.log}")
     if done.log:

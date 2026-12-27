@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
+from app.db import AWAY
 from app.services import errors
+
+LOG = logging.getLogger("openupscale.api")
 
 
 class Error(BaseModel):
@@ -46,8 +51,11 @@ def install(app: FastAPI) -> None:
         headers = {"Retry-After": str(error.retry_after_s)}
         return JSONResponse({"detail": str(error)}, status_code=429, headers=headers)
 
-    @app.exception_handler(PoolTimeout)
-    def busy(_request: Request, _error: PoolTimeout) -> JSONResponse:
-        return JSONResponse(
-            {"detail": "the database is busy"}, status_code=503, headers=RETRY_AFTER
-        )
+    def database_away(_request: Request, error: Exception) -> JSONResponse:
+        LOG.error("the database cannot be used (%s)", type(error).__name__)
+        busy = isinstance(error, PoolTimeout)
+        detail = "the database is busy" if busy else "the database does not answer, try again"
+        return JSONResponse({"detail": detail}, status_code=503, headers=RETRY_AFTER)
+
+    for kind in AWAY:
+        app.add_exception_handler(kind, database_away)

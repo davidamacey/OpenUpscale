@@ -62,7 +62,7 @@ def create(
     try:
         dispatcher.render_round(round_.public_id)
     except Unavailable:
-        round_.status = "failed"
+        round_.status, round_.error = "failed", "the job queue was not reachable"
         session.commit()
         raise
     return to_wire(round_)
@@ -73,6 +73,22 @@ def get(session: Session, round_id: UUID) -> schemas.Round:
     if round_ is None:
         raise NotFound("no such round")
     return _shown(session, round_)
+
+
+def cancel(session: Session, round_id: UUID) -> schemas.Round:
+    """The row lock is the one the worker takes to finish, so a cancel wins or comes too late."""
+    round_ = repo.get(session, round_id, lock=True)
+    if round_ is None:
+        raise NotFound("no such round")
+    if round_.status == "rendering":
+        round_.status = "cancelled"
+        for output in (output for clip in round_.clips for output in clip.outputs):
+            if output.status in ("queued", "running"):
+                output.status = "cancelled"
+    elif round_.status != "cancelled":
+        raise Conflict(f"the round is already {round_.status}")
+    session.commit()
+    return to_wire(round_)
 
 
 def _shown(session: Session, round_: Round) -> schemas.Round:
@@ -137,8 +153,8 @@ def _shown_status(round_: Round) -> str:
     """One status for every output: which finished or failed first would hint at the engine."""
     if round_.status in ("ready", "scored"):
         return "done"
-    if round_.status == "failed":
-        return "failed"
+    if round_.status in ("failed", "cancelled"):
+        return round_.status
     started = any(o.status != "queued" for clip in round_.clips for o in clip.outputs)
     return "running" if started else "queued"
 
@@ -194,5 +210,6 @@ def to_wire(round_: Round, grades: dict[int, OutputGrade] | None = None) -> sche
         height=round_.height,
         motion=round_.motion,
         clips=clips,
+        error=round_.error if round_.status == "failed" else None,
         grade_status=round_.grade_status if revealed else None,
     )

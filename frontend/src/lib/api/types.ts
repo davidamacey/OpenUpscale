@@ -5,7 +5,7 @@ export type SourceKind =
 export type Motion = 'auto' | 'progressive' | 'ivtc' | 'match' | 'bob';
 export type Height = 480 | 720 | 1080 | 2160;
 export type TaskStatus = 'idle' | 'queued' | 'running' | 'done' | 'failed';
-export type RoundStatus = 'rendering' | 'ready' | 'scored' | 'failed';
+export type RoundStatus = 'rendering' | 'ready' | 'scored' | 'failed' | 'cancelled';
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 export type GradeStatus = 'off' | 'queued' | 'running' | 'done' | 'failed';
 export type GradeFlag = 'halo' | 'drift' | 'invented' | 'face' | 'lettering' | 'flicker';
@@ -162,6 +162,8 @@ export interface Round extends RoundSummary {
   height: Height;
   motion: Motion;
   clips: Clip[];
+  /** Why a failed round failed; names no engine or label. */
+  error: string | null;
   /** Null until the round is scored. */
   grade_status: GradeStatus | null;
 }
@@ -229,8 +231,15 @@ export interface Job {
   source: string;
   engine: string;
   height: Height;
+  motion: Motion;
   status: JobStatus;
   output: string | null;
   log: string;
   created_at: string;
+}
+
+export interface QueuedJobs {
+  jobs: Job[];
+  /** Videos left out because their name is not valid UTF-8. */
+  skipped: number;
 }

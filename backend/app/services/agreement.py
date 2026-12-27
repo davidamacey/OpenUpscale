@@ -83,14 +83,20 @@ def _simple_rules(rows: list[Row]) -> list[Order]:
     def alone(name: str) -> Order:
         return lambda row: rules.grade[name].sign * row.metrics[name]["delta"]
 
-    ranks = defaultdict(list)
+    # Sum and count of an engine's ranks: over all clips, and in one clip.
+    everywhere: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    in_clip: dict[tuple[str, int], list[int]] = defaultdict(lambda: [0, 0])
     for row in rows:
-        ranks[row.engine].append((row.clip, row.rank))
+        for total in (everywhere[row.engine], in_clip[row.engine, row.clip]):
+            total[0] += row.rank
+            total[1] += 1
 
     def usual_winner(row: Row) -> float:
         # Without the clip in question, or it would predict itself.
-        others = [rank for clip, rank in ranks[row.engine] if clip != row.clip]
-        return -fmean(others) if others else 0.0
+        ranks, count = everywhere[row.engine]
+        own_ranks, own_count = in_clip[row.engine, row.clip]
+        others = count - own_count
+        return -(ranks - own_ranks) / others if others else 0.0
 
     return [alone("arniqa"), alone("uvq"), alone("sharpness"), usual_winner]
 

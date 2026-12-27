@@ -10,18 +10,21 @@ from __future__ import annotations
 import logging
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from pathlib import Path
 from uuid import UUID
 
-from app.models import Clip, Round
+from sqlalchemy.orm import Session
+
+from app.models import Clip, Output, Round, utcnow
 from app.repositories import rounds as repo
 from app.services import media, probe, weights
 from app.services.errors import ServiceError
 from app.services.rounds import review_path
 from app.worker import process
 from app.worker.context import Context
+from app.worker.lease import Lease, closed_on_error, stored
 
 LOG = logging.getLogger("openupscale.render")
 STEP_TIMEOUT_S = 2 * 3600
@@ -35,8 +38,34 @@ RATE_FACTOR = {
 MOTION_LINE = re.compile(r"^motion: (\w+) \(field order (\w+)\)$", re.MULTILINE)
 
 
+# Shown in the browser before the round is scored: it says what happened, never to which version.
+UNREADABLE = "a source clip could not be read"
+NOT_MADE = "a version could not be made, the reason is in the worker's log"
+UNEXPECTED = "stopped by an unexpected error, the reason is in the worker's log"
+KNOWN_CAUSES = (
+    (
+        re.compile(r"out of memory|OUT_OF_MEMORY|cannot allocate memory", re.IGNORECASE),
+        "a version could not be made: the graphics card or the machine ran out of memory",
+    ),
+    (
+        re.compile(r"no space left on device", re.IGNORECASE),
+        "a version could not be made: the disk is full",
+    ),
+)
+
+
 class RenderError(Exception):
-    pass
+    """The message is for the log. The reason is for the browser and names no engine."""
+
+    def __init__(self, message: str, reason: str = NOT_MADE) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
+def _reason(done: process.Done) -> str:
+    if done.timed_out:
+        return "a version could not be made: it took too long"
+    return next((text for cause, text in KNOWN_CAUSES if cause.search(done.log)), NOT_MADE)
 
 
 @dataclass(frozen=True)
@@ -54,10 +83,14 @@ class Excerpt:
         return self.frames / self.rate
 
 
-def _must(command: list[str], what: str, env: dict[str, str] | None = None) -> str:
-    done = process.run(command, timeout_s=STEP_TIMEOUT_S, env=env)
+def _must(
+    context: Context, command: list[str], what: str, env: dict[str, str] | None = None
+) -> str:
+    done = process.run(command, timeout_s=STEP_TIMEOUT_S, env=env, should_stop=context.should_stop)
+    if done.stopped:
+        raise process.Stopped(what)
     if not done.ok:
-        raise RenderError(f"{what} failed:\n{done.log}")
+        raise RenderError(f"{what} failed:\n{done.log}", _reason(done))
     return done.log
 
 
@@ -68,7 +101,10 @@ def _script_env(context: Context) -> dict[str, str]:
 def _detect(context: Context, source: Path, motion: str) -> tuple[str, str]:
     """Motion is judged on the whole file, as a full upscale of it would judge it."""
     log = _must(
-        [str(context.settings.openupscale), "info", str(source)], "reading", _script_env(context)
+        context,
+        [str(context.settings.openupscale), "info", str(source)],
+        "reading",
+        _script_env(context),
     )
     found = MOTION_LINE.search(log)
     if not found:
@@ -83,6 +119,7 @@ def cut_excerpt(context: Context, clip: Clip, motion: str, folder: Path) -> Exce
     target = folder / "source" / "excerpt.mkv"
     target.parent.mkdir(parents=True, exist_ok=True)
     _must(
+        context,
         [
             "ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", str(clip.start_s), "-i", str(source),
             "-t", str(clip.seconds), "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn",
@@ -110,6 +147,7 @@ def render_engine(
     master.unlink(missing_ok=True)
     folder.mkdir(parents=True, exist_ok=True)
     _must(
+        context,
         [
             str(context.settings.openupscale), "upscale", str(excerpt.file), "-o", str(folder),
             "--height", str(height), "--motion", excerpt.motion, "--parity", excerpt.parity,
@@ -123,11 +161,12 @@ def render_engine(
     return master
 
 
-def review_copy(excerpt: Excerpt, master: Path, target: Path) -> None:
+def review_copy(context: Context, excerpt: Excerpt, master: Path, target: Path) -> None:
     seconds = f"{float(excerpt.seconds):.6f}"
     rate = f"{excerpt.rate.numerator}/{excerpt.rate.denominator}"
     partial = target.with_suffix(".part.mp4")
     _must(
+        context,
         [
             "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(master), "-i", str(excerpt.file),
             "-map", "0:v:0", "-map", "1:a:0?", "-map_metadata", "-1", "-map_chapters", "-1",
@@ -147,13 +186,19 @@ def review_copy(excerpt: Excerpt, master: Path, target: Path) -> None:
 
 
 def render_round(context: Context, round_id: UUID) -> None:
-    with context.sessions() as session:
-        round_ = repo.get(session, round_id)
-    if round_ is None or round_.status != "rendering":
+    if not stored(context, lambda s: repo.claim(s, round_id, utcnow())):
         return
-    for clip in round_.clips:
-        _render_clip(context, round_, clip)
-    _finish(context, round_id)
+    round_ = stored(context, lambda s: repo.get(s, round_id))
+    lease = Lease(context, lambda s, now: repo.renew(s, round_.id, now))
+    context = replace(context, should_stop=lease.lost)
+    with closed_on_error(lambda: stored(context, lambda s: repo.fail(s, round_.id, UNEXPECTED))):
+        try:
+            for clip in round_.clips:
+                _render_clip(context, round_, clip)
+        except process.Stopped:
+            LOG.info("round %s was cancelled", round_id)
+            return
+        stored(context, lambda s: _finish(context, s, round_id))
 
 
 def _render_clip(context: Context, round_: Round, clip: Clip) -> None:
@@ -161,43 +206,56 @@ def _render_clip(context: Context, round_: Round, clip: Clip) -> None:
     pending = [output for output in clip.outputs if output.status in ("queued", "running")]
     if not pending:
         return
-    excerpt = None
+    excerpt = error = None
     try:
         # Not emptied: after a restart it still holds the masters of the outputs already done.
         folder.mkdir(parents=True, exist_ok=True)
         excerpt = cut_excerpt(context, clip, round_.motion, folder)
-        with context.sessions.begin() as session:
-            repo.set_frame_rate(session, clip.id, float(excerpt.rate))
     except (RenderError, ServiceError, OSError, KeyError, StopIteration, ValueError):
         LOG.exception("cannot cut clip %s", clip.public_id)
+        error = UNREADABLE
+    else:
+        stored(context, lambda s: repo.set_frame_rate(s, clip.id, float(excerpt.rate)))
     for output in pending:
-        with context.sessions.begin() as session:
-            if not repo.claim_output(session, output.id):
-                continue
-        status = "failed"
-        if excerpt:
-            try:
-                master = render_engine(
-                    context, excerpt, output.engine, round_.height, folder / str(output.public_id)
-                )
-                review_copy(
-                    excerpt,
-                    master,
-                    review_path(context.settings, round_.public_id, output.public_id),
-                )
-                status = "done"
-            except (RenderError, OSError):
-                LOG.exception("output %s failed", output.public_id)
-        with context.sessions.begin() as session:
-            repo.set_output_status(session, output.id, status)
+        if context.should_stop():
+            raise process.Stopped("between two versions")
+        if not stored(context, lambda s, key=output.id: repo.claim_output(s, key)):
+            continue
+        found = error or _render_output(context, round_, excerpt, output, folder)
+        stored(context, lambda s, key=output.id, why=found: _close_output(s, round_.id, key, why))
 
 
-def _finish(context: Context, round_id: UUID) -> None:
-    with context.sessions.begin() as session:
-        round_ = repo.get(session, round_id, lock=True)
-        states = {output.status for clip in round_.clips for output in clip.outputs}
-        if round_.status == "rendering" and not states & {"queued", "running"}:
-            round_.status = "ready" if states == {"done"} else "failed"
-            # Only marked here: the grade is a task of its own, after the videos are published.
-            if round_.status == "ready" and weights.grading(context.settings).status == "ready":
-                round_.grade_status = "queued"
+def _render_output(
+    context: Context, round_: Round, excerpt: Excerpt, output: Output, folder: Path
+) -> str | None:
+    """Why it failed, or None."""
+    try:
+        master = render_engine(
+            context, excerpt, output.engine, round_.height, folder / str(output.public_id)
+        )
+        target = review_path(context.settings, round_.public_id, output.public_id)
+        review_copy(context, excerpt, master, target)
+    except RenderError as error:
+        LOG.exception("output %s failed", output.public_id)
+        return error.reason
+    except OSError:
+        LOG.exception("output %s failed", output.public_id)
+        return NOT_MADE
+    return None
+
+
+def _close_output(session: Session, round_key: int, output_key: int, error: str | None) -> None:
+    repo.close_output(session, output_key, "failed" if error else "done")
+    if error:
+        repo.set_error(session, round_key, error)
+
+
+def _finish(context: Context, session: Session, round_id: UUID) -> None:
+    round_ = repo.get(session, round_id, lock=True)
+    states = {output.status for clip in round_.clips for output in clip.outputs}
+    if round_.status == "rendering" and not states & {"queued", "running"}:
+        round_.status = "ready" if states == {"done"} else "failed"
+        round_.heartbeat_at = None
+        # Only marked here: the grade is a task of its own, after the videos are published.
+        if round_.status == "ready" and weights.grading(context.settings).status == "ready":
+            round_.grade_status = "queued"

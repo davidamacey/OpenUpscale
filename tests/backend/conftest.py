@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -19,11 +20,13 @@ from app.models import Base
 from app.services import grading, weights
 from app.worker.context import Context
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
 
 class FakeQueue:
     def __init__(self) -> None:
         self.sent: list[tuple] = []
+        self.empty = True
 
     def render_round(self, round_id) -> None:
         self.sent.append(("render_round", round_id))
@@ -39,6 +42,35 @@ class FakeQueue:
 
     def download(self) -> None:
         self.sent.append(("download",))
+
+    def is_empty(self, _queue: str) -> bool:
+        return self.empty
+
+
+class Outage:
+    """Sessions of a database that can go away. Queries that already have a session are not touched."""
+
+    def __init__(self, sessions) -> None:
+        self._sessions, self.kw, self.down = sessions, sessions.kw, False
+
+    def _check(self) -> None:
+        if self.down:
+            raise OperationalError("SELECT 1", None, Exception("connection refused"))
+
+    def __call__(self):
+        self._check()
+        return self._sessions()
+
+    def begin(self):
+        self._check()
+        return self._sessions.begin()
+
+    def for_seconds(self, seconds: float) -> None:
+        self.down = True
+        threading.Timer(seconds, self.over).start()
+
+    def over(self) -> None:
+        self.down = False
 
 
 def readings(delta: float = 0.0, **changed) -> dict:
@@ -95,6 +127,39 @@ def context(settings) -> Context:
     Base.metadata.create_all(sessions.kw["bind"])
     yield Context(settings, sessions)
     sessions.kw["bind"].dispose()
+
+
+# Stands in for openupscale.sh: writes into -o like the real one, then does what MODE says.
+FAKE = """#!/bin/bash
+set -e
+while (($#)); do [[ $1 == -o ]] && out=$2; [[ $1 == upscale ]] && src=$2; shift; done
+name=$(basename "$src")
+echo half > "$out/${name%.*}.1080p.mkv"
+if [[ -f MODE_DIR/hang ]]; then
+    sleep 60 &
+    echo $! > MODE_DIR/child
+    wait
+fi
+[[ ! -f MODE_DIR/fail ]] || exit 3
+"""
+
+
+@pytest.fixture
+def fake(context, tmp_path) -> tuple[Context, Path]:
+    """A context whose openupscale.sh is FAKE, and the folder where files choose what it does."""
+    repo = tmp_path / "fake"
+    (repo / "models").mkdir(parents=True)
+    (repo / "models/manifest.tsv").write_text("")
+    script = repo / "openupscale.sh"
+    script.write_text(FAKE.replace("MODE_DIR", str(repo)))
+    script.chmod(0o755)
+    return Context(context.settings.model_copy(update={"repo_root": repo}), context.sessions), repo
+
+
+@pytest.fixture
+def shaky(context) -> Context:
+    """The same database through sessions that a test can take away: shaky.sessions.down."""
+    return Context(context.settings, Outage(context.sessions))
 
 
 @pytest.fixture

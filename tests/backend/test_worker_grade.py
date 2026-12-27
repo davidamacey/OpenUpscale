@@ -6,7 +6,7 @@ import json
 from uuid import UUID
 
 import pytest
-from app.models import Clip, Output, OutputGrade, Round
+from app.models import Clip, Output, OutputGrade, Round, utcnow
 from app.repositories import rounds as repo
 from app.services import grading
 from app.worker import grade, maintenance, process, recover, render
@@ -182,7 +182,7 @@ def test_a_failed_round_is_not_graded(context, grading_weights):
 
 def test_an_interrupted_grade_is_queued_again(context, queue):
     round_id = stored_round(context, ["lanczos"], status="scored", grade_status="running")
-    recover.gpu(context, queue)
+    recover.gpu(context, queue, utcnow())
     assert queue.sent == [("grade_round", round_id)]
     assert load(context, round_id)[0].grade_status == "queued"
 

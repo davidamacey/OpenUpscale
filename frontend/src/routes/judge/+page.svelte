@@ -36,6 +36,7 @@
     ready: 'chip-accent',
     scored: 'chip-success',
     failed: 'chip-danger',
+    cancelled: '',
   };
 
   async function load() {
