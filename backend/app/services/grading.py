@@ -15,7 +15,7 @@ from app import schemas
 
 RULES_FOLDER = Path(__file__).resolve().parents[1] / "grading"
 # v0 has starting values. Calibration on real clips makes v1; a rules file in use is never edited.
-CURRENT_VERSION = "v0"
+CURRENT_VERSION = "v1"
 PLAIN_RESIZE = 50
 POINTS_PER_UNIT = 25
 UNIT_LIMIT = 2.0

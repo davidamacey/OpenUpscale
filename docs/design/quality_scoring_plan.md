@@ -1,6 +1,6 @@
 # Plan: hidden AI grade for upscaled versions
 
-Status, 2026-12-26: steps 2 to 6 are built. Step 1 (three real clips on the GPU) and step 7 (calibration) are open, so the rules file is `v0.json`, not `v1.json`: starting values from one generated clip. How to run step 1: [testing.md](../testing.md). "Unverified" below marks what was open when the plan was written.
+Status, 2026-12-26: steps 1 to 6 are done; every measurement passed on three real clips, and `v1.json` holds the values from that trial. Step 7 (calibration against the owner's rankings) is open. How to run step 1: [testing.md](../testing.md). "Unverified" below marks what was open when the plan was written.
 
 Found while building, on the CPU with torch 2.14.1:
 
