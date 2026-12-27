@@ -27,6 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
   longer stop the app; a download with a wrong checksum is not installed; excerpts and masters of finished rounds are
   deleted; pages of other web sites cannot start work (`ALLOWED_HOSTS` optionally limits the names too).
 - Model runner for SPAN, Real-ESRGAN and NVIDIA VSR, a checksummed model manifest and an image build script.
+- Security: the API image is Alpine based, and the worker image drops its C headers, `pip` and `uv` and updates its packages.
 - Fixed: rotated video, MP4 subtitles, DVD LPCM audio, SD to HD colour, and short output being published.
 - Fixed: a failed or interrupted run no longer publishes a cut-off file; `gpu_smoke.sh` can now pass.
 - Read-only library inventory, media profile and model list.

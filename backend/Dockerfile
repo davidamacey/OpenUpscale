@@ -1,15 +1,19 @@
 # syntax=docker/dockerfile:1
 # API and weight downloader. Build from the repository root:  docker compose build api
-FROM python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54
-# Security fixes that the pinned image predates. ffmpeg for ffprobe (media information); curl for the
-# weight download. Versions are held to the release of the digest-pinned image; `*` takes its
-# security updates.
-RUN apt-get update \
-    && apt-get upgrade --no-install-recommends -y \
-    && apt-get install --no-install-recommends -y 'curl=8.14.*' 'ffmpeg=7:7.1.*' \
-    && rm -rf /var/lib/apt/lists/*
+# Alpine: Debian's ffmpeg brought a far larger tree of libraries, many with unfixed vulnerabilities.
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS build
 COPY backend/requirements.txt /tmp/requirements.txt
-RUN python -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
+RUN python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --no-cache-dir --only-binary=:all: -r /tmp/requirements.txt \
+    && /opt/venv/bin/pip uninstall -y pip
+
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS runtime
+# Security fixes that the pinned image predates. ffmpeg for ffprobe (media information) and stills; bash,
+# curl and GNU sha256sum for the weight download. The runtime installs no Python packages: pip goes.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache 'bash=~5' 'coreutils=~9' 'curl=~8' 'ffmpeg=~9.1' \
+    && python -m pip uninstall -y pip
+COPY --from=build /opt/venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 HOME=/tmp
 WORKDIR /app/backend
 COPY backend/alembic.ini ./
