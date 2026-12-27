@@ -19,7 +19,7 @@ updates:
     schedule: {interval: weekly}
     commit-message: {prefix: build}
   - package-ecosystem: npm
-    directory: /frontend
+    directories: [/frontend, /docs-site]
     schedule: {interval: weekly}
     commit-message: {prefix: build}
     groups:
