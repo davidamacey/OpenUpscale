@@ -19,7 +19,7 @@ The documents here are the evidence behind them.
 | --- | --- |
 | SPAN licence terms conflict | settled: Apache-2.0 since 2026-07-31 (models-2026-12) |
 | RTX Video SDK: a preview option | Windows only (models-2026-12) |
-| NVIDIA VSR needs SDK access through NGC | the `nvidia-vfx` Python wheel installs without an account; not yet run here |
+| NVIDIA VSR needs SDK access through NGC | the `nvidia-vfx` Python wheel installs without an account, and runs here since 2026-12-26 |
 | First GPU baseline is trtvideo | Spandrel first: this library has 191 frame sizes and trtvideo needs one engine per size |
 | A Rust service wraps the workers | Python runner first to choose models, then Rust with TensorRT and CUDA (roadmap stage 6) |
 | Hardware readings from 2025 | two A6000s and a 3080 Ti seen on 2026-12-24 |
