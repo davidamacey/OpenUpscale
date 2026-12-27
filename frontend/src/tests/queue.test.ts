@@ -202,6 +202,8 @@ describe('the Queue page', () => {
     await press('Pause after this video');
     await press('Cancel all of these');
     expect(changes.map(([where]) => where)).not.toContain('POST /batches/b/cancel');
+    // Two buttons that both say Cancel would be a trap.
+    expect(screen.getByRole('button', { name: 'Keep them' })).toBeVisible();
     await press('Cancel them');
     expect(changes).toEqual([
       ['POST /jobs/w1/move', { to: 'top' }],
@@ -209,6 +211,11 @@ describe('the Queue page', () => {
       ['PUT /queue', { paused: true }],
       ['POST /batches/b/cancel', undefined],
     ]);
+  });
+
+  it('names a preset once when it is called like its model', async () => {
+    views([], [job('w1', 'queued', { preset: 'Engine span', engine: 'span' })], []);
+    expect(await screen.findAllByText('Engine span')).toHaveLength(1);
   });
 
   it('asks for a log only when it is opened', async () => {

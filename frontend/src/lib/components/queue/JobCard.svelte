@@ -58,7 +58,7 @@
     <h3 class="min-w-0 flex-1 basis-full text-body font-semibold break-all sm:basis-0">
       {job.source}
     </h3>
-    {#if job.preset}<span class="chip">{job.preset}</span>{/if}
+    {#if job.preset && job.preset !== engine}<span class="chip">{job.preset}</span>{/if}
     <span class="chip">{engine}</span>
     <span class="chip">{job.height}p</span>
     {#if job.motion !== 'auto'}

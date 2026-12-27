@@ -158,6 +158,7 @@
     title="Cancel {cancelling.label}?"
     message="{cancelling.queued} waiting and {cancelling.running} running videos are cancelled. Finished files stay."
     confirmLabel="Cancel them"
+    cancelLabel="Keep them"
     onconfirm={cancelBatch}
     oncancel={() => (cancelling = null)}
   />
