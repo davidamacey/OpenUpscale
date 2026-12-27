@@ -32,6 +32,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
   kept in the address; `/` goes to the search. The downloader indexes the media folders every hour, with or without
   Plex, and now needs them and the output folder mounted read-only (`docker-compose.yml`).
 - Model runner for SPAN, Real-ESRGAN and NVIDIA VSR, a checksummed model manifest and an image build script.
+- Security: the API image is Alpine based, and the worker image drops its C headers, `pip` and `uv` and updates its packages.
 - Fixed: rotated video, MP4 subtitles, DVD LPCM audio, SD to HD colour, and short output being published.
 - Fixed: a failed or interrupted run no longer publishes a cut-off file; `gpu_smoke.sh` can now pass.
 - Read-only library inventory, media profile and model list.

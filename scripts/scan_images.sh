@@ -8,6 +8,8 @@ cd "$root"
 
 # Other projects may scan on this machine too: an in-memory scan cache does not wait for their lock.
 export TRIVY_CACHE_BACKEND="${TRIVY_CACHE_BACKEND:-memory}"
+# The worker image is many gigabytes of CUDA and PyTorch: Trivy's own 5 minutes are not enough.
+export TRIVY_TIMEOUT="${TRIVY_TIMEOUT:-45m}"
 
 images=("$@")
 if ((${#images[@]} == 0)); then
