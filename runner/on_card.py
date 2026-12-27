@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 PLANAR_420 = ("yuv420p", "yuvj420p")
 FULL_RANGE = 2
 PITCH = 256
+P010_SHIFT = 6
 
 
 class StageTimes:
@@ -89,28 +90,38 @@ class Upscaled:
 
 @dataclass(frozen=True)
 class CardPicture:
-    """NV12 on the card: brightness, and colour at half the size. In memory of its own, never reused: NVENC
+    """Brightness, and colour at half the size in pairs, on the card. In memory of its own, never reused: NVENC
     still reads a picture after the call that hands it over, and the frame keeps the memory until then."""
 
     y: Any
     uv: Any
 
     def frame(self, on_card: bool) -> av.VideoFrame:
+        """NV12, or P010, which keeps 10 bits at the top of 16. Off the card: the same in three planes."""
+        deep = self.y.dtype == torch.uint16
+        height, width = self.y.shape
         if on_card:
-            height, width = self.y.shape
             return av.VideoFrame.from_dlpack(
-                (self.y, self.uv), format="nv12", width=width, height=height, current_ctx=True
-            )
-        nv12 = torch.cat((self.y, self.uv.flatten(1))).cpu().numpy()
-        return av.VideoFrame.from_ndarray(nv12, format="nv12").reformat(format="yuv420p")
+                (self.y, self.uv), format="p010le" if deep else "nv12",
+                width=width, height=height, current_ctx=True,
+            )  # fmt: skip
+        flat = torch.cat((self.y.flatten(), self.uv.movedim(-1, 0).flatten())).cpu().numpy()
+        flat = flat.reshape(-1, width)
+        if deep:
+            return av.VideoFrame.from_ndarray(flat >> P010_SHIFT, format="yuv420p10le")
+        return av.VideoFrame.from_ndarray(flat, format="yuv420p")
 
 
-def nv12(y: Any, colour_planes: Any) -> CardPicture:
+def for_encoder(y: Any, colour_planes: Any, bits: int) -> CardPicture:
     """One new block of memory, as NVENC reads it: the colour right below the brightness, and rows on steps
     of PITCH bytes."""
     height, width = y.shape
-    row = -(-width // PITCH) * PITCH
-    block = torch.empty((height * 3 // 2, row), dtype=torch.uint8, device=y.device)
+    if bits == 8:
+        kind, row = torch.uint8, -(-width // PITCH) * PITCH
+    else:
+        kind, row = torch.uint16, -(-width * 2 // PITCH) * PITCH // 2
+        y, colour_planes = y * 2**P010_SHIFT, colour_planes * 2**P010_SHIFT
+    block = torch.empty((height * 3 // 2, row), dtype=kind, device=y.device)
     luma = block[:height, :width]
     chroma = block[height:].view(height // 2, row // 2, 2)[:, : width // 2]
     luma.copy_(y)
@@ -193,7 +204,7 @@ class OnCard:
                 if rgb.shape[2:] != (height, width):
                     rgb = self._resize(rgb, height, width)
             with times.stage("colour_out"):
-                made = nv12(*colour.to_nv12(torch, rgb[0]))
+                made = for_encoder(*colour.to_nv12(torch, rgb[0], self.job.bits), self.job.bits)
         lap("finish")
         # The encoder reads the memory outside this stream, so the picture must be done.
         stream.synchronize()

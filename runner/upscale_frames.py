@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 import av
 from decode import decode
-from encode import Picture, VideoFile, encoders
+from encode import ON_CPU, Picture, VideoFile, encoders
 from job import EngineOptions, Job, Source
 from measure import Progress, Stopwatch
 from on_cpu import OnCpu
@@ -215,7 +215,7 @@ def even(text: str) -> int:
 
 def read_jobs(args: argparse.Namespace) -> list[Job]:
     shared = {"engine": ALIASES.get(args.engine, args.engine), "quality": args.quality, "nvenc": args.encoder == "auto",
-              "lossless": args.lossless}  # fmt: skip
+              "lossless": args.lossless, "codec": args.codec, "bits": args.bits}  # fmt: skip
     if args.jobs is None:
         return [Job(args.input, args.output, width=args.width, height=args.height,
                     matrix=args.matrix, **shared)]  # fmt: skip
@@ -253,7 +253,10 @@ def main() -> int:
     parser.add_argument(
         "--quality", type=int, default=20, help="constant quality, smaller is better"
     )
-    parser.add_argument("--encoder", choices=("auto", "x265"), default="auto")
+    parser.add_argument("--codec", choices=tuple(ON_CPU), default="hevc")
+    parser.add_argument("--bits", type=int, choices=(8, 10), default=8)
+    parser.add_argument("--encoder", choices=("auto", "x265"), default="auto", help="x265 keeps to the CPU, "
+                        "for every codec")  # fmt: skip
     parser.add_argument(
         "--lossless", action="store_true", help="write FFV1, to compare pictures exactly"
     )

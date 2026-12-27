@@ -20,6 +20,9 @@ class Job:
     height: int
     # Colour matrix of the source. The result is always BT.709.
     matrix: str = "bt601"
+    # hevc, h264 or av1, and bits per value: 8 or 10.
+    codec: str = "hevc"
+    bits: int = 8
     # Constant quality of the encoder; smaller is better and larger.
     quality: int = 20
     # Try NVENC first; False encodes on the CPU.

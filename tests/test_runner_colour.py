@@ -74,3 +74,5 @@ def test_white_and_black_stay_white_and_black() -> None:
     assert set(y[:, :4].ravel()) == {16}
     assert set(y[:, 4:].ravel()) == {235}
     assert set(uv.ravel()) == {128}
+    y, uv = to_nv12(np, rgb, bits=10)
+    assert (set(y.ravel()), set(uv.ravel())) == ({64, 940}, {512})

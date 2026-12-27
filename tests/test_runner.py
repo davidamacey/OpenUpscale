@@ -139,6 +139,9 @@ def test_the_card_is_tried_before_the_cpu() -> None:
     names = [encoder.name for encoder in encoders(job, on_card=True)]
     assert names == ["nvenc-gpu", "nvenc-cpu", "x265"]
     assert [e.name for e in encoders(replace(job, nvenc=False), on_card=True)] == ["x265"]
+    assert [e.name for e in encoders(replace(job, codec="av1"), on_card=True)] == ["svtav1"]
+    deep = [e.pixel_format for e in encoders(replace(job, bits=10), on_card=True)]
+    assert deep == ["cuda", "p010le", "yuv420p10le"]
 
 
 def test_several_files_with_one_start(tmp_path: Path) -> None:

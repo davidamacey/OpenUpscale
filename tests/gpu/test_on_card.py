@@ -77,6 +77,30 @@ def test_every_picture_reaches_the_encoder_whole_and_in_order(
     assert min(psnr(a, b) for a, b in zip(want, got, strict=True)) > 38
 
 
+@pytest.mark.parametrize(
+    ("codec", "bits", "route"),
+    [("hevc", 10, "nvenc-gpu"), ("h264", 8, "nvenc-gpu"), ("av1", 10, "svtav1")],
+)
+def test_other_codecs_and_depths_hold_the_same_pictures(
+    tmp_path: Path, codec: str, bits: int, route: str
+) -> None:
+    source = clip(tmp_path / "in.mkv")
+    size = {"width": 482, "height": 362, "bits": bits}
+    run(Job(source, tmp_path / "exact.mkv", "lanczos", lossless=True, **size))
+    report = run(Job(source, tmp_path / "a.mkv", "lanczos", codec=codec, quality=8, **size))
+    assert report["route"]["encode"] == route, report["encode_fell_back"]
+    with av.open(str(tmp_path / "a.mkv")) as reader:
+        video = reader.streams.video[0]
+        assert video.codec_context.name.removeprefix("lib").startswith((codec, "dav1d"))
+        assert video.codec_context.pix_fmt == ("yuv420p" if bits == 8 else "yuv420p10le")
+        assert video.codec_context.colorspace == 1
+    want, got = pictures(tmp_path / "exact.mkv"), pictures(tmp_path / "a.mkv")
+    # The brightness of 10 bits reaches four times as high.
+    unit = 2 ** (bits - 8)
+    assert max(p.max() for p in got) > 200 * unit
+    assert min(psnr(a / unit, b / unit) for a, b in zip(want, got, strict=True)) > 38
+
+
 def test_the_same_run_twice_gives_the_same_pictures(tmp_path: Path) -> None:
     source = clip(tmp_path / "in.mkv")
     made = []

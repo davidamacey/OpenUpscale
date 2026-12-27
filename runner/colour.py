@@ -59,12 +59,14 @@ def to_rgb(xp: Any, y: Any, u: Any, v: Any, matrix: str, full_range: bool = Fals
     return xp.clip(xp.stack((r, g, b), 0), 0, 1)
 
 
-def to_nv12(xp: Any, rgb: Any) -> tuple[Any, Any]:
+def to_nv12(xp: Any, rgb: Any, bits: int = 8) -> tuple[Any, Any]:
     """(3, height, width) in 0 to 1 to BT.709 limited range: (height, width) and (height/2, width/2, 2),
-    rounded but still in float."""
+    rounded to values of so many bits, but still in float."""
+    unit = 2 ** (bits - 8)
     red, blue = WEIGHTS["bt709"]
     r, g, b = xp.clip(rgb, 0, 1)
     y = red * r + (1 - red - blue) * g + blue * b
     colour = xp.stack(((b - y) / (2 * (1 - blue)), (r - y) / (2 * (1 - red))), 0)
     colour = shrink_chroma(xp, colour)
-    return xp.round(16 + 219 * y), xp.round(128 + 224 * xp.stack((colour[0], colour[1]), -1))
+    pairs = xp.stack((colour[0], colour[1]), -1)
+    return xp.round((16 + 219 * y) * unit), xp.round((128 + 224 * pairs) * unit)

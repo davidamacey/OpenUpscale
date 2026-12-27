@@ -37,18 +37,29 @@ class Encoder:
         return self.pixel_format == "cuda"
 
 
+# The name in reports, the encoder that needs no card, and its options besides the quality.
+ON_CPU: dict[str, tuple[str, str, dict[str, str]]] = {
+    "hevc": ("x265", "libx265", {"preset": "medium", "x265-params": "log-level=error"}),
+    "h264": ("x264", "libx264", {"preset": "medium"}),
+    "av1": ("svtav1", "libsvtav1", {"preset": "6"}),
+}
+# Only recent cards encode AV1, so the CPU does. The same choice as in scripts/output.sh.
+NVENC = {"hevc": "hevc_nvenc", "h264": "h264_nvenc"}
+
+
 def encoders(job: Job, on_card: bool) -> list[Encoder]:
     """What to try, best first."""
+    planar, semiplanar = ("yuv420p", "nv12") if job.bits == 8 else ("yuv420p10le", "p010le")
     if job.lossless:
-        return [Encoder("ffv1", "ffv1", "yuv420p", {})]
+        return [Encoder("ffv1", "ffv1", planar, {})]
     quality = str(job.quality)
-    nvenc = {"preset": "p6", "rc": "vbr", "cq": quality, "b": "0"}
-    x265 = {"preset": "medium", "crf": quality, "x265-params": "log-level=error"}
-    choices = [Encoder("x265", "libx265", "yuv420p", x265)]
-    if job.nvenc:
-        choices.insert(0, Encoder("nvenc-cpu", "hevc_nvenc", "yuv420p", nvenc))
+    name, codec, options = ON_CPU[job.codec]
+    choices = [Encoder(name, codec, planar, {**options, "crf": quality})]
+    if job.nvenc and job.codec in NVENC:
+        nvenc = {"preset": "p6", "rc": "vbr", "cq": quality, "b": "0"}
+        choices.insert(0, Encoder("nvenc-cpu", NVENC[job.codec], semiplanar, nvenc))
         if on_card:
-            choices.insert(0, Encoder("nvenc-gpu", "hevc_nvenc", "cuda", nvenc))
+            choices.insert(0, Encoder("nvenc-gpu", NVENC[job.codec], "cuda", nvenc))
     return choices
 
 

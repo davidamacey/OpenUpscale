@@ -55,7 +55,7 @@ class OnCpu:
             picture,
             width=self.job.width,
             height=self.job.height,
-            format="yuv420p",
+            format="yuv420p" if self.job.bits == 8 else "yuv420p10le",
             src_colorspace=MATRICES[self.job.matrix],
             dst_colorspace=MATRICES["bt709"],
             interpolation=Interpolation.LANCZOS,
