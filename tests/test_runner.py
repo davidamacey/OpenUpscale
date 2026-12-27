@@ -1,10 +1,10 @@
 """The model runner and how openupscale.sh calls it. Needs ffmpeg and PyAV; no GPU, Docker or torch."""
 
-import importlib.util
 import itertools
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -13,11 +13,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / "runner" / "upscale_frames.py"
 
-spec = importlib.util.spec_from_file_location("upscale_frames", RUNNER)
-assert spec
-assert spec.loader
-runner = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(runner)
+sys.path.insert(0, str(RUNNER.parent))
+import upscale_frames as runner
 
 # Stands in for docker: answers "image inspect" and runs the real runner here with no model.
 FAKE_DOCKER = f"""#!/usr/bin/env bash
@@ -58,6 +55,10 @@ def upscale(tmp_path: Path, source: Path) -> Path:
     return tmp_path / "out" / f"{source.stem}.480p.mkv"
 
 
+def run_copy(source: Path, target: Path, **options: object) -> dict:
+    return runner.upscale(runner.Job(source, target, "copy", ROOT, **options))
+
+
 def source_clip(path: Path, *extra: object) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     ffmpeg("-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=1", *extra, path)
@@ -69,7 +70,7 @@ def test_runner_keeps_uneven_frame_times(tmp_path: Path) -> None:
     source = source_clip(tmp_path / "vfr.mkv", "-vf", "select=mod(n\\,3)", "-fps_mode", "vfr",
                          "-c:v", "ffv1")  # fmt: skip
     target = tmp_path / "out.mkv"
-    report = runner.upscale(source, target, "copy", tmp_path, "bt601", "cpu")
+    report = run_copy(source, target)
     times = probe(source, "frame=pts_time")
     assert report["frames"] == len(times)
     assert probe(target, "frame=pts_time") == times
@@ -79,11 +80,25 @@ def test_avi_with_b_frames_plays_in_order(tmp_path: Path) -> None:
     # AVI stores no display times, so the decoder guesses them and swaps neighbours around B-frames.
     source = source_clip(tmp_path / "b.avi", "-c:v", "libx264", "-bf", "2")
     target = tmp_path / "out.mkv"
-    report = runner.upscale(source, target, "copy", tmp_path, "bt601", "cpu")
+    report = run_copy(source, target)
     times = [float(t) for t in probe(target, "frame=pts_time")]
     assert len(times) == report["frames"] > 20
     gaps = [b - a for a, b in itertools.pairwise(times)]
     assert gaps == pytest.approx([0.04] * len(gaps), abs=0.002)
+
+
+def test_stage_times_add_up_to_the_whole_run(tmp_path: Path) -> None:
+    source = source_clip(tmp_path / "a.mkv", "-vf", "loop=3:25", "-c:v", "ffv1")
+    began = time.perf_counter()
+    report = run_copy(source, tmp_path / "out.mkv")
+    elapsed = time.perf_counter() - began
+    assert report["frames"] == 100
+    # The first 50 frames are warm-up.
+    assert report["timed_frames"] == 50
+    stages = {k: v for k, v in report.items() if k.endswith("_seconds") and k != "wall_seconds"}
+    assert {"decode_seconds", "colour_in_seconds", "colour_out_seconds"} < set(stages)
+    assert sum(stages.values()) == pytest.approx(report["wall_seconds"], rel=0.05)
+    assert 0 < report["wall_seconds"] < elapsed
 
 
 def test_black_output_is_refused() -> None:

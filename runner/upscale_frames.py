@@ -12,17 +12,18 @@ import heapq
 import json
 import logging
 import sys
-import time
 from collections import deque
+from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 import av
 import numpy as np
+from measure import WARM_UP, Stopwatch
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 LOG = logging.getLogger("openupscale.runner")
 MATRICES = {"bt601": "itu601", "bt709": "itu709"}
@@ -40,23 +41,43 @@ VSR_QUALITY = {"vsr": "HIGH", "vsr-ultra": "ULTRA"}
 ENGINES = ("copy", *SPANDREL_WEIGHTS, *VSR_QUALITY)
 
 
-class Engine(Protocol):
-    """Turns one RGB frame (height, width, 3; 8-bit) into a larger one."""
+@dataclass(frozen=True)
+class Job:
+    source: Path
+    target: Path
+    engine: str
+    models: Path
+    matrix: str = "bt601"
+    device: str = "cuda"
+    # Wait for the GPU after every stage, so that each stage's time is its own. Slower.
+    profile: bool = False
 
-    def __call__(self, rgb: np.ndarray) -> np.ndarray: ...
+
+class Engine(Protocol):
+    """Turns one RGB frame (height, width, 3; 8-bit) into a larger one, booking its time with lap."""
+
+    def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> np.ndarray: ...
+
+
+def gpu_lap(torch, lap: Callable[[str], None], stage: str, wait: bool) -> None:
+    """GPU calls return before the work is done, so a stage's own time needs a wait."""
+    if wait:
+        torch.cuda.synchronize()
+    lap(stage)
 
 
 class Copy:
     """No model. Exercises decode and encode on a machine without a GPU."""
 
-    def __call__(self, rgb: np.ndarray) -> np.ndarray:
+    def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> np.ndarray:
+        lap("model")
         return rgb
 
 
 class Spandrel:
     """Any image model that Spandrel can load (SPAN, Real-ESRGAN)."""
 
-    def __init__(self, weights: Path, device: str) -> None:
+    def __init__(self, weights: Path, device: str, profile: bool) -> None:
         import torch
         from spandrel import ImageModelDescriptor, ModelLoader
 
@@ -65,45 +86,66 @@ class Spandrel:
             raise TypeError(f"{weights.name} is not an image model")
         self.torch = torch
         self.device = device
+        self.wait = profile and device != "cpu"
         self.model = model.to(device).eval()
 
-    def __call__(self, rgb: np.ndarray) -> np.ndarray:
+    def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> np.ndarray:
         torch = self.torch
         with torch.inference_mode():
             batch = torch.from_numpy(rgb).to(self.device).permute(2, 0, 1)[None].float() / 255
+            gpu_lap(torch, lap, "upload", self.wait)
             out = self.model(batch).clamp(0, 1)[0].permute(1, 2, 0)
-            return (out * 255).round().byte().cpu().numpy()
+            out = (out * 255).round().byte()
+            gpu_lap(torch, lap, "model", self.wait)
+            result = out.cpu().numpy()
+            lap("download")
+            return result
 
 
 class NvidiaVsr:
     """NVIDIA Video Super Resolution (nvidia-vfx), at twice the source size."""
 
-    def __init__(self, quality: str, width: int, height: int) -> None:
+    def __init__(self, quality: str, width: int, height: int, profile: bool) -> None:
         import torch
         from nvvfx import VideoSuperRes
 
         self.torch = torch
+        self.wait = profile
         self.effect = VideoSuperRes(quality=VideoSuperRes.QualityLevel[quality])
         self.effect.output_width = width * 2
         self.effect.output_height = height * 2
         # Each load() leaks host memory, so there is one per process, and one process per file.
         self.effect.load()
 
-    def __call__(self, rgb: np.ndarray) -> np.ndarray:
+    def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> np.ndarray:
         torch = self.torch
         # permute() only changes the view; the effect refuses a tensor that is not contiguous in memory.
         frame = torch.from_numpy(rgb).cuda().permute(2, 0, 1).contiguous().float() / 255
+        gpu_lap(torch, lap, "upload", self.wait)
         # The effect reuses its output buffer on the next call, hence the clone.
         out = torch.from_dlpack(self.effect.run(frame).image).clone()
-        return (out.clamp(0, 1).permute(1, 2, 0) * 255).round().byte().cpu().numpy()
+        out = (out.clamp(0, 1).permute(1, 2, 0) * 255).round().byte()
+        gpu_lap(torch, lap, "model", self.wait)
+        result = out.cpu().numpy()
+        lap("download")
+        return result
 
 
-def make_engine(name: str, models: Path, device: str, width: int, height: int) -> Engine:
-    if name == "copy":
+def make_engine(job: Job, width: int, height: int) -> Engine:
+    if job.engine == "copy":
         return Copy()
-    if name in SPANDREL_WEIGHTS:
-        return Spandrel(models / SPANDREL_WEIGHTS[name], device)
-    return NvidiaVsr(VSR_QUALITY[name], width, height)
+    if job.engine in SPANDREL_WEIGHTS:
+        return Spandrel(job.models / SPANDREL_WEIGHTS[job.engine], job.device, job.profile)
+    return NvidiaVsr(VSR_QUALITY[job.engine], width, height, job.profile)
+
+
+def peak_vram_mb(name: str) -> int | None:
+    """What PyTorch reserved at most. NVIDIA VSR also holds memory of its own, which this cannot see."""
+    if name == "copy":
+        return None
+    import torch
+
+    return round(torch.cuda.max_memory_reserved() / 2**20)
 
 
 def check_picture(source: np.ndarray, result: np.ndarray, number: int) -> None:
@@ -113,16 +155,6 @@ def check_picture(source: np.ndarray, result: np.ndarray, number: int) -> None:
         raise RuntimeError(
             f"frame {number}: brightness moved by {shift:.0f} of 255, engine output is wrong"
         )
-
-
-def timed(frames: Iterator[av.VideoFrame], spent: dict[str, float]) -> Iterator[av.VideoFrame]:
-    while True:
-        began = time.perf_counter()
-        frame = next(frames, None)
-        spent["decode"] += time.perf_counter() - began
-        if frame is None:
-            return
-        yield frame
 
 
 def in_order(frames: Iterator[av.VideoFrame]) -> Iterator[tuple[av.VideoFrame, int]]:
@@ -139,13 +171,13 @@ def in_order(frames: Iterator[av.VideoFrame]) -> Iterator[tuple[av.VideoFrame, i
         yield held.popleft(), heapq.heappop(times)
 
 
-def upscale(source: Path, target: Path, name: str, models: Path, matrix: str, device: str) -> dict:
+def upscale(job: Job) -> dict:
     """Write the upscaled picture of source to target and return frame count and time per stage."""
-    colorspace = MATRICES[matrix]
-    spent = {"decode": 0.0, "model": 0.0, "encode": 0.0}
+    colorspace = MATRICES[job.matrix]
+    watch = Stopwatch()
     count = 0
     engine: Engine | None = None
-    with av.open(str(source)) as reader, av.open(str(target), "w") as writer:
+    with av.open(str(job.source)) as reader, av.open(str(job.target), "w") as writer:
         video = reader.streams.video[0]
         rate = video.average_rate or Fraction(30000, 1001)
         stream = writer.add_stream(
@@ -154,32 +186,42 @@ def upscale(source: Path, target: Path, name: str, models: Path, matrix: str, de
         stream.codec_context.pix_fmt = "yuv420p"
         stream.codec_context.time_base = video.time_base
         # 1 is BT.709, 6 is BT.601 (SMPTE 170M), as numbered by the video standards.
-        stream.codec_context.colorspace = 1 if matrix == "bt709" else 6
-        for frame, pts in in_order(timed(reader.decode(video), spent)):
+        stream.codec_context.colorspace = 1 if job.matrix == "bt709" else 6
+        for frame, pts in in_order(reader.decode(video)):
+            watch.lap("decode")
             rgb = frame.reformat(format="rgb24", src_colorspace=colorspace).to_ndarray()
+            watch.lap("colour_in")
             if engine is None:
-                engine = make_engine(name, models, device, frame.width, frame.height)
-            began = time.perf_counter()
-            result = engine(rgb)
-            spent["model"] += time.perf_counter() - began
+                engine = make_engine(job, frame.width, frame.height)
+                watch.lap("load")
+            result = engine(rgb, watch.lap)
             check_picture(rgb, result, count)
+            watch.lap("check")
             if count == 0:
                 stream.codec_context.height, stream.codec_context.width = result.shape[:2]
-            began = time.perf_counter()
             output = av.VideoFrame.from_ndarray(result, format="rgb24").reformat(
                 format="yuv420p", dst_colorspace=colorspace
             )
             output.pts, output.time_base = pts, frame.time_base
+            watch.lap("colour_out")
             writer.mux(stream.encode(output))
-            spent["encode"] += time.perf_counter() - began
+            watch.lap("encode")
             count += 1
+            if count == WARM_UP:
+                watch.restart()
         if not count:
-            raise RuntimeError(f"no video frames in {source}")
+            raise RuntimeError(f"no video frames in {job.source}")
         writer.mux(stream.encode(None))
+        watch.lap("encode")
+    timed_frames = count - WARM_UP if count > WARM_UP else count
     return {
-        "engine": name,
+        "engine": job.engine,
         "frames": count,
-        **{f"{k}_seconds": round(v, 2) for k, v in spent.items()},
+        "timed_frames": timed_frames,
+        "fps": round(timed_frames / watch.wall, 2),
+        "wall_seconds": round(watch.wall, 3),
+        **{f"{stage}_seconds": round(spent, 3) for stage, spent in watch.seconds.items()},
+        "peak_vram_mb": peak_vram_mb(job.engine),
     }
 
 
@@ -193,11 +235,22 @@ def main() -> int:
         "--matrix", choices=MATRICES, default="bt601", help="colour matrix of the source"
     )
     parser.add_argument("--device", default="cuda", help="cpu works for Spandrel engines, slowly")
+    parser.add_argument(
+        "--profile", action="store_true", help="time each GPU stage on its own (slower)"
+    )
     args = parser.parse_args()
     logging.basicConfig(format="%(levelname)s: %(message)s", level=logging.INFO)
     try:
         report = upscale(
-            args.input, args.output, args.engine, args.models, args.matrix, args.device
+            Job(
+                source=args.input,
+                target=args.output,
+                engine=args.engine,
+                models=args.models,
+                matrix=args.matrix,
+                device=args.device,
+                profile=args.profile,
+            )
         )
     except (OSError, RuntimeError, TypeError, av.FFmpegError):
         LOG.exception("upscaling %s with %s failed", args.input, args.engine)

@@ -15,7 +15,7 @@ RUN --mount=type=bind,from=wheels,target=/wheels \
     && python -c "import av, spandrel, torch"
 # nvvfx needs NPP and the CUDA runtime, and does not find them by itself. It imports only where a GPU driver is.
 ENV LD_LIBRARY_PATH=/opt/venv/lib/python3.12/site-packages/nvidia/npp/lib:/usr/local/lib/python3.12/dist-packages/nvidia/cuda_runtime/lib
-COPY upscale_frames.py .
+COPY *.py ./
 ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility,video
 USER 1000:1000
 ENTRYPOINT ["python", "/app/upscale_frames.py"]
