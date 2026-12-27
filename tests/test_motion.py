@@ -313,3 +313,42 @@ def test_a_file_that_ends_before_its_header_says_is_reported(tmp_path: Path) -> 
     mode, said = detect(source)
     assert mode == "progressive"
     assert "no pictures where motion was looked for" in said
+
+
+# An ffmpeg that waits until all five parts of the file are being read, and fails when they are not.
+MEETING = """
+source "$1/scripts/motion.sh"
+sample_starts() { echo 0 1 2 3 4; }
+ffmpeg() {
+    touch "$2/$BASHPID"
+    for _ in $(seq 100); do
+        [[ ! -e $2/late && $(ls "$2" | wc -l) == 5 ]] && cat "$2.said" && return
+        sleep 0.05
+    done
+    touch "$2/late"
+    return 1
+}
+"""
+
+
+@pytest.mark.parametrize(
+    ("call", "said", "expected"),
+    [
+        ("idet_totals file", "[idet] Multi frame detection: TFF: 1 BFF: 2 Progressive: 3 Undetermined: 4",
+         "5 10 20 50"),
+        ("cadence file tff && echo film", "\n".join(f"YDIF={0 if n % 5 == 0 else 9}" for n in range(1, 40)),
+         "film"),
+    ],
+)  # fmt: skip
+def test_the_parts_of_a_file_are_looked_at_side_by_side(
+    tmp_path: Path, call: str, said: str, expected: str
+) -> None:
+    meeting = tmp_path / "meeting"
+    meeting.mkdir()
+    (tmp_path / "meeting.said").write_text(said + "\n")
+    # The function gets ffmpeg's arguments, so the folder is written into it.
+    script = MEETING.replace("$2", str(meeting)) + call
+    done = subprocess.run(
+        ["bash", "-c", script, "bash", ROOT], capture_output=True, text=True, check=False
+    )
+    assert done.stdout.strip() == expected, done.stderr

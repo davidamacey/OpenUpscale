@@ -22,29 +22,44 @@ idet_counts() {
               printf "%d %d %d %d\n", t, b, u, t + b + v["Progressive:"] + u }' <<< "$report"
 }
 
+# idet_totals <file> [filter before idet]  ->  the counts of all samples together
+idet_totals() {
+    local start
+    # Side by side: reading a place of the file is mostly waiting, and one ffmpeg does not fill the CPU.
+    {
+        for start in $(sample_starts "$1"); do
+            idet_counts "$1" "$start" "${2:-}" &
+        done
+        wait
+    } | awk '{ t += $1; b += $2; u += $3; n += $4 } END { printf "%d %d %d %d\n", t, b, u, n }'
+}
+
 # cadence <file> <field order>  ->  succeeds when matched fields show film's repeated frame.
 # After fieldmatch, 3:2 pulldown repeats one frame at the same place in every 5 (the one decimate
 # drops). signalstats' YDIF is each frame's difference from the one before; a cycle counts when
 # that place differs less than half as much as the other four do on average.
 cadence() {
     local start
-    for start in $(sample_starts "$1"); do
-        ffmpeg -nostdin -v error -ss "$start" -i "$1" -map 0:v:0 -frames:v "$IDET_FRAMES" \
-            -vf "fieldmatch=order=$2,signalstats,metadata=print:key=lavfi.signalstats.YDIF:file=-" \
-            -an -sn -f null - \
-            | awk -F= '/YDIF/ { v[n++] = $2 }
-                END { # the first frame has nothing before it, so cycles start at the second
-                    for (i = 1; i + 4 < n; i += 5) for (k = 0; k < 5; k++) s[k] += v[i + k]
-                    low = 0
-                    for (k = 1; k < 5; k++) if (s[k] < s[low]) low = k
-                    for (i = 1; i + 4 < n; i += 5) {
-                        others = -v[i + low]
-                        for (k = 0; k < 5; k++) others += v[i + k]
-                        repeats += v[i + low] * 8 < others
-                        cycles++
-                    }
-                    print repeats + 0, cycles + 0 }'
-    done | awk -v need="$CADENCE_PERCENT" -v video="$VIDEO_PERCENT" '
+    {
+        for start in $(sample_starts "$1"); do
+            ffmpeg -nostdin -v error -ss "$start" -i "$1" -map 0:v:0 -frames:v "$IDET_FRAMES" \
+                -vf "fieldmatch=order=$2,signalstats,metadata=print:key=lavfi.signalstats.YDIF:file=-" \
+                -an -sn -f null - \
+                | awk -F= '/YDIF/ { v[n++] = $2 }
+                    END { # the first frame has nothing before it, so cycles start at the second
+                        for (i = 1; i + 4 < n; i += 5) for (k = 0; k < 5; k++) s[k] += v[i + k]
+                        low = 0
+                        for (k = 1; k < 5; k++) if (s[k] < s[low]) low = k
+                        for (i = 1; i + 4 < n; i += 5) {
+                            others = -v[i + low]
+                            for (k = 0; k < 5; k++) others += v[i + k]
+                            repeats += v[i + low] * 8 < others
+                            cycles++
+                        }
+                        print repeats + 0, cycles + 0 }' &
+        done
+        wait
+    } | awk -v need="$CADENCE_PERCENT" -v video="$VIDEO_PERCENT" '
         { r += $1; c += $2; if ($2 && $1 * 100 < $2 * video) other++ }
         END {
             if (!c || r * 100 <= c * need) exit 1
@@ -63,11 +78,9 @@ sample_starts() { # sample_starts <file>
 
 # detect_motion <file>  ->  "<mode> <parity>"
 detect_motion() {
-    local start t b u n order tff=0 bff=0 decided=0 seen=0 left=0 m_total=0 parity=tff other=bff fps
-    for start in $(sample_starts "$1"); do
-        read -r t b u n <<< "$(idet_counts "$1" "$start")"
-        tff=$((tff + t)) bff=$((bff + b)) decided=$((decided + n - u)) seen=$((seen + n))
-    done
+    local t b u order tff bff decided seen left m_total parity=tff other=bff fps
+    read -r tff bff u seen <<< "$(idet_totals "$1")"
+    decided=$((seen - u))
     ((seen > 0)) || echo "note: no pictures where motion was looked for: check it, or set --motion" >&2
     ((bff > tff)) && parity=bff other=tff
     # Film in NTSC video is told by its repeated frames, not by combing: compression noise makes
@@ -91,10 +104,8 @@ detect_motion() {
     fi
     # Combed. Fields that only need matching come out clean. Combing of either parity counts, since
     # matching interlaced fields can flip it, and so do frames idet cannot decide.
-    for start in $(sample_starts "$1"); do
-        read -r t b u n <<< "$(idet_counts "$1" "$start" "fieldmatch=order=$parity")"
-        left=$((left + t + b + u)) m_total=$((m_total + n))
-    done
+    read -r t b u m_total <<< "$(idet_totals "$1" "fieldmatch=order=$parity")"
+    left=$((t + b + u))
     if ((left * 100 > m_total * COMBED_PERCENT)); then
         echo "bob $parity"
     else
