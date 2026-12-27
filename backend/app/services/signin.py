@@ -14,11 +14,11 @@ import logging
 import math
 import secrets
 import time
-from typing import Protocol
+from typing import NoReturn, Protocol
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
-from limits import RateLimitItemPerHour, RateLimitItemPerMinute
+from limits import RateLimitItem, RateLimitItemPerHour, RateLimitItemPerMinute
 from limits.storage import MemoryStorage, RedisStorage
 from limits.strategies import MovingWindowRateLimiter
 from redis import Redis
@@ -29,11 +29,15 @@ from app.services.errors import NotSignedIn, TooManyAttempts, Unavailable
 
 LOG = logging.getLogger("openupscale.signin")
 PREFIX = "openupscale:session:"
-PER_CLIENT = RateLimitItemPerMinute(5)
-OVERALL = RateLimitItemPerHour(30)
+PER_MINUTE = RateLimitItemPerMinute(5)
+# Failures only. One client reaches its own limit long before everybody's.
+FAILED_PER_CLIENT = RateLimitItemPerHour(10)
+FAILED_OVERALL = RateLimitItemPerHour(30)
 MAX_CLIENT_CHARS = 64
 MAX_TOKEN_CHARS = 128
 TIMEOUT_S = 3
+
+Failures = tuple[tuple[RateLimitItem, str], ...]
 
 
 class Store(Protocol):
@@ -62,12 +66,15 @@ class Household:
 
     def sign_in(self, passphrase: str, client: str) -> str:
         """The token of a new session."""
+        client = client[:MAX_CLIENT_CHARS]
+        failures = ((FAILED_PER_CLIENT, client), (FAILED_OVERALL, "everyone"))
         try:
-            self._count_attempt(client[:MAX_CLIENT_CHARS])
+            self._check_attempts(client, failures)
             PasswordHasher().verify(self._hash, passphrase)
             token = secrets.token_urlsafe(32)
             self._store.set(self._key(token), b"1", ex=self.max_age_s)
         except VerifyMismatchError:
+            self._count_failure(failures)
             raise NotSignedIn("that is not the household passphrase") from None
         except (VerificationError, InvalidHashError) as error:
             LOG.error("the stored passphrase hash is unusable (%s)", type(error).__name__)
@@ -90,12 +97,24 @@ class Household:
         except RedisError as error:
             raise _no_redis(error) from error
 
-    def _count_attempt(self, client: str) -> None:
-        # In this order, so that a refused client does not use up everybody's attempts.
-        for limit, who in ((PER_CLIENT, client), (OVERALL, "everyone")):
-            if not self._limiter.hit(limit, "sign-in", who):
-                reset = self._limiter.get_window_stats(limit, "sign-in", who).reset_time
-                raise TooManyAttempts(max(1, math.ceil(reset - time.time())))
+    def _check_attempts(self, client: str, failures: Failures) -> None:
+        for limit, who in failures:
+            if not self._limiter.test(limit, "failed-sign-in", who):
+                self._refuse(limit, "failed-sign-in", who)
+        # Counted before the passphrase is checked: this bounds how many checks one client has running.
+        if not self._limiter.hit(PER_MINUTE, "sign-in", client):
+            self._refuse(PER_MINUTE, "sign-in", client)
+
+    def _count_failure(self, failures: Failures) -> None:
+        try:
+            for limit, who in failures:
+                self._limiter.hit(limit, "failed-sign-in", who)
+        except RedisError as error:
+            raise _no_redis(error) from error
+
+    def _refuse(self, limit: RateLimitItem, *key: str) -> NoReturn:
+        reset = self._limiter.get_window_stats(limit, *key).reset_time
+        raise TooManyAttempts(max(1, math.ceil(reset - time.time())))
 
 
 def _no_redis(error: RedisError) -> Unavailable:

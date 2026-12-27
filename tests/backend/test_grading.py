@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections import namedtuple
 
 import pytest
@@ -138,9 +139,25 @@ def test_trust_needs_every_condition():
     assert not agreement.measure(one_winner).trusted, "always the usual winner does as well"
 
 
+def test_trust_is_worked_out_in_time_for_thousands_of_clips():
+    rows = trustworthy(clips=6000)
+    began = time.process_time()
+    assert agreement.measure(rows).trusted
+    # 0.2 s; going over every rank for each comparison took 8.
+    assert time.process_time() - began < 2
+
+
+def test_the_results_do_not_read_the_measurements(context):
+    assert "metrics" not in str(grades.graded_query("v0"))
+
+
 def test_queries_use_their_indexes(context):
     with context.sessions() as session:
-        for query in (grades.of_round_query(1), grades.judged_query("v0")):
+        for query in (
+            grades.of_round_query(1),
+            grades.judged_query("v0"),
+            grades.graded_query("v0"),
+        ):
             sql = query.compile(session.bind, compile_kwargs={"literal_binds": True})
             plan = [row[3] for row in session.execute(text(f"EXPLAIN QUERY PLAN {sql}"))]
             steps = [step for step in plan if step.startswith(("SCAN", "SEARCH"))]

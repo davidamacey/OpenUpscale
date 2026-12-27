@@ -4,10 +4,15 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from app.models import Profile, Round, TaskRun, WorkerState
+
+
+def ping(session: Session) -> None:
+    session.execute(select(1))
 
 
 def profiles(session: Session) -> list:
@@ -21,15 +26,11 @@ def profiles(session: Session) -> list:
 
 
 def save_profile(session: Session, source_kind: str, engine: str, round_key: int | None) -> None:
-    """Index: uq_profiles_source_kind."""
-    row = session.scalar(
-        select(Profile).where(Profile.source_kind == source_kind).with_for_update()
-    )
-    if row is None:
-        row = Profile(source_kind=source_kind)
-        session.add(row)
-    row.engine = engine
-    row.round_id = round_key
+    """One statement, so two first saves at once both succeed. Index: uq_profiles_source_kind."""
+    chosen = {"engine": engine, "round_id": round_key}
+    dialect = sqlite if session.get_bind().dialect.name == "sqlite" else postgresql
+    query = dialect.insert(Profile).values(source_kind=source_kind, **chosen)
+    session.execute(query.on_conflict_do_update(index_elements=[Profile.source_kind], set_=chosen))
 
 
 def task_run(session: Session, kind: str, *, lock: bool = False) -> TaskRun | None:
@@ -44,24 +45,48 @@ def add_task_run(session: Session, run: TaskRun) -> None:
     session.add(run)
 
 
-def claim_task(session: Session, kind: str) -> bool:
+def claim_task(session: Session, kind: str, now: datetime) -> bool:
+    """Index: uq_task_runs_kind."""
     result = session.execute(
         update(TaskRun)
         .where(TaskRun.kind == kind, TaskRun.status == "queued")
-        .values(status="running")
+        .values(status="running", heartbeat_at=now)
     )
     return result.rowcount == 1
 
 
-def update_task(session: Session, kind: str, **values: str) -> None:
+def queue_if_due(session: Session, kind: str, before: datetime) -> None:
+    """For an action that repeats: queued when it never ran, or last ended before then. Index:
+    uq_task_runs_kind."""
+    if task_run(session, kind) is None:
+        add_task_run(session, TaskRun(kind=kind, status="queued"))
+        return
+    session.execute(
+        update(TaskRun)
+        .where(
+            TaskRun.kind == kind,
+            TaskRun.status.in_(("done", "failed")),
+            or_(TaskRun.heartbeat_at.is_(None), TaskRun.heartbeat_at < before),
+        )
+        .values(status="queued", log="")
+    )
+
+
+def update_task(session: Session, kind: str, **values: str | datetime | None) -> None:
+    """Index: uq_task_runs_kind."""
     session.execute(update(TaskRun).where(TaskRun.kind == kind).values(**values))
 
 
-def fail_live_task(session: Session, kind: str, log: str) -> None:
+def fail_stale_task(session: Session, kind: str, stale_before: datetime, log: str) -> None:
+    """Index: uq_task_runs_kind."""
     session.execute(
         update(TaskRun)
-        .where(TaskRun.kind == kind, TaskRun.status.in_(("queued", "running")))
-        .values(status="failed", log=log)
+        .where(
+            TaskRun.kind == kind,
+            TaskRun.status == "running",
+            or_(TaskRun.heartbeat_at.is_(None), TaskRun.heartbeat_at < stale_before),
+        )
+        .values(status="failed", log=log, heartbeat_at=None)
     )
 
 

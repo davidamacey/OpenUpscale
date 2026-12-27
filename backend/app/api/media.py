@@ -8,8 +8,8 @@ from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 
 from app import schemas
-from app.api.deps import Config, Plex
-from app.services import gallery, media, probe
+from app.api.deps import Config, Db, Plex, Queue
+from app.services import gallery, library, media, probe, system
 
 router = APIRouter(prefix="/media", tags=["media"])
 PathText = Annotated[str, Query(max_length=4096)]
@@ -30,6 +30,24 @@ def browse(
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
 ) -> schemas.Page[schemas.MediaEntry]:
     return gallery.browse(settings, plex, root, path, cursor, limit)
+
+
+@router.get("/search")
+def search(
+    db: Db, plex: Plex, query: Annotated[schemas.MediaQuery, Query()]
+) -> schemas.Page[schemas.MediaHit]:
+    return library.search(db, plex, query)
+
+
+@router.get("/index")
+def index_status(db: Db) -> schemas.Task:
+    return system.task(db, "index")
+
+
+@router.post("/index")
+def index_start(db: Db, queue: Queue) -> schemas.Task:
+    """It also runs by itself every hour."""
+    return system.start_task(db, queue, "index")
 
 
 @router.get("/info")

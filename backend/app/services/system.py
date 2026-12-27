@@ -23,6 +23,10 @@ GPU_WORKER = "gpu"
 ONLINE_WITHIN = timedelta(seconds=60)
 
 
+def check_database(session: Session) -> None:
+    state.ping(session)
+
+
 def report(session: Session, settings: Settings, plex: Status) -> schemas.System:
     worker = state.worker(session, GPU_WORKER)
     online = worker is not None and utcnow() - aware(worker.seen_at) < ONLINE_WITHIN
@@ -60,7 +64,7 @@ def task(session: Session, kind: str) -> schemas.Task:
 
 
 def start_task(session: Session, dispatcher: Dispatcher, kind: str) -> schemas.Task:
-    """Queue the action unless it is already queued or running. kind: smoke or download."""
+    """Queue the action unless it is already queued or running. kind: smoke, download or index."""
     run = state.task_run(session, kind, lock=True)
     if run and run.status in ("queued", "running"):
         return schemas.Task(status=run.status, log=run.log)
@@ -74,7 +78,11 @@ def start_task(session: Session, dispatcher: Dispatcher, kind: str) -> schemas.T
         session.rollback()
         raise Conflict("that action was started at the same moment") from error
     try:
-        {"smoke": dispatcher.smoke, "download": dispatcher.download}[kind]()
+        {
+            "smoke": dispatcher.smoke,
+            "download": dispatcher.download,
+            "index": dispatcher.index_library,
+        }[kind]()
     except Unavailable:
         run.status, run.log = "failed", "the job queue was not reachable"
         session.commit()

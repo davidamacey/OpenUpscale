@@ -15,11 +15,16 @@ POLL_S = 0.5
 KILL_GRACE_S = 10
 
 
+class Stopped(Exception):
+    """The command was ended because its work is no longer wanted."""
+
+
 @dataclass(frozen=True)
 class Done:
     code: int
     log: str
     stopped: bool = False
+    timed_out: bool = False
 
     @property
     def ok(self) -> bool:
@@ -30,7 +35,8 @@ def _tail(handle) -> str:
     size = handle.seek(0, os.SEEK_END)
     handle.seek(max(0, size - 4 * LOG_TAIL))
     # ffmpeg redraws its progress line with carriage returns: keep only the last drawing.
-    lines = handle.read().decode(errors="replace").split("\n")
+    # PostgreSQL text cannot hold a NUL character.
+    lines = handle.read().decode(errors="replace").replace("\0", "").split("\n")
     return "\n".join(line.rstrip("\r").rsplit("\r", 1)[-1] for line in lines)[-LOG_TAIL:]
 
 
@@ -91,5 +97,5 @@ def run(
                 _kill(child)
         log = _tail(output)
     if timed_out:
-        return Done(124, f"{log}\nstopped: took longer than {timeout_s:g} s")
+        return Done(124, f"{log}\nstopped: took longer than {timeout_s:g} s", timed_out=True)
     return Done(child.returncode, log, stopped)

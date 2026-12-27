@@ -3,20 +3,22 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import AfterValidator, BaseModel, Field, SecretStr
 
 MAX_PASSPHRASE_CHARS = 200
+MAX_QUERY_CHARS = 200
 
 SourceKind = Literal[
     "live-action", "film", "interlaced", "black-and-white", "animation", "home-video"
 ]
 Motion = Literal["auto", "progressive", "ivtc", "match", "bob"]
 Height = Literal[480, 720, 1080, 2160]
+Resolution = Literal["sd", "hd", "uhd"]
 TaskStatus = Literal["idle", "queued", "running", "done", "failed"]
-RoundStatus = Literal["rendering", "ready", "scored", "failed"]
+RoundStatus = Literal["rendering", "ready", "scored", "failed", "cancelled"]
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 GradeStatus = Literal["off", "queued", "running", "done", "failed"]
 GradeFlag = Literal["halo", "drift", "invented", "face", "lettering", "flicker"]
@@ -32,6 +34,16 @@ GradeMetric = Literal[
     "lettering",
     "flicker",
 ]
+
+
+def _without_nul(value: str) -> str:
+    if "\0" in value:
+        raise ValueError("must not contain a NUL character")
+    return value
+
+
+# Text that is stored: PostgreSQL cannot hold a NUL character.
+StoredText = Annotated[str, AfterValidator(_without_nul)]
 
 
 class Page[T](BaseModel):
@@ -81,7 +93,7 @@ class System(BaseModel):
 
 
 class Task(BaseModel):
-    """A background action with a log: engine download or GPU smoke test."""
+    """A background action with a log: engine download, GPU smoke test or library index."""
 
     status: TaskStatus
     log: str = ""
@@ -107,6 +119,46 @@ class MediaEntry(BaseModel):
     poster: bool = Field(default=False, description="upright picture (2:3) instead of 16:9")
 
 
+class ListQuery(BaseModel):
+    """A part of a list, and the words that everything on it must have."""
+
+    q: str = Field(default="", max_length=MAX_QUERY_CHARS)
+    cursor: UUID | None = None
+    limit: int = Field(default=25, ge=1, le=25)
+
+
+class RoundQuery(ListQuery):
+    """Searches the name of a round and the paths of its clips."""
+
+    status: RoundStatus | None = None
+    source_kind: SourceKind | None = None
+
+
+class JobQuery(ListQuery):
+    status: JobStatus | None = None
+
+
+class MediaQuery(ListQuery):
+    """Searches show, title, episode code (S07E03 or 7x03) and path."""
+
+    root: str | None = Field(default=None, max_length=32)
+    resolution: Resolution | None = Field(
+        default=None, description="sd: up to 576 lines, hd: up to 1080, uhd: more"
+    )
+    upscaled: bool | None = None
+    limit: int = Field(default=60, ge=1, le=100)
+
+
+class MediaHit(MediaEntry):
+    """A video of the index."""
+
+    id: UUID
+    root: str
+    show: str | None
+    height: int | None = Field(description="lines of the picture; null if it cannot be read")
+    upscaled: bool
+
+
 class MediaInfo(BaseModel):
     width: int
     height: int
@@ -125,7 +177,7 @@ class ClipRequest(BaseModel):
 
 
 class RoundRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
+    name: StoredText = Field(min_length=1, max_length=120)
     source_kind: SourceKind
     held_out: bool = False
     height: Height = 1080
@@ -164,6 +216,13 @@ class Output(BaseModel):
     grade: Grade | None = None
 
 
+class Original(BaseModel):
+    """The excerpt before any upscaling, to compare with. Not an entry: it has no label and no score."""
+
+    status: Literal["queued", "done", "failed"]
+    video_url: str | None = None
+
+
 class Clip(BaseModel):
     id: UUID
     source: str
@@ -172,6 +231,7 @@ class Clip(BaseModel):
     frame_rate: float = Field(
         description="frames per second of the review copies; 0 until the clip has been cut"
     )
+    original: Original
     outputs: list[Output]
 
 
@@ -188,6 +248,9 @@ class Round(RoundSummary):
     height: Height
     motion: Motion
     clips: list[Clip]
+    error: str | None = Field(
+        default=None, description="why a failed round failed, without naming an engine or a label"
+    )
     grade_status: GradeStatus | None = Field(
         default=None, description="null until the round is scored"
     )
@@ -197,7 +260,7 @@ class Score(BaseModel):
     output_id: UUID
     rank: int = Field(ge=1, le=6, description="1 is best; ties share a number")
     severe: bool = False
-    note: str = Field(default="", max_length=500)
+    note: StoredText = Field(default="", max_length=500)
 
 
 class Scores(BaseModel):
@@ -262,7 +325,15 @@ class Job(BaseModel):
     source: str
     engine: str
     height: Height
+    motion: Motion
     status: JobStatus
     output: str | None = None
     log: str = ""
     created_at: datetime
+
+
+class QueuedJobs(BaseModel):
+    """One job per video. A video that was already queued or running has its earlier job here."""
+
+    jobs: list[Job]
+    skipped: int = Field(description="videos left out because their name is not valid UTF-8")

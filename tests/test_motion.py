@@ -1,5 +1,6 @@
 """Motion handling on generated clips with a known answer. Needs ffmpeg; no GPU or Docker."""
 
+import csv
 import os
 import subprocess
 from pathlib import Path
@@ -91,16 +92,37 @@ def lossy_clip(path: Path, stored: str, coding: str, speed: int, grain: bool = F
     return path
 
 
-@pytest.mark.parametrize("coding", CODINGS)
-@pytest.mark.parametrize("stored", STORED)
-@pytest.mark.parametrize(("speed", "grain"), [(2, False), (6, True)])
+PANS = [(2, False), (6, True)]
+FULL_GRID = [(s, c, *pan) for s in STORED for c in CODINGS for pan in PANS]
+# Every way of storing with each pan, and every coding with each pan.
+SAMPLE = [
+    (stored, list(CODINGS)[(i + turn) % len(CODINGS)], *PANS[turn])
+    for turn in (0, 1)
+    for i, stored in enumerate(STORED)
+]
+
+
+def assert_storage_is_found(
+    folder: Path, stored: str, coding: str, speed: int, grain: bool
+) -> None:
+    found = motion("detect_motion", lossy_clip(folder / "a.mkv", stored, coding, speed, grain))
+    assert found.startswith(STORED[stored][2]), found
+
+
+@pytest.mark.parametrize(("stored", "coding", "speed", "grain"), SAMPLE)
 def test_detects_lossy_clips(
     tmp_path: Path, stored: str, coding: str, speed: int, grain: bool
 ) -> None:
-    source = lossy_clip(tmp_path / "a.mkv", stored, coding, speed, grain)
-    found = motion("detect_motion", source)
-    expected = STORED[stored][2]
-    assert found.startswith(expected), found
+    assert_storage_is_found(tmp_path, stored, coding, speed, grain)
+
+
+# Not in a plain run: see the motion-grid tier in scripts/guards/tiers.toml.
+@pytest.mark.motion_grid
+@pytest.mark.parametrize(("stored", "coding", "speed", "grain"), FULL_GRID)
+def test_detects_every_lossy_clip(
+    tmp_path: Path, stored: str, coding: str, speed: int, grain: bool
+) -> None:
+    assert_storage_is_found(tmp_path, stored, coding, speed, grain)
 
 
 # On this pan idet cannot decide any frame after matching with the right field order.
@@ -163,22 +185,60 @@ def test_whole_run_with_the_plain_resize_engine(
     assert probe.stdout.strip() == f"1080,720,{frames}"
 
 
-def test_compare_is_blind_and_writes_a_key(tmp_path: Path) -> None:
-    source = clip(tmp_path / "in" / "in.mkv", "30000/1001", "null", 90)
-    out = tmp_path / "out"
-    # Two names for the control engine: a model would need a GPU.
+WHITE_ENGINE = """#!/usr/bin/env bash
+# Stands in for docker: every engine but the plain resize turns the picture white, so its file can be told apart.
+[[ $1 == image ]] && exit 0
+while (($#)); do
+    case $1 in
+        -v) [[ $2 != *:/work ]] || work=${2%:/work} ;;
+        --input) in=$work${2#/work} ;;
+        --output) out=$work${2#/work} ;;
+        --engine) engine=$2 ;;
+        --height) height=$2 ;;
+    esac
+    shift
+done
+[[ $engine == lanczos ]] && invert= || invert=,negate
+ffmpeg -nostdin -v error -y -i "$in" -vf "scale=-2:$height$invert" "$out"
+"""
+
+
+def brightness(path: Path) -> int:
+    command = ["ffmpeg", "-v", "error", "-i", path, "-frames:v", "1"]
+    command += ["-vf", "scale=1:1", "-pix_fmt", "gray", "-f", "rawvideo", "-"]
+    return subprocess.run(command, check=True, capture_output=True).stdout[0]
+
+
+@pytest.mark.parametrize("order", ["cat", "tac"])
+def test_compare_is_blind_and_writes_a_key(tmp_path: Path, order: str) -> None:
+    """`order` stands in for shuf: the engines as given, or the other way round."""
+    source = tmp_path / "in" / "in.mkv"
+    source.parent.mkdir()
+    ffmpeg(
+        "-f", "lavfi", "-i", "color=black:s=360x240:r=30", "-frames:v", 60, "-c:v", "ffv1", source
+    )
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for name, script in {"docker": WHITE_ENGINE, "shuf": f"#!/bin/sh\nexec {order}\n"}.items():
+        (tools / name).write_text(script)
+        (tools / name).chmod(0o755)
+    engines = ["lanczos", "anime"]
     result = subprocess.run(
-        [ROOT / "openupscale.sh", "compare", source, "-o", out, "--height", "720",
-         "--models", "lanczos,lanczos", "--start", "0", "--seconds", "2"],
-        env={**os.environ, "OPENUPSCALE_ENCODER": "x265"},
+        [ROOT / "openupscale.sh", "compare", source, "-o", tmp_path / "out", "--height", "480",
+         "--models", ",".join(engines), "--start", "0", "--seconds", "2"],
+        env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}",
+             "OPENUPSCALE_RUNNER": "docker"},
         capture_output=True, text=True, check=False,
     )  # fmt: skip
     assert result.returncode == 0, result.stderr
-    assert "lanczos" not in result.stdout
-    (run_dir,) = (out / "compare").iterdir()
-    assert {p.name for p in run_dir.glob("*.mkv")} == {"A.mkv", "B.mkv"}
+    assert not any(name in result.stdout for name in engines)
+    (run_dir,) = (tmp_path / "out" / "compare").iterdir()
     assert (run_dir / "sheet.png").stat().st_size > 0
-    assert len((run_dir / "key.csv").read_text().splitlines()) == 3
+    with (run_dir / "key.csv").open() as key:
+        rows = {row["label"]: row["model"] for row in csv.DictReader(key)}
+    assert list(rows.values()) == (engines if order == "cat" else engines[::-1])
+    white = {f.stem: brightness(f) > 128 for f in run_dir.glob("*.mkv")}
+    assert white == {label: model != "lanczos" for label, model in rows.items()}
 
 
 # idet flags testsrc2 as combed in both field orders about equally; real interlacing has one order.

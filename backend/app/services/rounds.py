@@ -28,6 +28,11 @@ def review_path(settings: Settings, round_id: UUID, output_id: UUID) -> Path:
     return settings.work_dir / "rounds" / str(round_id) / f"{output_id}.mp4"
 
 
+def original_path(settings: Settings, round_id: UUID, clip_id: UUID) -> Path:
+    """The browser's MP4 of the unscaled excerpt."""
+    return settings.work_dir / "rounds" / str(round_id) / f"{clip_id}.mp4"
+
+
 def create(
     session: Session, settings: Settings, dispatcher: Dispatcher, request: schemas.RoundRequest
 ) -> schemas.Round:
@@ -36,6 +41,7 @@ def create(
     engines.require_installed(settings, request.engines)
     round_ = Round(
         name=request.name,
+        search=" ".join([request.name, *(clip.path for clip in request.clips)]),
         source_kind=request.source_kind,
         held_out=request.held_out,
         height=request.height,
@@ -62,7 +68,7 @@ def create(
     try:
         dispatcher.render_round(round_.public_id)
     except Unavailable:
-        round_.status = "failed"
+        round_.status, round_.error = "failed", "the job queue was not reachable"
         session.commit()
         raise
     return to_wire(round_)
@@ -75,6 +81,22 @@ def get(session: Session, round_id: UUID) -> schemas.Round:
     return _shown(session, round_)
 
 
+def cancel(session: Session, round_id: UUID) -> schemas.Round:
+    """The row lock is the one the worker takes to finish, so a cancel wins or comes too late."""
+    round_ = repo.get(session, round_id, lock=True)
+    if round_ is None:
+        raise NotFound("no such round")
+    if round_.status == "rendering":
+        round_.status = "cancelled"
+        for output in (output for clip in round_.clips for output in clip.outputs):
+            if output.status in ("queued", "running"):
+                output.status = "cancelled"
+    elif round_.status != "cancelled":
+        raise Conflict(f"the round is already {round_.status}")
+    session.commit()
+    return to_wire(round_)
+
+
 def _shown(session: Session, round_: Round) -> schemas.Round:
     """Grades are not even read before the round is scored."""
     if round_.status != "scored":
@@ -82,8 +104,9 @@ def _shown(session: Session, round_: Round) -> schemas.Round:
     return to_wire(round_, grades_repo.of_round(session, round_.id))
 
 
-def page(session: Session, cursor: UUID | None, limit: int) -> schemas.Page[schemas.RoundSummary]:
-    rows = repo.page(session, cursor, limit + 1)
+def page(session: Session, asked: schemas.RoundQuery) -> schemas.Page[schemas.RoundSummary]:
+    limit = asked.limit
+    rows = repo.page(session, asked.cursor, limit + 1, asked.q, asked.status, asked.source_kind)
     items = [
         schemas.RoundSummary(
             id=row.public_id,
@@ -133,12 +156,46 @@ def video_file(session: Session, settings: Settings, output_id: UUID) -> Path:
     raise NotFound("no video for this output")
 
 
+def original_file(session: Session, settings: Settings, clip_id: UUID) -> Path:
+    row = repo.clip_for_original(session, clip_id)
+    if row:
+        round_id, round_status, original_status = row
+        path = original_path(settings, round_id, clip_id)
+        if round_status in repo.JUDGED and original_status == "done" and path.is_file():
+            return path
+    raise NotFound("no original for this clip")
+
+
+def retry_originals(session: Session, dispatcher: Dispatcher, round_id: UUID) -> schemas.Round:
+    """Make the originals that failed again. The sweep sends them later if the queue is away now."""
+    round_ = repo.get(session, round_id)
+    if round_ is None:
+        raise NotFound("no such round")
+    failed = [clip for clip in round_.clips if clip.original_status == "failed"]
+    if round_.status in repo.JUDGED and failed:
+        for clip in failed:
+            clip.original_status = "queued"
+        session.commit()
+        dispatcher.make_originals(round_.public_id)
+    return _shown(session, round_)
+
+
+def _original(round_: Round, clip: Clip) -> schemas.Original:
+    if round_.status not in repo.JUDGED:
+        return schemas.Original(status="queued")
+    done = clip.original_status == "done"
+    return schemas.Original(
+        status=clip.original_status,
+        video_url=f"/api/clips/{clip.public_id}/original" if done else None,
+    )
+
+
 def _shown_status(round_: Round) -> str:
     """One status for every output: which finished or failed first would hint at the engine."""
     if round_.status in ("ready", "scored"):
         return "done"
-    if round_.status == "failed":
-        return "failed"
+    if round_.status in ("failed", "cancelled"):
+        return round_.status
     started = any(o.status != "queued" for clip in round_.clips for o in clip.outputs)
     return "running" if started else "queued"
 
@@ -165,6 +222,7 @@ def to_wire(round_: Round, grades: dict[int, OutputGrade] | None = None) -> sche
             start_s=clip.start_s,
             seconds=clip.seconds,
             frame_rate=clip.frame_rate,
+            original=_original(round_, clip),
             outputs=[
                 schemas.Output(
                     id=output.public_id,
@@ -194,5 +252,6 @@ def to_wire(round_: Round, grades: dict[int, OutputGrade] | None = None) -> sche
         height=round_.height,
         motion=round_.motion,
         clips=clips,
+        error=round_.error if round_.status == "failed" else None,
         grade_status=round_.grade_status if revealed else None,
     )

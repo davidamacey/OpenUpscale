@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './ui/Icon.svelte';
   import LogView from './LogView.svelte';
+  import { MOTIONS } from '#lib/api/options.js';
   import { formatDate } from '#lib/format.js';
   import { isActive } from '#lib/jobs.js';
   import type { Job } from '#lib/api/types.js';
@@ -22,6 +23,7 @@
     <h2 class="min-w-0 flex-1 text-body font-semibold break-all">{job.source}</h2>
     <span class="chip">{engine}</span>
     <span class="chip">{job.height}p</span>
+    {#if job.motion !== 'auto'}<span class="chip">{MOTIONS[job.motion]}</span>{/if}
     <span class="chip {TONE[job.status]}">{job.status}</span>
     <span class="text-meta text-fg-3">{formatDate(job.created_at)}</span>
     {#if isActive(job)}

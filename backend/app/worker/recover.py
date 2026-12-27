@@ -1,34 +1,121 @@
-"""On start, pick up what a stopped worker left behind.
+"""Find work that nobody is doing and queue it again: at start, then every half minute.
 
-There is one GPU worker and one download worker, so anything marked running at start was interrupted.
-A task delivered twice is harmless: each one claims its row before working.
+Left behind by a worker that was stopped, a database that was away for long, or an API that stopped between
+storing work and sending it. A task delivered twice is harmless: each one claims its row before working.
+There is one GPU worker and one download worker, and each sweeps its own work.
 """
 
 from __future__ import annotations
 
+import logging
+import threading
+from collections.abc import Callable
+from datetime import datetime, timedelta
+
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.models import utcnow
 from app.repositories import grades, jobs, rounds, state
-from app.services.dispatch import Dispatcher
-from app.worker import grade
+from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, Dispatcher
+from app.services.errors import Unavailable
+from app.worker import cleanup
 from app.worker.context import Context
+from app.worker.lease import EXPIRES_AFTER
 
+LOG = logging.getLogger("openupscale.recover")
 INTERRUPTED = "the worker was restarted, start it again"
+EVERY_S = 30
+RETRY_S = 5
+CLEAN_EVERY = timedelta(hours=1)
+INDEX_EVERY = timedelta(hours=1)
+# After an outage, long enough for running work to renew its lease (longer than lease.MAX_PAUSE_S).
+GRACE = timedelta(minutes=1)
+
+Sweep = Callable[[Context, Dispatcher, datetime], None]
 
 
-def gpu(context: Context, dispatcher: Dispatcher) -> None:
+def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> None:
     with context.sessions.begin() as session:
-        jobs.requeue_running(session)
-        rounds.requeue_running_outputs(session)
-        grades.requeue_running(session)
-        state.fail_live_task(session, "smoke", INTERRUPTED)
-        waiting_rounds = rounds.rendering_ids(session)
-        waiting_jobs = jobs.queued_ids(session)
-    for round_id in waiting_rounds:
+        found_jobs = jobs.requeue_stale(session, stale_before)
+        found_rounds = rounds.requeue_stale(session, stale_before)
+        found_grades = grades.requeue_stale(session, stale_before)
+        state.fail_stale_task(session, "smoke", stale_before, INTERRUPTED)
+    found_originals = []
+    smoke = False
+    if dispatcher.is_empty(GPU_QUEUE):
+        # Whatever is still marked as queued was never sent, or its message was lost.
+        with context.sessions() as session:
+            found_originals = rounds.waiting_originals(session)
+            found_rounds = rounds.waiting_ids(session)
+            found_jobs = jobs.queued_ids(session)
+            found_grades = grades.waiting_ids(session)
+            smoke = _is_queued(session, "smoke")
+    # First: quick, and somebody may be judging.
+    for round_id in found_originals:
+        dispatcher.make_originals(round_id)
+    for round_id in found_rounds:
         dispatcher.render_round(round_id)
-    for job_id in waiting_jobs:
+    for job_id in found_jobs:
         dispatcher.upscale_job(job_id)
-    grade.send_waiting(context, dispatcher)
+    for round_id in found_grades:
+        dispatcher.grade_round(round_id)
+    if smoke:
+        dispatcher.smoke()
 
 
-def downloader(context: Context) -> None:
+def downloader(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> None:
     with context.sessions.begin() as session:
-        state.fail_live_task(session, "download", INTERRUPTED)
+        state.fail_stale_task(session, "download", stale_before, INTERRUPTED)
+        state.fail_stale_task(session, "index", stale_before, INTERRUPTED)
+        download = _is_queued(session, "download")
+        state.queue_if_due(session, "index", utcnow() - INDEX_EVERY)
+        index = _is_queued(session, "index")
+    if (download or index) and dispatcher.is_empty(DOWNLOAD_QUEUE):
+        if download:
+            dispatcher.download()
+        if index:
+            dispatcher.index_library()
+
+
+def _is_queued(session, kind: str) -> bool:
+    run = state.task_run(session, kind)
+    return run is not None and run.status == "queued"
+
+
+def stale_before(now: datetime, started: datetime, failed: datetime | None) -> datetime:
+    """Heartbeats older than this belong to nobody.
+
+    Those from before this worker started never do. Right after an outage only those count: nobody could
+    renew a lease while the database was away.
+    """
+    if failed and now - failed < GRACE:
+        return started
+    return max(started, now - EXPIRES_AFTER)
+
+
+def run(
+    context: Context, dispatcher: Dispatcher, sweep: Sweep, started: datetime, stop: threading.Event
+) -> None:
+    """Sweep until stopped. The first pass is tried until the database and the queue answer."""
+    failed = cleaned = None
+    while not stop.is_set():
+        now = utcnow()
+        pause = EVERY_S
+        try:
+            sweep(context, dispatcher, stale_before(now, started, failed))
+            if sweep is gpu and (cleaned is None or now - cleaned > CLEAN_EVERY):
+                cleanup.clean(context, now)
+                cleaned = now
+        except (SQLAlchemyError, Unavailable, OSError):
+            LOG.exception("unfinished work could not be looked up, trying again")
+            failed = utcnow()
+            pause = RETRY_S
+        stop.wait(pause)
+
+
+def start(context: Context, dispatcher: Dispatcher, sweep: Sweep) -> threading.Thread:
+    # Taken here: this worker's first task may start before the thread does.
+    args = (context, dispatcher, sweep, utcnow(), threading.Event())
+    thread = threading.Thread(target=run, args=args, name="sweep", daemon=True)
+    thread.start()
+    return thread

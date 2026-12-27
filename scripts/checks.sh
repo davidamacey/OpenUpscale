@@ -2,9 +2,11 @@
 # What OpenUpscale is made of, and checks that it is all there. Sourced by openupscale.sh and
 # setup-openupscale.sh, which set ROOT first. Each failed check prints what to do about it.
 
-# Local paths (model store) live in config.local, which git ignores.
+# Local paths (model store) live in config.local, which git ignores. The environment goes first.
+given_store=${MODEL_STORE_DIR:-}
 # shellcheck source=/dev/null
 [[ -f $ROOT/config.local ]] && source "$ROOT/config.local"
+MODEL_STORE_DIR=${given_store:-${MODEL_STORE_DIR:-}}
 model_store=${MODEL_STORE_DIR:-$ROOT/weights}
 engine_cache=${ENGINE_CACHE_DIR:-$model_store/engines}
 manifest=${MODEL_MANIFEST:-$ROOT/models/manifest.tsv}

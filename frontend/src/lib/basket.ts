@@ -1,7 +1,13 @@
 /** The excerpts picked on Videos, waiting to become a blind round. Kept across reloads. */
 import type { ClipRequest } from './api/types';
 
+/** The contract's limits; a test compares them with backend/openapi.json. */
 export const MAX_CLIPS = 8;
+export const MIN_ENGINES = 2;
+export const MAX_ENGINES = 6;
+export const MIN_SECONDS = 2;
+export const MAX_SECONDS = 60;
+
 const KEY = 'openupscale:clips';
 
 export function loadClips(storage: Pick<Storage, 'getItem'>): ClipRequest[] {

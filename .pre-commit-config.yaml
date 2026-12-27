@@ -183,17 +183,65 @@ repos:
         language_version: system
 
 
-  # svelte-check is the type check (in place of the kit's bare tsc, which does not read .svelte files). Run
-  # from frontend/ with its own node_modules (npm ci); a missing node_modules fails the hook.
+  # The frontend, with its own node_modules (npm ci in frontend/); a missing node_modules fails the hook. All
+  # but the build take seconds and run at commit and merge: this repo has no remote, so nothing is ever pushed.
+  # svelte-check is the type check (in place of the kit's bare tsc, which does not read .svelte files).
   - repo: local
     hooks:
-      - id: ts-typecheck
-        name: svelte-check (frontend)
-        entry: npm --prefix frontend run check
+      - id: prettier
+        name: prettier --check (frontend)
+        entry: npm --prefix frontend run -s format:check
+        language: system
+        pass_filenames: false
+        files: ^(frontend/|\.editorconfig$)
+      - id: eslint
+        name: eslint (frontend)
+        entry: npm --prefix frontend run -s lint
         language: system
         pass_filenames: false
         files: ^frontend/
-        stages: [pre-push]
+      - id: api-types
+        name: Frontend types match backend/openapi.json
+        entry: npm --prefix frontend run -s types:check
+        language: system
+        pass_filenames: false
+        files: ^(backend/openapi\.json|frontend/(src/lib/api/schema\.d\.ts|package(-lock)?\.json))$
+      - id: ts-typecheck
+        name: svelte-check type check (frontend)
+        entry: npm --prefix frontend run -s check
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+      - id: vitest
+        name: vitest (frontend)
+        entry: npm --prefix frontend run -s test
+        language: system
+        pass_filenames: false
+        files: ^(frontend/|backend/openapi\.json$)
+      - id: knip
+        name: knip (unused files, exports and packages)
+        entry: npm --prefix frontend run -s knip
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+      - id: frontend-build
+        name: The frontend builds
+        entry: npm --prefix frontend run -s build
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+        stages: [pre-merge-commit, pre-push]
+
+  # The 48 kinds of clip that a plain pytest run only samples; several minutes, so only when they can change.
+  - repo: local
+    hooks:
+      - id: motion-grid
+        name: Motion detection on every kind of lossy clip
+        entry: .venv/bin/pytest -q -m motion_grid tests/test_motion.py
+        language: system
+        pass_filenames: false
+        files: ^scripts/motion\.sh$
+        stages: [pre-merge-commit]
 
   # hadolint uses the binary on PATH (2.17.0, the version CI installs).
   - repo: local

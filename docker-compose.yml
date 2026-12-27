@@ -165,6 +165,7 @@ services:
       # Optional: titles and artwork in the browser. Only the api talks to Plex.
       PLEX_URL: ${PLEX_URL:-}
       SESSION_MAX_AGE_S: ${SESSION_MAX_AGE_S:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
@@ -191,7 +192,7 @@ services:
         - CMD
         - python
         - -c
-        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/ready', timeout=4)"
       interval: 10s
       timeout: 5s
       retries: 5
@@ -240,19 +241,30 @@ services:
     mem_limit: ${WORKER_MEM_LIMIT:-24g}
     pids_limit: 4096
 
-  # The only service that may write the model store.
+  # The only service that may write the model store. It also indexes the media folders for search, which reads
+  # their files' headers.
   downloader:
     <<: *app
     image: openupscale-api:local
     pull_policy: never # the image that `api` builds
     command:
       ["celery", "-A", "app.worker.tasks", "worker", "-Q", "download", "--pool=threads",
-       "--concurrency=1", "--hostname=download@%h"]
+       "--concurrency=2", "--hostname=download@%h"]
     environment:
       <<: *env
       WORKER_ROLE: download
     secrets: [db_password]
     volumes:
+      - *media-tv
+      - *media-movies
+      - *media-home
+      - *media-pictures
+      # Which videos have an upscale already.
+      - type: bind
+        source: ${OUTPUT_DIR:?set OUTPUT_DIR in .env}
+        target: /output
+        read_only: true
+        bind: {create_host_path: false}
       - type: bind
         source: ${MODEL_STORE_DIR:?set MODEL_STORE_DIR in .env}
         target: /models

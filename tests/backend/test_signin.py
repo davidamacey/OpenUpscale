@@ -7,7 +7,7 @@ import io
 import pytest
 from app import passphrase
 from app.main import create_app
-from app.services.signin import Household, household
+from app.services.signin import PER_MINUTE, Household, household
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from limits.storage import MemoryStorage
@@ -16,7 +16,7 @@ from redis.exceptions import ConnectionError as RedisDown
 
 PASSPHRASE = "a long household phrase"
 GATE = "g" * 40
-OPEN = {"/api/health", "/api/session"}
+OPEN = {"/api/health", "/api/ready", "/api/session"}
 
 
 class Store:
@@ -135,6 +135,26 @@ def test_a_wrong_passphrase_is_refused_and_attempts_are_limited(locked):
     assert refused.status_code == 429
     assert 0 < int(refused.headers["retry-after"]) <= 60
     assert sign_in(locked, **{"x-real-ip": "192.0.2.2"}).status_code == 204
+
+
+def test_one_client_cannot_lock_the_others_out(locked):
+    """Five wrong tries a minute for as long as it likes; another client still gets in."""
+    limiter = locked.app.state.household._limiter
+    answers = []
+    for _ in range(12):
+        for _ in range(5):
+            answers.append(sign_in(locked, "wrong", **{"x-real-ip": "192.0.2.1"}).status_code)
+        # The next minute. Hours stay as they are.
+        limiter.clear(PER_MINUTE, "sign-in", "192.0.2.1")
+    assert answers.count(401) == 10
+    assert sign_in(locked, **{"x-real-ip": "192.0.2.2"}).status_code == 204
+
+
+def test_signing_in_correctly_uses_up_no_attempts(locked):
+    limiter = locked.app.state.household._limiter
+    for _ in range(40):
+        assert sign_in(locked, **{"x-real-ip": "192.0.2.1"}).status_code == 204
+        limiter.clear(PER_MINUTE, "sign-in", "192.0.2.1")
 
 
 def test_a_new_passphrase_signs_everybody_out(context, queue, hashed, store):

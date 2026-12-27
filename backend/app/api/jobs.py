@@ -17,15 +17,13 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 @router.post("")
 def create_jobs(
     request: schemas.JobRequest, db: Db, settings: Config, queue: Queue
-) -> list[schemas.Job]:
+) -> schemas.QueuedJobs:
     return jobs.create(db, settings, queue, request)
 
 
 @router.get("")
-def list_jobs(
-    db: Db, cursor: UUID | None = None, limit: Annotated[int, Query(ge=1, le=25)] = 25
-) -> schemas.Page[schemas.Job]:
-    return jobs.page(db, cursor, limit)
+def list_jobs(db: Db, query: Annotated[schemas.JobQuery, Query()]) -> schemas.Page[schemas.Job]:
+    return jobs.page(db, query)
 
 
 @router.get("/{job_id}")

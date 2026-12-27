@@ -386,9 +386,12 @@ def test_the_saved_web_gpu_is_the_one_checked(machine: Machine) -> None:
     assert "device=0" not in machine.docker_log()
 
 
-def test_temporary_settings_are_ignored_by_git() -> None:
+def test_temporary_settings_are_ignored_by_git(tmp_path: Path) -> None:
+    # A repository of its own, so that it also passes in a source download.
+    shutil.copy(ROOT / ".gitignore", tmp_path)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     result = subprocess.run(
-        ["git", "-C", str(ROOT), "check-ignore", "-q", ".env.new.x1"], check=False
+        ["git", "-C", str(tmp_path), "check-ignore", "-q", ".env.new.x1"], check=False
     )
     assert result.returncode == 0
 

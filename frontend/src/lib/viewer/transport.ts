@@ -86,7 +86,8 @@ export class Transport {
     if (!this.playing) return;
 
     const end = this.duration;
-    if (master.ended || (end && master.currentTime >= end - 0.5 / this.fps)) {
+    // A follower may run a little ahead and end first. Firefox then reports it as short of data.
+    if (media.some((m) => m.ended) || (end && master.currentTime >= end - 0.5 / this.fps)) {
       if (this.loop) this.#move(0);
       else {
         this.pause();

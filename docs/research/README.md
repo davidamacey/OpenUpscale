@@ -6,6 +6,7 @@ The documents here are the evidence behind them.
 | Document | Covers | Standing |
 | --- | --- | --- |
 | [openprocessor-tv-restoration.md](openprocessor-tv-restoration.md) ([PDF](openprocessor-tv-restoration.pdf)) | motion, geometry, colour, tape, products, models, hardware, pilot design, NVIDIA options, video generators | main report, 25 December version, kept as delivered |
+| [pipeline_landscape.md](pipeline_landscape.md) | how other upscalers move frames, convert to TensorRT and use several GPUs; what to adopt | survey, 26 December |
 | [models-2026-12.md](models-2026-12.md) | how to actually run NVIDIA VSR, SPAN and Real-ESRGAN; DV and phone video; runner design | newest on integration |
 | [nvidia.md](nvidia.md) | NVIDIA options in short | summary |
 | [review-2026-12-24.md](review-2026-12-24.md) | what was checked in the report and lab kit | review |

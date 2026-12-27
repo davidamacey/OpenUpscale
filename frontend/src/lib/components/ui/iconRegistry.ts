@@ -13,10 +13,13 @@ import Play from '@lucide/svelte/icons/play';
 import Plus from '@lucide/svelte/icons/plus';
 import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 import Repeat from '@lucide/svelte/icons/repeat';
+import Search from '@lucide/svelte/icons/search';
 import Settings from '@lucide/svelte/icons/settings';
 import SkipBack from '@lucide/svelte/icons/skip-back';
 import SkipForward from '@lucide/svelte/icons/skip-forward';
+import Square from '@lucide/svelte/icons/square';
 import SquareDashed from '@lucide/svelte/icons/square-dashed';
+import SquareSplitHorizontal from '@lucide/svelte/icons/square-split-horizontal';
 import Trash2 from '@lucide/svelte/icons/trash-2';
 import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 import Volume2 from '@lucide/svelte/icons/volume-2';
@@ -38,10 +41,13 @@ export const ICONS = {
   plus: Plus,
   'refresh-cw': RefreshCw,
   repeat: Repeat,
+  search: Search,
   settings: Settings,
   'skip-back': SkipBack,
   'skip-forward': SkipForward,
+  square: Square,
   'square-dashed': SquareDashed,
+  'square-split-horizontal': SquareSplitHorizontal,
   'trash-2': Trash2,
   'triangle-alert': TriangleAlert,
   'volume-2': Volume2,

@@ -9,7 +9,7 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 4
 
-[*.{ts,js,svelte,json,css,html,yml,yaml,toml}]
+[{*.{ts,js,svelte,json,css,html,yml,yaml,toml},.prettierrc}]
 indent_size = 2
 
 [*.md]
