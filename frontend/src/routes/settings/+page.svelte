@@ -13,6 +13,11 @@
     connected: { chip: 'chip-success', text: 'Plex connected' },
     error: { chip: 'chip-danger', text: 'Plex not reachable' },
   };
+  const GRADING = {
+    off: { chip: '', text: 'Off' },
+    'not-installed': { chip: 'chip-warn', text: 'Not downloaded' },
+    ready: { chip: 'chip-success', text: 'On' },
+  };
 </script>
 
 <PageShell title="Settings">
@@ -59,6 +64,23 @@
         <p class="text-body text-fg-2">
           Titles and artwork for the Videos page. Set PLEX_URL and PLEX_TOKEN in the .env file.
           Without Plex, a picture beside the video or a still frame is used.
+        </p>
+      </section>
+
+      <section class="surface space-y-2 p-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="mr-auto text-title font-semibold">AI grade</h2>
+          <span class="chip {GRADING[system.grading.status].chip}">
+            {GRADING[system.grading.status].text}
+          </span>
+          <span class="chip {GRADING[system.grading.faces].chip}">
+            Face check: {GRADING[system.grading.faces].text}
+          </span>
+        </div>
+        <p class="text-body text-fg-2">
+          Measures every version of a blind round against a plain resize, after the round is ready.
+          Nothing of it is shown until you save your scores. Set AI_GRADE and AI_GRADE_FACES in the
+          .env file, and fetch the models with Download models on the Models page.
         </p>
       </section>
 

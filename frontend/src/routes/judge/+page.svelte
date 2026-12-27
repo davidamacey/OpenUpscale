@@ -13,12 +13,20 @@
   import { SOURCE_KINDS } from '#lib/api/options.js';
   import { formatDate } from '#lib/format.js';
   import { toast } from '#lib/stores/toast.svelte.js';
-  import type { Engine, Profile, Result, RoundSummary, SourceKind } from '#lib/api/types.js';
+  import type {
+    Agreement,
+    Engine,
+    Profile,
+    Result,
+    RoundSummary,
+    SourceKind,
+  } from '#lib/api/types.js';
 
   let rounds = $state<RoundSummary[]>([]);
   let cursor = $state<string | null>(null);
   let engines = $state<Engine[]>([]);
   let results = $state<Result[]>([]);
+  let agreement = $state<Agreement[]>([]);
   let profiles = $state<Profile[]>([]);
   let loaded = $state(false);
   let error = $state('');
@@ -33,17 +41,19 @@
   async function load() {
     error = '';
     try {
-      const [page, e, r, p] = await Promise.all([
+      const [page, e, r, p, a] = await Promise.all([
         api.rounds(null),
         api.engines(),
         api.results(),
         api.profiles(),
+        api.agreement(),
       ]);
       rounds = page.items;
       cursor = page.next_cursor;
       engines = e;
       results = r;
       profiles = p;
+      agreement = a;
       loaded = true;
     } catch (err) {
       error = errorText(err);
@@ -115,7 +125,7 @@
         {/if}
       </section>
 
-      <Results {results} {profiles} {engines} onchoose={choose} />
+      <Results {results} {agreement} {profiles} {engines} onchoose={choose} />
     </div>
   {/if}
 </PageShell>

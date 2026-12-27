@@ -14,6 +14,7 @@
   import { errorText } from '#lib/api/client.js';
   import { SOURCE_KINDS } from '#lib/api/options.js';
   import { formatTime } from '#lib/format.js';
+  import { gradeNote, isPending } from '#lib/grade.js';
   import { poll } from '#lib/poll.js';
   import { dropDraft, loadDraft, saveDraft, toScores, unranked, type Draft } from '#lib/scoring.js';
   import { toast } from '#lib/stores/toast.svelte.js';
@@ -35,17 +36,18 @@
 
   function watch() {
     stop();
-    // Only a rendering round changes by itself; stopping there leaves a playing viewer alone.
+    // Only a round being rendered or graded changes by itself; stopping there leaves a playing viewer alone.
     stop = poll(async () => {
       try {
         const next = await api.round(id);
         if (next.status === 'ready') draft = loadDraft(localStorage, next);
-        round = next;
+        // While a grade is worked out nothing else changes: the viewer is not handed a new round each time.
+        if (next.status !== round?.status || next.grade_status !== round.grade_status) round = next;
         error = '';
-        return next.status === 'rendering';
+        return isPending(next);
       } catch (err) {
         error = errorText(err);
-        return round?.status === 'rendering';
+        return isPending(round);
       }
     }, 3000);
   }
@@ -58,6 +60,7 @@
       round = await api.saveScores(id, toScores(round, draft));
       dropDraft(localStorage, id);
       toast.success('Scores saved. The models are revealed.');
+      if (isPending(round)) watch();
     } catch (err) {
       toast.error(errorText(err));
     } finally {
@@ -121,6 +124,7 @@
         ondraft={() => saveDraft(localStorage, id, $state.snapshot(draft))}
       />
       {#if round.status === 'scored'}
+        <p class="text-body text-fg-2" role="status">{gradeNote(round)}</p>
         <ChooseProfile {round} {engines} />
       {/if}
       {#if round.status === 'ready'}

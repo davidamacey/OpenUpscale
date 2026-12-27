@@ -24,6 +24,7 @@ export const api = {
   saveScores: (roundId: string, body: T.Scores) =>
     put<T.Round>(`/rounds/${id(roundId)}/scores`, body),
   results: () => get<T.Result[]>('/results'),
+  agreement: () => get<T.Agreement[]>('/results/agreement'),
   profiles: () => get<T.Profile[]>('/profiles'),
   setProfile: (kind: T.SourceKind, body: T.ProfileRequest) =>
     put<T.Profile>(`/profiles/${id(kind)}`, body),

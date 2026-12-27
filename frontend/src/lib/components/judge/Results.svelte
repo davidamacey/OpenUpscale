@@ -2,15 +2,18 @@
 <script lang="ts">
   import EmptyState from '../ui/EmptyState.svelte';
   import { SOURCE_KINDS, sourceKinds } from '#lib/api/options.js';
-  import type { Engine, Profile, Result, SourceKind } from '#lib/api/types.js';
+  import { trustLine } from '#lib/grade.js';
+  import type { Agreement, Engine, Profile, Result, SourceKind } from '#lib/api/types.js';
 
   let {
     results,
+    agreement,
     profiles,
     engines,
     onchoose,
   }: {
     results: Result[];
+    agreement: Agreement[];
     profiles: Profile[];
     engines: Engine[];
     onchoose: (kind: SourceKind, engine: string) => void;
@@ -56,6 +59,8 @@
             <th class="p-2">Held-out won</th>
             <th class="p-2">Severe</th>
             <th class="p-2">Rule</th>
+            <th class="p-2">AI grade (median)</th>
+            <th class="p-2">AI flagged</th>
           </tr>
         </thead>
         <tbody>
@@ -71,10 +76,19 @@
                   {r.passes ? 'Passes' : 'Not passed'}
                 </span>
               </td>
+              <td class="p-2">{r.median_grade ?? 'None'}</td>
+              <td class="p-2">{r.flagged_clips} of {r.graded_clips}</td>
             </tr>
           {/each}
         </tbody>
       </table>
+    </div>
+    <div class="space-y-1 text-body text-fg-2">
+      <p>
+        The AI grade compares each version with a plain resize, which is 50. It never decides a
+        winner.
+      </p>
+      {#each agreement as a (a.source_kind)}<p>{trustLine(a)}</p>{/each}
     </div>
   {:else}
     <EmptyState title="No results yet" description="Score a round and its results appear here." />
