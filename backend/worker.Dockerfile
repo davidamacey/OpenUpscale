@@ -4,7 +4,7 @@ ARG RUNNER_IMAGE=openupscale-runner:local
 FROM ${RUNNER_IMAGE}
 USER root
 RUN apt-get update \
-    && apt-get install --no-install-recommends -y ffmpeg \
+    && apt-get install --no-install-recommends -y 'ffmpeg=7:6.1.*' \
     && rm -rf /var/lib/apt/lists/*
 # Into the runner's venv, so one interpreter has both the models and the worker.
 COPY backend/requirements.txt /tmp/requirements.txt

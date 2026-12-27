@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Hooks for JSON, Dockerfiles and the web app's types, and migration tests on a throwaway PostgreSQL 18.
 - One command installs the command line or the web app, finding media folders and stating download sizes;
   `openupscale.sh doctor` checks the machine; help per command and plainer errors.
 - `openupscale.sh`: setup, info, preview, compare and upscale of a file or folder.
