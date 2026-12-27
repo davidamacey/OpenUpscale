@@ -551,6 +551,8 @@ Model alone, against PyTorch in strict FP32, on 16 pictures of the clip and 4 ge
   TensorRT's, so what is left of its lead is 91 against 66 ms.
 - Every picture of whole runs: `x2plus` 787 pictures, 73.3 dB, 2 of 255; `x4plus` 200 pictures, 133.1 dB, 1.
 - The folding of four pixels into one stays in PyTorch, so the engine takes any size, and the export cannot scramble it.
+- **Memory.** While its engine is checked, `x4plus` takes 12.9 GB of the card (7.6 before), since the model in PyTorch is
+  there too. Where that does not fit, the engine gives way for the run and PyTorch does it as before. `x2plus`: 2.5 GB.
 - **Fixed: odd sizes.** Before an engine, pictures of odd size got a copied row or column. That changed the pixels at the
   edge by up to 131 of 255, so the check refused the engine, for every later video too. An engine refused for this
   stays refused until its record is deleted.

@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import weakref
 from fractions import Fraction
 from itertools import islice
 from pathlib import Path
@@ -15,6 +16,7 @@ import on_card
 import pytest
 import torch
 import upscale_frames as runner
+from checked import Checked
 from job import EngineOptions, Job
 
 import weights
@@ -252,6 +254,35 @@ def test_the_fastest_engine_passes_on_hard_edges(
     assert report["route"]["model"] == route, report["model_fell_back"]
     assert report["check"]["passed"]
     assert report["check"]["pictures"] == count
+
+
+def test_an_engine_makes_room_when_it_cannot_be_checked() -> None:
+    """x4plus takes 13 GB while its engine is checked, and 7.6 without the engine: cards of 8 to 12 GB still work."""
+
+    class Double:
+        route = "double"
+
+        def __call__(self, rgb: torch.Tensor) -> torch.Tensor:
+            return rgb * 2
+
+    engine = Double()
+    alive = weakref.ref(engine)
+    engines = [engine]
+    del engine
+
+    class Reference(Double):
+        route = "reference"
+
+        def __call__(self, rgb: torch.Tensor) -> torch.Tensor:
+            if alive():
+                raise torch.OutOfMemoryError("no room")
+            return super().__call__(rgb)
+
+    checked = Checked([("double", engines.pop)], Reference, 8)
+    picture = torch.rand((1, 3, 16, 16), device="cuda")
+    assert torch.equal(checked(picture), picture * 2)
+    assert checked.route == "reference"
+    assert checked.reasons == ["double: no room on the card to check it"]
 
 
 def test_an_odd_size_is_no_reason_to_refuse_an_engine(tmp_path: Path) -> None:
