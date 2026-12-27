@@ -17,7 +17,7 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 @router.post("")
 def create_jobs(
     request: schemas.JobRequest, db: Db, settings: Config, queue: Queue
-) -> list[schemas.Job]:
+) -> schemas.QueuedJobs:
     return jobs.create(db, settings, queue, request)
 
 

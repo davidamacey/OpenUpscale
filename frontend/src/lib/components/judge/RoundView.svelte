@@ -30,6 +30,7 @@
   let confirming = $state(false);
   let saving = $state(false);
   let broken = $state<Record<string, boolean>>({});
+  let cancelling = $state(false);
   let stop = () => {};
 
   const clip = $derived(round?.clips[index]);
@@ -57,6 +58,15 @@
         return isPending(round);
       }
     }, 3000);
+  }
+
+  async function cancel() {
+    cancelling = false;
+    try {
+      round = await api.cancelRound(id);
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   }
 
   async function save() {
@@ -101,8 +111,8 @@
     {/snippet}
   </PageHeader>
 
-  {#if round.status === 'rendering' || round.status === 'failed'}
-    <RoundProgress {round} />
+  {#if round.status !== 'ready' && round.status !== 'scored'}
+    <RoundProgress {round} oncancel={() => (cancelling = true)} />
   {:else if clip}
     <div class="space-y-4">
       {#if round.clips.length > 1}
@@ -158,6 +168,16 @@
   {/if}
 {:else if !error}
   <Skeleton />
+{/if}
+
+{#if cancelling}
+  <ConfirmDialog
+    title="Cancel the round?"
+    message="Rendering stops, and what was rendered so far is deleted."
+    confirmLabel="Cancel the round"
+    onconfirm={cancel}
+    oncancel={() => (cancelling = false)}
+  />
 {/if}
 
 {#if confirming}

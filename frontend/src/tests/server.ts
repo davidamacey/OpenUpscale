@@ -105,6 +105,7 @@ export const readyRound = (changed: Partial<Round> = {}): Round => ({
   height: 1080,
   motion: 'auto',
   grade_status: null,
+  error: null,
   clips: [
     {
       id: 'c1',
@@ -132,6 +133,7 @@ export const job = (id: string, status: Job['status'] = 'done'): Job => ({
   source: `${id}.mkv`,
   engine: 'span',
   height: 1080,
+  motion: 'auto',
   status,
   output: null,
   log: '',

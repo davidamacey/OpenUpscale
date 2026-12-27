@@ -46,7 +46,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health */
+        /**
+         * Health
+         * @description The process answers. Not in a thread, so it does when every thread is busy.
+         */
         get: operations["health_api_health_get"];
         put?: never;
         post?: never;
@@ -227,6 +230,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready
+         * @description The database answers too; 503 when it does not.
+         */
+        get: operations["ready_api_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/results": {
         parameters: {
             query?: never;
@@ -290,6 +313,23 @@ export interface paths {
         get: operations["get_round_api_rounds__round_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rounds/{round_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Round */
+        post: operations["cancel_round_api_rounds__round_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -566,6 +606,11 @@ export interface components {
              * @default
              */
             log: string;
+            /**
+             * Motion
+             * @enum {string}
+             */
+            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
             /** Output */
             output?: string | null;
             /** Source */
@@ -715,6 +760,19 @@ export interface components {
             round_id?: string | null;
         };
         /**
+         * QueuedJobs
+         * @description One job per video. A video that was already queued or running has its earlier job here.
+         */
+        QueuedJobs: {
+            /** Jobs */
+            jobs: components["schemas"]["Job"][];
+            /**
+             * Skipped
+             * @description videos left out because their name is not valid UTF-8
+             */
+            skipped: number;
+        };
+        /**
          * Result
          * @description How an engine did for one kind of source, over scored rounds.
          */
@@ -758,6 +816,11 @@ export interface components {
              */
             created_at: string;
             /**
+             * Error
+             * @description why a failed round failed, without naming an engine or a label
+             */
+            error?: string | null;
+            /**
              * Grade Status
              * @description null until the round is scored
              */
@@ -790,7 +853,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "rendering" | "ready" | "scored" | "failed";
+            status: "rendering" | "ready" | "scored" | "failed" | "cancelled";
         };
         /** RoundRequest */
         RoundRequest: {
@@ -848,7 +911,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "rendering" | "ready" | "scored" | "failed";
+            status: "rendering" | "ready" | "scored" | "failed" | "cancelled";
         };
         /** Score */
         Score: {
@@ -1338,7 +1401,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Job"][];
+                    "application/json": components["schemas"]["QueuedJobs"];
                 };
             };
             /** @description Bad Request */
@@ -2096,6 +2159,82 @@ export interface operations {
             };
         };
     };
+    ready_api_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     result_list_api_results_get: {
         parameters: {
             query?: never;
@@ -2400,6 +2539,82 @@ export interface operations {
         };
     };
     get_round_api_rounds__round_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Round"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancel_round_api_rounds__round_id__cancel_post: {
         parameters: {
             query?: never;
             header?: never;

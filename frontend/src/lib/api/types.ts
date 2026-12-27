@@ -30,6 +30,7 @@ export type Result = Sent<Schemas['Result']>;
 export type Agreement = Sent<Schemas['Agreement']>;
 export type Profile = Sent<Schemas['Profile']>;
 export type Job = Sent<Schemas['Job']>;
+export type QueuedJobs = Sent<Schemas['QueuedJobs']>;
 
 export type ClipRequest = Schemas['ClipRequest'];
 export type RoundRequest = Schemas['RoundRequest'];

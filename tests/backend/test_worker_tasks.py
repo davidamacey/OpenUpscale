@@ -10,6 +10,7 @@ from queue import Empty
 from uuid import uuid4
 
 import pytest
+from app.models import utcnow
 from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, CeleryDispatcher
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,6 +24,12 @@ def tasks(context, monkeypatch):
     module = importlib.import_module("app.worker.tasks")
     monkeypatch.setattr(module, "context", lambda: context)
     monkeypatch.setattr(module.heartbeat, "start", lambda _context: None)
+    # The first sweep only, here instead of in a thread that never ends.
+    monkeypatch.setattr(
+        module.recover,
+        "start",
+        lambda context, dispatcher, sweep: sweep(context, dispatcher, utcnow()),
+    )
     for queue in (GPU_QUEUE, DOWNLOAD_QUEUE):
         received(module.app, queue, wait_s=0)
     return module

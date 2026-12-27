@@ -5,6 +5,7 @@
   import RenderOptions from '../RenderOptions.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
+  import { queuedNote } from '#lib/jobs.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import { SOURCE_KINDS, sourceKinds } from '#lib/api/options.js';
   import type { Engine, Height, Motion, Profile, SourceKind } from '#lib/api/types.js';
@@ -56,8 +57,7 @@
     confirming = false;
     busy = true;
     try {
-      const jobs = await api.createJobs({ root, path, engine, height, motion });
-      toast.success(jobs.length === 1 ? 'Queued 1 video' : `Queued ${jobs.length} videos`);
+      toast.success(queuedNote(await api.createJobs({ root, path, engine, height, motion })));
     } catch (err) {
       toast.error(errorText(err));
     } finally {

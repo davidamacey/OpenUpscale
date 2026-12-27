@@ -42,7 +42,12 @@ def create_app(
     app.state.dispatcher = dispatcher or CeleryDispatcher(make_celery(settings.broker_url))
     app.state.plex = PlexLibrary(settings.plex_url, settings.plex_token.get_secret_value())
     app.state.household = sign_in or household(settings)
-    app.add_middleware(Guard, household=app.state.household, gate=settings.gate_secret())
+    app.add_middleware(
+        Guard,
+        household=app.state.household,
+        gate=settings.gate_secret(),
+        hosts=settings.allowed_host_names(),
+    )
     errors.install(app)
     for module in (system, session, media, rounds, jobs):
         app.include_router(module.router, prefix="/api", responses=errors.RESPONSES)

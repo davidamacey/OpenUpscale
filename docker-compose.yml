@@ -158,6 +158,7 @@ services:
       # Optional: titles and artwork in the browser. Only the api talks to Plex.
       PLEX_URL: ${PLEX_URL:-}
       SESSION_MAX_AGE_S: ${SESSION_MAX_AGE_S:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
@@ -184,7 +185,7 @@ services:
         - CMD
         - python
         - -c
-        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/ready', timeout=4)"
       interval: 10s
       timeout: 5s
       retries: 5

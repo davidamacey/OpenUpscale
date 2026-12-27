@@ -24,6 +24,7 @@ export const api = {
   createRound: (body: T.RoundRequest) => post<T.Round>('/rounds', body),
   rounds: (cursor: string | null) => get<T.Page<T.RoundSummary>>('/rounds', { cursor, limit: 25 }),
   round: (roundId: string) => get<T.Round>(`/rounds/${id(roundId)}`),
+  cancelRound: (roundId: string) => post<T.Round>(`/rounds/${id(roundId)}/cancel`),
   saveScores: (roundId: string, body: T.Scores) =>
     put<T.Round>(`/rounds/${id(roundId)}/scores`, body),
   results: () => get<T.Result[]>('/results'),
@@ -31,7 +32,7 @@ export const api = {
   profiles: () => get<T.Profile[]>('/profiles'),
   setProfile: (kind: T.SourceKind, body: T.ProfileRequest) =>
     put<T.Profile>(`/profiles/${id(kind)}`, body),
-  createJobs: (body: T.JobRequest) => post<T.Job[]>('/jobs', body),
+  createJobs: (body: T.JobRequest) => post<T.QueuedJobs>('/jobs', body),
   jobs: (cursor: string | null) => get<T.Page<T.Job>>('/jobs', { cursor, limit: 25 }),
   job: (jobId: string) => get<T.Job>(`/jobs/${id(jobId)}`),
   cancelJob: (jobId: string) => post<T.Job>(`/jobs/${id(jobId)}/cancel`),

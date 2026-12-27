@@ -7,81 +7,93 @@ the job's row is locked, the same lock a cancel takes.
 from __future__ import annotations
 
 import shutil
-import time
 from pathlib import Path
 from uuid import UUID
 
+from sqlalchemy.orm import Session
+
+from app.models import Job, utcnow
 from app.repositories import jobs as repo
 from app.services import media
 from app.services.errors import ServiceError
 from app.worker import process
 from app.worker.context import Context
+from app.worker.lease import Lease, closed_on_error, stored, tried
 
 JOB_TIMEOUT_S = 48 * 3600
-CHECK_EVERY_S = 1.0
+UNEXPECTED = "stopped by an unexpected error, the reason is in the worker's log"
 
 
-def _cancel_check(context: Context, job_id: UUID):
-    last = [0.0, False]
+def _close(
+    context: Context,
+    job: Job,
+    status: str,
+    log: str,
+    made: Path | None = None,
+    final: Path | None = None,
+) -> None:
+    """Finish a job that is still running, and move the file it made to its place.
 
-    def cancelled() -> bool:
-        if time.monotonic() - last[0] >= CHECK_EVERY_S:
-            with context.sessions() as session:
-                last[:] = [time.monotonic(), repo.status(session, job_id) != "running"]
-        return last[1]
+    A cancelled one keeps its status and publishes nothing. The move and the commit are not one step, so a
+    second try finds the file moved, and takes it back if the job was cancelled in between.
+    """
+    published = False
 
-    return cancelled
+    def write(session: Session) -> None:
+        nonlocal published
+        row = repo.get(session, job.public_id, lock=True)
+        row.log = log
+        if row.status == "running":
+            if made and final and not published:
+                made.replace(final)
+                published = True
+            row.status, row.heartbeat_at = status, None
+        elif row.status == "cancelled" and published:
+            final.unlink(missing_ok=True)
+
+    stored(context, write)
 
 
-def _close(context: Context, job_id: UUID, status: str, log: str, publish=None) -> None:
-    """Finish a job that is still running; a cancelled one keeps its status and publishes nothing."""
-    with context.sessions.begin() as session:
-        job = repo.get(session, job_id, lock=True)
-        job.log = log
-        if job.status != "running":
-            return
-        if publish:
-            publish()
-        job.status = status
+def _upscale(context: Context, job: Job, staging: Path) -> None:
+    settings = context.settings
+    final = settings.output_dir / job.target
+    if final.exists():
+        _close(context, job, "done", f"skip (already done): {job.target}")
+        return
+    source = media.resolve_video(settings, job.root, job.path)
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True)
+    lease = Lease(context, lambda s, now: repo.renew(s, job.public_id, now))
+    done = process.run(
+        [
+            str(settings.openupscale), "upscale", str(source), "-o", str(staging),
+            "--height", str(job.height), "--motion", job.motion, "--model", job.engine,
+        ],
+        timeout_s=JOB_TIMEOUT_S,
+        env={"MODEL_STORE_DIR": str(settings.model_store_dir)},
+        should_stop=lease.lost,
+        on_log=lambda log: tried(
+            context, lambda s: repo.set_log(s, job.public_id, log), otherwise=None
+        ),
+    )  # fmt: skip
+    made = staging / f"{Path(source).stem}.{job.height}p.mkv"
+    if done.ok and made.is_file():
+        final.parent.mkdir(parents=True, exist_ok=True)
+        _close(context, job, "done", done.log, made, final)
+    else:
+        _close(context, job, "failed", done.log)
 
 
 def run_job(context: Context, job_id: UUID) -> None:
-    with context.sessions.begin() as session:
-        if not repo.claim(session, job_id):
-            return
-        job = repo.get(session, job_id)
-    settings = context.settings
-    staging = settings.output_dir / ".staging" / str(job_id)
-    final = settings.output_dir / job.target
+    if not stored(context, lambda s: repo.claim(s, job_id, utcnow())):
+        return
+    job = stored(context, lambda s: repo.get(s, job_id))
+    staging = context.settings.output_dir / ".staging" / str(job_id)
     try:
-        if final.exists():
-            _close(context, job_id, "done", f"skip (already done): {job.target}")
-            return
-        source = media.resolve_video(settings, job.root, job.path)
-        shutil.rmtree(staging, ignore_errors=True)
-        staging.mkdir(parents=True)
-
-        def progress(log: str) -> None:
-            with context.sessions.begin() as session:
-                repo.set_log(session, job_id, log)
-
-        done = process.run(
-            [
-                str(settings.openupscale), "upscale", str(source), "-o", str(staging),
-                "--height", str(job.height), "--motion", job.motion, "--model", job.engine,
-            ],
-            timeout_s=JOB_TIMEOUT_S,
-            env={"MODEL_STORE_DIR": str(settings.model_store_dir)},
-            should_stop=_cancel_check(context, job_id),
-            on_log=progress,
-        )  # fmt: skip
-        made = staging / f"{Path(source).stem}.{job.height}p.mkv"
-        if done.ok and made.is_file():
-            final.parent.mkdir(parents=True, exist_ok=True)
-            _close(context, job_id, "done", done.log, publish=lambda: made.replace(final))
-        else:
-            _close(context, job_id, "failed", done.log)
-    except (ServiceError, OSError) as error:
-        _close(context, job_id, "failed", str(error))
+        with closed_on_error(lambda: _close(context, job, "failed", UNEXPECTED)):
+            try:
+                _upscale(context, job, staging)
+            except (ServiceError, OSError) as error:
+                _close(context, job, "failed", str(error))
     finally:
         shutil.rmtree(staging, ignore_errors=True)

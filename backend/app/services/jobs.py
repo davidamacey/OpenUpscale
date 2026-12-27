@@ -19,13 +19,15 @@ from app.services.errors import Conflict, NotFound, Unavailable
 from app.services.wire import aware
 
 
-def targets(settings: Settings, request: schemas.JobRequest) -> dict[str, str]:
-    """Source path to the output file it will become, relative to the output folder.
+def targets(settings: Settings, request: schemas.JobRequest) -> tuple[dict[str, str], int]:
+    """Source path to the output file it will become, relative to the output folder; and how many
+    videos were left out.
 
-    The engine is in the name, so another engine's result is never taken for this one. Videos that
+    The engine and a chosen motion are in the name, so the result of another choice is never taken for
+    this one. Videos that
     differ only in extension keep it in the name, so they do not overwrite each other.
     """
-    found = media.videos_in(settings, request.root, request.path)
+    found, skipped = media.videos_in(settings, request.root, request.path)
     base = media.root_dir(settings, request.root)
     shared: Counter[str] = Counter()
     for folder in {PurePosixPath(path).parent for path in found}:
@@ -38,17 +40,18 @@ def targets(settings: Settings, request: schemas.JobRequest) -> dict[str, str]:
     for path in found:
         source = PurePosixPath(path)
         stem = source.stem if shared[str(source.parent / source.stem)] < 2 else source.name
-        name = f"{stem}.{request.height}p.{request.engine}.mkv"
+        motion = "" if request.motion == "auto" else f".{request.motion}"
+        name = f"{stem}.{request.height}p.{request.engine}{motion}.mkv"
         result[path] = str(PurePosixPath(request.root, source.parent, name))
-    return result
+    return result, skipped
 
 
 def create(
     session: Session, settings: Settings, dispatcher: Dispatcher, request: schemas.JobRequest
-) -> list[schemas.Job]:
+) -> schemas.QueuedJobs:
     """One job per video. A video already queued or running is returned, not queued twice."""
     engines.require_installed(settings, [request.engine])
-    wanted = targets(settings, request)
+    wanted, skipped = targets(settings, request)
     live = repo.live_by_targets(session, list(wanted.values()))
     listed, new = [], []
     for path, target in wanted.items():
@@ -80,7 +83,7 @@ def create(
                 unsent.status, unsent.log = "failed", "the job queue was not reachable"
             session.commit()
             raise
-    return [to_wire(job) for job in listed]
+    return schemas.QueuedJobs(jobs=[to_wire(job) for job in listed], skipped=skipped)
 
 
 def get(session: Session, job_id: UUID) -> schemas.Job:
@@ -117,6 +120,7 @@ def to_wire(job: Job) -> schemas.Job:
         source=f"{job.root}/{job.path}",
         engine=job.engine,
         height=job.height,
+        motion=job.motion,
         status=job.status,
         output=job.target if job.status == "done" else None,
         log=job.log,

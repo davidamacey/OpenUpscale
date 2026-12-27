@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 from sqlalchemy import create_engine, event
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
+
+# The database cannot be reached or is too busy. The same request may work a moment later.
+AWAY = (OperationalError, InterfaceError, PoolTimeout)
 
 
 def make_sessions(settings: Settings) -> sessionmaker[Session]:

@@ -4,9 +4,10 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+given_store=${MODEL_STORE_DIR:-}
 # shellcheck source=/dev/null
 [[ -f $root/config.local ]] && source "$root/config.local"
-store=${MODEL_STORE_DIR:-$root/weights}
+store=${given_store:-${MODEL_STORE_DIR:-$root/weights}}
 base=$(sed -n 's/^ARG BASE=//p' "$root/runner/Dockerfile")
 tag=${OPENUPSCALE_RUNNER_IMAGE:-openupscale-runner:local}
 

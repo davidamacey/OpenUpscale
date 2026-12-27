@@ -21,7 +21,7 @@ const kind = () => screen.getByLabelText('Kind of source');
 
 describe('queueing', () => {
   it('queues a whole folder only after a confirmation', async () => {
-    answer('POST /jobs', () => [job('a'), job('b')]);
+    answer('POST /jobs', () => ({ jobs: [job('a'), job('b')], skipped: 0 }));
     form(true);
     await userEvent.selectOptions(model(), 'span');
     await userEvent.click(screen.getByRole('button', { name: 'Queue' }));
