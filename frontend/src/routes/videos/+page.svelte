@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { resolve } from '$app/paths';
+  import Modal from '#lib/components/Modal.svelte';
   import FileDetails from '#lib/components/media/FileDetails.svelte';
   import MediaList from '#lib/components/media/MediaList.svelte';
   import QueueForm from '#lib/components/media/QueueForm.svelte';
@@ -13,15 +15,19 @@
   import { errorText } from '#lib/api/client.js';
   import { loadView, saveView, type MediaView } from '#lib/gallery.js';
   import { basket } from '#lib/stores/basket.svelte.js';
-  import type { Engine, MediaEntry } from '#lib/api/types.js';
+  import type { Engine, MediaEntry, Profile } from '#lib/api/types.js';
 
   let roots = $state<string[] | null>(null);
   let engines = $state<Engine[]>([]);
+  let profiles = $state<Profile[]>([]);
   let root = $state('');
   let path = $state('');
   let file = $state<MediaEntry | null>(null);
   let view = $state<MediaView>(loadView(localStorage));
   let error = $state('');
+
+  /** Tailwind's `lg`: the details fit beside the list. */
+  const wide = new MediaQuery('min-width: 64rem', true);
 
   const crumbs = $derived(
     path
@@ -43,7 +49,7 @@
   async function load() {
     error = '';
     try {
-      [roots, engines] = await Promise.all([api.roots(), api.engines()]);
+      [roots, engines, profiles] = await Promise.all([api.roots(), api.engines(), api.profiles()]);
       root ||= roots[0] ?? '';
     } catch (err) {
       error = errorText(err);
@@ -52,6 +58,14 @@
 
   onMount(() => void load());
 </script>
+
+{#snippet details(entry: MediaEntry)}
+  {#key `${root}/${entry.path}`}
+    <FileDetails {root} {entry}>
+      <QueueForm {root} path={entry.path} {engines} {profiles} />
+    </FileDetails>
+  {/key}
+{/snippet}
 
 <PageShell title="Videos">
   <PageHeader title="Videos" description="The mounted folders. Sources are only ever read.">
@@ -108,17 +122,19 @@
       </div>
 
       <aside class="surface space-y-4 p-4 lg:sticky lg:top-4">
-        {#if file}
-          {#key `${root}/${file.path}`}
-            <FileDetails {root} entry={file}>
-              <QueueForm {root} path={file.path} {engines} />
-            </FileDetails>
-          {/key}
+        {#if file && wide.current}
+          {@render details(file)}
         {:else}
           <p class="text-body text-fg-2">Select a video to see it, or queue the whole folder.</p>
-          <QueueForm {root} {path} {engines} folder />
+          <QueueForm {root} {path} {engines} {profiles} folder />
         {/if}
       </aside>
     </div>
   {/if}
 </PageShell>
+
+{#if file && !wide.current}
+  <Modal title={file.title ?? file.name} side onclose={() => (file = null)}>
+    <div class="space-y-4">{@render details(file)}</div>
+  </Modal>
+{/if}
