@@ -230,12 +230,13 @@ def _waits_for(session: Session, preview: Preview) -> str | None:
     if running := jobs_repo.running(session):
         known = [found.left_s for job in running if (found := jobs.progress(job))]
         # The first card that is free takes it.
-        left = None if None in known else min(known)
+        left = None if None in known else min(known, default=None)
         about = f", in about {max(1, round(left / 60))} min" if left is not None else ""
         return f"It starts after the video that is being upscaled{about}."
     if rounds.any_rendering(session):
         return "It starts after the blind round that is being rendered."
-    return None
+    held = cards.hold(session)
+    return f"Nothing starts yet: {held}." if held else None
 
 
 def _time(preview: Preview, output: PreviewOutput, share: float) -> schemas.Range | None:

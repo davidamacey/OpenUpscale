@@ -190,6 +190,19 @@ def test_it_goes_before_the_next_video_and_says_what_it_waits_for(client, contex
     assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "running"
 
 
+def test_it_says_when_the_card_is_full_and_when_the_time_is_unknown(client, context):
+    preview = ask(client).json()
+    with context.sessions.begin() as session:
+        cards.record(session, 0, gpu(48000), busy=False)
+    assert "waiting for memory on card 0" in get(client, preview)["waits_for"]
+    queue_videos(client)
+    keep_busy(context)
+    with context.sessions.begin() as session:
+        session.execute(update(Job).values(status="running", heartbeat_at=utcnow()))
+    text = "It starts after the video that is being upscaled."
+    assert get(client, preview)["waits_for"] == text
+
+
 def test_a_worker_makes_previews_before_a_round(client, context, monkeypatch):
     order = []
     monkeypatch.setattr(tasks, "context", lambda: context)
