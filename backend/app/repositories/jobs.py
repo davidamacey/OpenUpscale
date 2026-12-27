@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
@@ -114,17 +115,22 @@ def first_position(session: Session) -> int:
     return session.scalar(query) or 0
 
 
-def claim_next_query(card: int) -> Select:
+def claim_next_query(card: int, without: Collection[str] = ()) -> Select:
     """Two workers never wait for each other and never take the same row.
     https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE"""
     query = select(Job).where(Job.status == "queued", or_(Job.card.is_(None), Job.card == card))
+    if without:
+        query = query.where(Job.engine.not_in(without))
     query = query.order_by(Job.position, Job.id)
     return query.limit(1).with_for_update(skip_locked=True)
 
 
-def claim_next(session: Session, worker: str, card: int, now: datetime) -> UUID | None:
-    """The first job that waits for this card or for any, now this worker's. Index: ix_jobs_waiting."""
-    job = session.scalar(claim_next_query(card))
+def claim_next(
+    session: Session, worker: str, card: int, now: datetime, without: Collection[str] = ()
+) -> UUID | None:
+    """The first job that waits for this card or for any, now this worker's; without: models it cannot run.
+    Index: ix_jobs_waiting."""
+    job = session.scalar(claim_next_query(card, without))
     if job is None:
         return None
     job.status, job.worker = "running", worker

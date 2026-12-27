@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import ColumnElement, and_, delete, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Preview, PreviewOutput
@@ -27,10 +28,27 @@ def get(session: Session, public_id: UUID, *, lock: bool = False) -> Preview | N
     return session.scalar(query.execution_options(populate_existing=True))
 
 
-def waiting_ids(session: Session) -> list[UUID]:
-    """In the order they were asked for. Index: ix_previews_status_id."""
-    query = select(Preview.public_id).where(Preview.status == "queued").order_by(Preview.id)
-    return list(session.scalars(query))
+def waiting_ids(session: Session, without: Collection[str] = ()) -> list[UUID]:
+    """In the order they were asked for, but none that has to run one of these models. Index:
+    ix_previews_status_id, then uq_preview_outputs_preview_id_position."""
+    query = select(Preview.public_id).where(Preview.status == "queued")
+    if without:
+        query = query.where(~Preview.outputs.any(_to_run(without)))
+    return list(session.scalars(query.order_by(Preview.id)))
+
+
+def _to_run(engines: Collection[str]) -> ColumnElement[bool]:
+    return and_(PreviewOutput.engine.in_(engines), PreviewOutput.finished.is_(None))
+
+
+def waiting_for(session: Session, engines: Collection[str]) -> list[str]:
+    """Which of these models previews wait for. Index: as waiting_ids."""
+    query = (
+        select(PreviewOutput.engine)
+        .join(Preview, PreviewOutput.preview_id == Preview.id)
+        .where(Preview.status == "queued", _to_run(engines))
+    )
+    return list(session.scalars(query.distinct()))
 
 
 def any_live_with(session: Session, engine: str) -> bool:

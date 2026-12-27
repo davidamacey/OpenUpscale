@@ -30,8 +30,11 @@ class FakeQueue:
         self.sent: list[tuple] = []
         self.empty = True
 
-    def render_output(self, output_id) -> None:
-        self.sent.append(("render_output", output_id))
+    def _send(self, *message, card: int | None) -> None:
+        self.sent.append(message if card is None else (*message, f"gpu{card}"))
+
+    def render_output(self, output_id, card=None) -> None:
+        self._send("render_output", output_id, card=card)
 
     def grade_round(self, round_id) -> None:
         self.sent.append(("grade_round", round_id))
@@ -39,8 +42,8 @@ class FakeQueue:
     def make_originals(self, round_id) -> None:
         self.sent.append(("make_originals", round_id))
 
-    def previews(self) -> None:
-        self.sent.append(("previews",))
+    def previews(self, card=None) -> None:
+        self._send("previews", card=card)
 
     def next_job(self, card: int) -> None:
         self.sent.append(("next_job", card))
@@ -94,17 +97,18 @@ def install(settings, sessions, *names: str) -> None:
             session.add(ModelFile(name=name, status="ready", size_bytes=size, mtime_ns=time))
 
 
-def gpu(used_mb: int = 100) -> dict:
+def gpu(used_mb: int = 100, total_mb: int = 49140) -> dict:
     """What a card says of itself."""
     return {
-        "uuid": "GPU-1", "name": "NVIDIA RTX A6000", "memory_used_mb": used_mb, "memory_total_mb": 49140
+        "uuid": "GPU-1", "name": "NVIDIA RTX A6000", "memory_used_mb": used_mb,
+        "memory_total_mb": total_mb,
     }  # fmt: skip
 
 
-def on_card(context, card: int) -> Context:
+def on_card(context, card: int, total_mb: int = 49140) -> Context:
     """The worker of another card, which has reported once and is idle."""
     with context.sessions.begin() as session:
-        cards.record(session, card, gpu(), busy=False)
+        cards.record(session, card, gpu(total_mb=total_mb), busy=False)
     return Context(context.settings.model_copy(update={"worker_gpu": card}), context.sessions)
 
 

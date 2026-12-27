@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 from app import schemas
 from app.models import WorkerState, utcnow
 from app.repositories import state
+from app.services import engines
 from app.services.errors import Invalid, NotFound
 from app.services.wire import aware
 
@@ -99,6 +101,48 @@ def waits_for(card: int, known: list[schemas.Gpu]) -> str | None:
 def require(session: Session, card: int) -> None:
     if card not in {gpu.index for gpu in listing(session)}:
         raise Invalid(f"there is no card {card}")
+
+
+def _free_mb(card: schemas.Gpu) -> int:
+    return card.memory_total_mb - card.memory_used_mb
+
+
+def too_large(session: Session, card: int) -> list[str]:
+    """The models there is no room for on this card, by its last report from before its work began."""
+    return next((engines.too_large(_free_mb(c)) for c in listing(session) if c.index == card), [])
+
+
+def _has_room(card: schemas.Gpu, engine: str) -> bool:
+    # What fills a busy card is mostly its own work, and that ends.
+    memory_mb = card.memory_total_mb if card.busy else _free_mb(card)
+    return is_open(card) and engine not in engines.too_large(memory_mb)
+
+
+def with_room(session: Session, engine: str) -> int | None:
+    """A card that could run it now, or after what it does."""
+    return next((card.index for card in listing(session) if _has_room(card, engine)), None)
+
+
+def require_room(session: Session, wanted: list[str], card: int | None = None) -> None:
+    """The cards that may do it are large enough, however full they are now. One that has not answered yet may be."""
+    known = [c for c in listing(session) if card in (None, c.index)]
+    largest = max((c.memory_total_mb or math.inf for c in known), default=math.inf)
+    for name in wanted:
+        if name in engines.too_large(largest):
+            engine = engines.catalogue()[name]
+            where = "no card here has" if card is None else f"card {card} does not have"
+            raise Invalid(
+                f"{engine.name} needs {engine.needs_gb} GB of graphics memory, which {where}"
+            )
+
+
+def waits_for_room(engine: str, known: list[schemas.Gpu]) -> str | None:
+    """What keeps a job that any card may take, when none has the memory for its model now."""
+    if any(_has_room(card, engine) for card in known):
+        return None
+    if not (needs := engines.catalogue()[engine].needs_gb if engine in engines.catalogue() else 0):
+        return None
+    return f"{needs} GB have to be free on a graphics card"
 
 
 def switch(session: Session, card: int, enabled: bool) -> schemas.Gpu:

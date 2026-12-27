@@ -248,6 +248,8 @@ def test_every_suggested_model_is_fetched_at_once(shop):
         "anime": "waiting",
         "general": "missing",
         "x4plus": "missing",
+        "seedvr2-3b": "missing",
+        "seedvr2-7b": "missing",
         "vsr": "built-in",
         "vsr-ultra": "built-in",
     }
@@ -261,5 +263,5 @@ def test_the_cards_say_what_a_model_is_for(client):
     assert "noise" in span["weak_at"]
     assert span["licence_page"].startswith("https://")
     assert cards["lanczos"]["licence_page"] is None
-    assert {e["cost"] for e in cards.values()} <= {"light", "medium", "heavy"}
+    assert {e["cost"] for e in cards.values()} <= {"light", "medium", "heavy", "extreme"}
     assert set(engines.catalogue()) == set(cards)

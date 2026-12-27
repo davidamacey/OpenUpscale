@@ -48,6 +48,15 @@ describe('the Models page', () => {
     expect(card('Engine lanczos').queryByRole('button')).toBeNull();
   });
 
+  it('warns of a model that is very slow and needs a large card', async () => {
+    models = [...models, engine('seedvr2-3b', { cost: 'extreme', needs_gb: 22 })];
+    await open();
+    const slow = card('Engine seedvr2-3b');
+    expect(slow.getByText('Very slow')).toBeVisible();
+    expect(slow.getByText('Needs 22 GB of graphics memory')).toBeVisible();
+    expect(card('Engine span').queryByText(/graphics memory/)).toBeNull();
+  });
+
   it('says where a model was judged best', async () => {
     answer('GET /presets', () =>
       PRESETS.map((p) => (p.id === 'film' ? { ...p, basis: 'judged' as const } : p))

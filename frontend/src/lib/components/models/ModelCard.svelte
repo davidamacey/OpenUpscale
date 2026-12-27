@@ -25,7 +25,12 @@
   } = $props();
 
   const id = $props.id();
-  const COST = { light: 'Light work', medium: 'Medium work', heavy: 'Heavy work' };
+  const COST = {
+    light: 'Light work',
+    medium: 'Medium work',
+    heavy: 'Heavy work',
+    extreme: 'Very slow',
+  };
   const uses = $derived(usedFor(engine, presets));
   const names = (kinds: SourceKind[]) =>
     kinds.map((kind) => labelOf(optionsStore.all.source_kinds, kind)).join(', ');
@@ -58,8 +63,11 @@
     </div>
   </dl>
   <div class="flex flex-wrap gap-1">
-    <span class="chip">{COST[engine.cost]}</span>
+    <span class="chip {engine.cost === 'extreme' ? 'chip-warn' : ''}">{COST[engine.cost]}</span>
     {#if engine.scale > 1}<span class="chip">{engine.scale}x</span>{/if}
+    {#if engine.needs_gb}
+      <span class="chip">Needs {engine.needs_gb} GB of graphics memory</span>
+    {/if}
     {#if engine.min_lines}<span class="chip">From {engine.min_lines} lines</span>{/if}
   </div>
   {#if uses.judged.length}

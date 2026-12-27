@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- SeedVR2 3B and 7B, for short, badly damaged scenes: models that look at up to 57 pictures at once and redraw them.
+  Very slow (about 0.9 and 0.8 pictures a second at 1440x1080 on an RTX A6000) and only for cards with 22 or 26 GB of memory free;
+  the web app gives them to no other card, and they are in no default list. They can invent detail. Their weights are
+  downloaded only on request, and their own image makes the installation 5 GB larger.
+- Fixed: the speed that a run reports left out the wait for the first picture it counted.
 - Web app: up to three graphics cards, one worker each (`./setup-openupscale.sh --gpu 0,2`); one card stays the default.
   A card works only while enough of its memory is free, can be switched off in Settings, and can be chosen for a video.
   The versions of a blind round are made on every free card. A restarted worker takes back only its own work.

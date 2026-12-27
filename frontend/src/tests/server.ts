@@ -53,6 +53,7 @@ export const engine = (id: string, changed: Partial<Engine> = {}): Engine => ({
   scale: 2,
   min_lines: id === 'lanczos' ? 0 : 360,
   cost: 'light',
+  needs_gb: 0,
   kinds: ['film'],
   good_for: `Good for ${id}`,
   weak_at: `Weak at ${id}`,

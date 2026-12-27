@@ -135,6 +135,7 @@ def create(
     wanted = recipe(session, settings, request.preset_id, request.overrides)
     if request.card is not None:
         cards.require(session, request.card)
+    cards.require_room(session, [wanted.engine], request.card)
     place = Place(request.root, request.path, request.on_existing == "keep_both", request.card)
     return queue_videos(session, settings, dispatcher, wanted, place)
 
@@ -260,7 +261,11 @@ def progress(job: Job) -> schemas.JobProgress | None:
 
 
 def _fields(job: Job, known: list[schemas.Gpu]) -> dict:
-    tied = job.status == "queued" and job.card is not None
+    waits_for = None
+    if job.status == "queued":
+        waits_for = cards.waits_for(job.card, known) if job.card is not None else None
+        mine = [card for card in known if job.card in (None, card.index)]
+        waits_for = waits_for or cards.waits_for_room(job.engine, mine)
     return {
         "id": job.public_id,
         "source": f"{job.root}/{job.path}",
@@ -280,7 +285,7 @@ def _fields(job: Job, known: list[schemas.Gpu]) -> dict:
         "note": job.note,
         "card": job.card,
         "runs_on": cards.card_of(job.worker) if job.status == "running" else None,
-        "waits_for": cards.waits_for(job.card, known) if tied else None,
+        "waits_for": waits_for,
         "created_at": aware(job.created_at),
         "started_at": aware(job.started_at) if job.started_at else None,
         "finished_at": aware(job.finished_at) if job.finished_at else None,

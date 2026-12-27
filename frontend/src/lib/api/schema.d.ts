@@ -1092,7 +1092,7 @@ export interface components {
              * @description next to the others, until it has been measured here
              * @enum {string}
              */
-            cost: "light" | "medium" | "heavy";
+            cost: "light" | "medium" | "heavy" | "extreme";
             /** Good For */
             good_for: string;
             /** Id */
@@ -1118,6 +1118,11 @@ export interface components {
             min_lines: number;
             /** Name */
             name: string;
+            /**
+             * Needs Gb
+             * @description graphics memory that has to be free; 0: any card does
+             */
+            needs_gb: number;
             /**
              * Note
              * @description why it failed, or was not removed

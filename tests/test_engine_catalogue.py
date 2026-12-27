@@ -31,7 +31,8 @@ def test_the_command_line_takes_every_model_of_the_catalogue(tmp_path, engine):
 
 def test_the_runner_loads_the_files_of_the_catalogue():
     runner = "".join(path.read_text() for path in (ROOT / "runner").glob("*.py"))
-    files = [WEIGHTS[row["weights"]]["file"] for row in ENGINES if row["weights"]]
+    names = {name for row in ENGINES for name in row["weights"].split(",") if name}
+    files = [WEIGHTS[name]["file"] for name in names]
     assert len(files) >= 4
     assert [file for file in files if f'"{file}"' not in runner] == []
 

@@ -20,6 +20,8 @@ from app.repositories import model_files as repo
 CORE = "core"
 GRADING = "grading"
 GRADING_FACES = "grading-faces"
+# Only on request: very large, and for models that are very slow.
+SEEDVR = "seedvr2"
 AT_WORK: dict[str | None, schemas.ModelState] = {
     "download": "downloading",
     "check": "checking",
@@ -57,7 +59,7 @@ def in_groups(settings: Settings, *groups: str) -> list[Weights]:
 
 
 def wanted_groups(settings: Settings) -> list[str]:
-    """Of the files that this app uses, as it is set up."""
+    """Of the files that this app needs, as it is set up."""
     faces = [GRADING_FACES] if settings.ai_grade and settings.ai_grade_faces else []
     return [CORE, *([GRADING] if settings.ai_grade else []), *faces]
 
