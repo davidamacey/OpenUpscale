@@ -14,6 +14,7 @@ import logging
 import signal
 import sys
 from collections import deque
+from contextlib import closing
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -22,7 +23,7 @@ from typing import TYPE_CHECKING, Protocol
 import av
 import numpy as np
 from av.video.reformatter import VideoReformatter
-from measure import Stopwatch
+from measure import Progress, Stopwatch
 from overlap import run_overlapped
 
 if TYPE_CHECKING:
@@ -248,6 +249,8 @@ class Batch:
     times: list[int]
     rate: Fraction
     time_base: Fraction
+    # Frames in the whole file, as its header has it or as its length suggests; for progress only.
+    total: int | None
 
 
 @dataclass(frozen=True)
@@ -264,11 +267,14 @@ def read_batches(job: Job, watch: Stopwatch) -> Generator[Batch]:
         # Decode several frames at once as well as several slices. The frames themselves do not change.
         video.codec_context.thread_type = "AUTO"
         rate = video.average_rate or Fraction(30000, 1001)
+        total = video.frames or None
+        if total is None and reader.duration:
+            total = round(reader.duration / av.time_base * rate)
         pictures: list[np.ndarray] = []
         times: list[int] = []
 
         def batch() -> Batch:
-            whole = Batch(np.stack(pictures), times.copy(), rate, video.time_base)
+            whole = Batch(np.stack(pictures), times.copy(), rate, video.time_base, total)
             pictures.clear()
             times.clear()
             watch.lap("colour_in")
@@ -295,7 +301,8 @@ def write_batches(job: Job, watch: Stopwatch, finished: Iterator[Finished]) -> N
     to_yuv = VideoReformatter()
     colorspace = MATRICES[job.matrix]
     codec, options = LOSSLESS if job.lossless else ENCODER
-    with av.open(str(job.target), "w") as writer:
+    progress = Progress(None, sys.stderr)
+    with closing(progress), av.open(str(job.target), "w") as writer:
         stream = None
         for item in finished:
             watch.lap("wait")
@@ -304,6 +311,7 @@ def write_batches(job: Job, watch: Stopwatch, finished: Iterator[Finished]) -> N
             watch.lap("wait_gpu")
             check_brightness(item.upscaled.shifts, watch.frames - len(item.batch.times))
             if stream is None:
+                progress.total = item.batch.total
                 stream = writer.add_stream(codec, rate=item.batch.rate, options=options)
                 context = stream.codec_context
                 context.pix_fmt = "yuv420p"
@@ -318,6 +326,7 @@ def write_batches(job: Job, watch: Stopwatch, finished: Iterator[Finished]) -> N
                 watch.lap("colour_out")
                 writer.mux(stream.encode(output))
                 watch.lap("encode")
+            progress.update(watch.frames)
         if stream is None:
             raise RuntimeError(f"no video frames in {job.source}")
         writer.mux(stream.encode(None))
