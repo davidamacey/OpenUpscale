@@ -31,7 +31,7 @@ def render_output(context: Context, output_id: UUID) -> None:
     if not stored(context, lambda s: repo.claim_output(s, output_id, context.worker, utcnow())):
         return
     round_, clip, output = stored(context, lambda s: repo.output_place(s, output_id))
-    lease = Lease(context, lambda s, now: repo.renew_output(s, output.id, now))
+    lease = Lease(context, lambda s, now: repo.renew_output(s, output.id, context.worker, now))
     context = replace(context, should_stop=lease.lost)
     folder = context.settings.work_dir / "rounds" / str(round_.public_id) / str(clip.public_id)
 
@@ -100,7 +100,11 @@ def _make(
     """Why it failed, or None."""
     try:
         made = excerpts.render_engine(
-            context, excerpt, output.engine, round_.height, folder / str(output.public_id)
+            context,
+            excerpt,
+            output.engine,
+            round_.height,
+            folder / f"{output.public_id}.{context.worker}",
         )
         target = review_path(context.settings, round_.public_id, output.public_id)
         excerpts.review_copy(context, excerpt, made.file, target)
@@ -117,8 +121,8 @@ def _close(
     context: Context, session: Session, round_: Round, output: Output, error: str | None
 ) -> None:
     repo.lock(session, round_.id)
-    repo.close_output(session, output.id, "failed" if error else "done")
-    if error:
+    closed = repo.close_output(session, output.id, context.worker, "failed" if error else "done")
+    if closed and error:
         repo.set_error(session, round_.id, error)
     _finish(context, session, round_.public_id)
 

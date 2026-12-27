@@ -25,21 +25,23 @@ def claim(session: Session, public_id: UUID, worker: str, now: datetime) -> bool
     return result.rowcount == 1
 
 
-def renew(session: Session, round_key: int, now: datetime) -> bool:
-    """Say that the round is still being graded. Index: pk_rounds."""
+def renew(session: Session, round_key: int, worker: str, now: datetime) -> bool:
+    """Say that the round is still being graded. False when another worker took it over. Index: pk_rounds."""
     result = session.execute(
         update(Round)
-        .where(Round.id == round_key, Round.grade_status == "running")
+        .where(Round.id == round_key, Round.grade_status == "running", Round.worker == worker)
         .values(heartbeat_at=now)
     )
     return result.rowcount == 1
 
 
-def finish(session: Session, round_key: int, status: str, grades: list[OutputGrade]) -> None:
-    """Does nothing when it is already finished, so it can be repeated. Index: pk_rounds."""
+def finish(
+    session: Session, round_key: int, worker: str, status: str, grades: list[OutputGrade]
+) -> None:
+    """Does nothing when it is already finished, so it can be repeated, or was taken over. Index: pk_rounds."""
     result = session.execute(
         update(Round)
-        .where(Round.id == round_key, Round.grade_status == "running")
+        .where(Round.id == round_key, Round.grade_status == "running", Round.worker == worker)
         .values(grade_status=status, heartbeat_at=None)
     )
     if result.rowcount == 1:

@@ -60,7 +60,8 @@ def _close(
 ) -> None:
     """Finish a job that is still running, and move the file it made to its place.
 
-    A cancelled one keeps its status and publishes nothing. The move and the commit are not one step, so a
+    A cancelled one keeps its status and publishes nothing; one that waits again or that another worker took over is
+    left alone. The move and the commit are not one step, so a
     second try finds the file moved, and takes it back if the job was cancelled in between.
     """
     published = False
@@ -68,6 +69,8 @@ def _close(
     def write(session: Session) -> None:
         nonlocal published
         row = repo.get(session, job.public_id, lock=True)
+        if row.worker != context.worker or row.status == "queued":
+            return
         row.log = log
         if row.status == "running":
             row.note = note or (_reason(log) if status == "failed" else None)
@@ -102,7 +105,11 @@ def _reporter(context: Context, job: Job) -> Callable[[str], None]:
             return
         before = log
         found = asdict(progress.read(log))
-        tried(context, lambda s: repo.set_progress(s, job.public_id, log=log, **found), None)
+        tried(
+            context,
+            lambda s: repo.set_progress(s, job.public_id, context.worker, log=log, **found),
+            None,
+        )
 
     return report
 
@@ -117,7 +124,7 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
     written = schemas.OutputSettings(**job.output_settings)
-    lease = Lease(context, lambda s, now: repo.renew(s, job.public_id, now))
+    lease = Lease(context, lambda s, now: repo.renew(s, job.public_id, context.worker, now))
     done = process.run(
         [
             str(settings.openupscale), "upscale", str(source), "-o", str(staging),
@@ -155,7 +162,8 @@ def run_next(context: Context) -> bool:
     if job_id is None:
         return False
     job = stored(context, lambda s: repo.get(s, job_id))
-    staging = context.settings.output_dir / ".staging" / str(job_id)
+    # This worker's own: another one may start on the job before this one has cleaned up.
+    staging = context.settings.output_dir / ".staging" / f"{job_id}.{context.worker}"
     try:
         with closed_on_error(lambda: _close(context, job, "failed", UNEXPECTED)):
             try:

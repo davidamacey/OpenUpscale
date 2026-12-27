@@ -133,19 +133,26 @@ def claim_next(session: Session, worker: str, card: int, now: datetime) -> UUID 
     return job.public_id
 
 
-def renew(session: Session, public_id: UUID, now: datetime) -> bool:
-    """Say that the job is still being worked on. False when it was cancelled. Index: uq_jobs_public_id."""
+def renew(session: Session, public_id: UUID, worker: str, now: datetime) -> bool:
+    """Say that the job is still being worked on. False when it was cancelled or taken over. Index:
+    uq_jobs_public_id."""
     result = session.execute(
         update(Job)
-        .where(Job.public_id == public_id, Job.status == "running")
+        .where(Job.public_id == public_id, Job.status == "running", Job.worker == worker)
         .values(heartbeat_at=now)
     )
     return result.rowcount == 1
 
 
-def set_progress(session: Session, public_id: UUID, **values: str | float | None) -> None:
-    """The log and how far it is. Index: uq_jobs_public_id."""
-    session.execute(update(Job).where(Job.public_id == public_id).values(**values))
+def set_progress(
+    session: Session, public_id: UUID, worker: str, **values: str | float | None
+) -> None:
+    """The log and how far this worker is. Index: uq_jobs_public_id."""
+    session.execute(
+        update(Job)
+        .where(Job.public_id == public_id, Job.status == "running", Job.worker == worker)
+        .values(**values)
+    )
 
 
 def requeue_stale(session: Session, gone: Gone) -> None:
