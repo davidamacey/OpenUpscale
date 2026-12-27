@@ -4,6 +4,7 @@
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/pre-commit install
 (cd frontend && npm ci)   # again whenever package-lock.json changes: the hooks use it
+(cd docs-site && npm ci)  # the same, for the docs site
 .venv/bin/pytest
 ```
 
