@@ -77,7 +77,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 The tests generate their own clips. They cover motion detection, exact recovery of telecined pictures,
 field-rate deinterlacing, a whole run with the plain-resize engine, the blind comparison, and the engine call
-(with a stand-in for Docker). They do not run a model.
+(with a stand-in for Docker). They do not run a model. Motion detection is sampled on 12 kinds of lossy clip; all 48
+run with `.venv/bin/pytest -m motion_grid tests/test_motion.py`, by itself when a merge changes `scripts/motion.sh`.
+
+The web pages are tested in a simulated browser with a stand-in API: `npm --prefix frontend test`. That browser plays no
+video, so look at the viewer in a real one (Firefox and Chromium) after changing it.
 
 ## On the GPU
 

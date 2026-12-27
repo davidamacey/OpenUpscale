@@ -13,6 +13,8 @@ Judging stays in the app for good: every new model or setting is compared the sa
 - SvelteKit + TypeScript frontend; FastAPI backend; Celery + Redis with one worker per GPU; PostgreSQL.
 - Look and layout: the same UI standard as the other Open* apps; copy the frontend layout, components and theme of
   OpenSpeakers.
+- Dark theme only (2026-12-27): videos are judged against a dark surround, and a light page around them changes how
+  bright they look. A light theme needs only a second set of the tokens in `frontend/src/app.css`.
 - `docker compose`, `openupscale.sh` as the one entry script, `setup-openupscale.sh` for a fresh machine.
 - The worker runs the stage 2 Python runner, so there is one implementation for the app and the command line. The
   runner sits behind a job interface, so the later Rust pipeline replaces it without changing the app.
