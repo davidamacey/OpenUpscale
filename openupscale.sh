@@ -156,8 +156,7 @@ run_engine() {
         --matrix "$(source_matrix "$1")" --encoder "${OPENUPSCALE_ENCODER:-auto}"
         --check "${OPENUPSCALE_CHECK:-8}" --decode "${OPENUPSCALE_DECODE:-cpu}"
         --filters "$filters" --yields "$(motion_yield "$4")" --turn "$(((turn % 360 + 360) % 360))")
-    # Another encoder follows. The runner may begin a file again when the card decodes, which a pipe cannot.
-    ! has_clean grain || args+=(--lossless --decode cpu)
+    ! has_clean grain || args+=(--grain)
     # TensorRT engines are built here on first use. Without a folder to write to, the models run in PyTorch.
     mkdir -p "$engine_cache" 2> /dev/null || true
     if [[ $runner_mode == local ]]; then
@@ -291,7 +290,7 @@ upscale_one() {
         echo "skip (another run is making it): $out"
         return 0
     fi
-    trap 'stop_grain; rm -rf -- "$work"' EXIT
+    trap 'rm -rf -- "$work"' EXIT
     # An interrupted ffmpeg or engine can still exit 0, so stop here rather than publish its output.
     stop_on_signals
 
@@ -315,7 +314,7 @@ upscale_one() {
     fi
 
     echo "upscaling ${in##*/} (${model}, ${w}x${height})"
-    make_picture "$source" "$work/picture.mkv" "$w" "${found% *}" "${found#* }"
+    run_engine "$source" "$work/picture.mkv" "$w" "${found% *}" "${found#* }"
     add_streams "$work/picture.mkv" "$source" "$work/final.$container" "$( ((blind)) || record "$in")"
     check_result "$source" "$work/final.$container" "$(motion_yield "${found% *}")"
     # The first look was hours ago. Without -n, mv would replace what somebody put there since.

@@ -107,6 +107,23 @@ def test_the_same_run_twice_gives_the_same_pictures(tmp_path: Path) -> None:
     np.testing.assert_array_equal(*made)
 
 
+@pytest.mark.parametrize("bits", [8, 10])
+def test_grain_is_light_new_in_every_picture_and_the_same_in_the_next_run(
+    tmp_path: Path, bits: int
+) -> None:
+    source = clip(tmp_path / "in.mkv")
+    made = []
+    for name, grain in (("plain", False), ("grainy", True), ("again", True)):
+        file = tmp_path / f"{name}.mkv"
+        run(Job(source, file, "lanczos", width=480, height=360, lossless=True, bits=bits, grain=grain))  # fmt: skip
+        made.append(np.stack(pictures(file)) / 2 ** (bits - 8))
+    plain, grainy, again = made
+    np.testing.assert_array_equal(grainy, again)
+    added = grainy - plain
+    assert added.std(axis=(1, 2)) == pytest.approx([3] * FRAMES, abs=0.1)
+    assert np.diff(added, axis=0).std(axis=(1, 2)) == pytest.approx([4.24] * (FRAMES - 1), abs=0.15)
+
+
 @pytest.mark.parametrize(("width", "height"), [(480, 360), (200, 150)])
 def test_resize_matches_swscale(tmp_path: Path, width: int, height: int) -> None:
     source = clip(tmp_path / "in.mkv")

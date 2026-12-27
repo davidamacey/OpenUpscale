@@ -117,6 +117,30 @@ def test_lossless_keeps_the_exact_pictures(tmp_path: Path) -> None:
     np.testing.assert_array_equal(*pictures)
 
 
+@pytest.mark.parametrize("bits", [8, 10])
+def test_grain_is_light_new_in_every_picture_and_in_the_brightness_only(
+    tmp_path: Path, bits: int
+) -> None:
+    source = tmp_path / "a.mkv"
+    # Black, where grain could fall below zero, beside gray.
+    ffmpeg("-f", "lavfi", "-i", "color=gray:size=320x240:rate=25:duration=0.4", "-vf",
+           "drawbox=w=160:t=fill:color=black,format=yuv420p", "-c:v", "ffv1", source)  # fmt: skip
+    made = []
+    for name, grain in (("plain", False), ("grainy", True), ("again", True)):
+        target = tmp_path / f"{name}.mkv"
+        run_plain(source, target, lossless=True, bits=bits, grain=grain)
+        with av.open(str(target)) as reader:
+            made.append(np.stack([frame.to_ndarray() for frame in reader.decode(video=0)]))
+    plain, grainy, again = (pictures.astype(float) / 2 ** (bits - 8) for pictures in made)
+    np.testing.assert_array_equal(grainy, again)
+    np.testing.assert_array_equal(grainy[:, 240:], plain[:, 240:])
+    added = (grainy - plain)[:, :240]
+    assert added.std(axis=(1, 2)) == pytest.approx([3] * 10, abs=0.1)
+    assert np.abs(added).max() < 20
+    # Two pictures with the same grain would differ by nothing, two with their own by the root of 2 times 3.
+    assert np.diff(added, axis=0).std(axis=(1, 2)) == pytest.approx([4.24] * 9, abs=0.15)
+
+
 def test_an_encoder_that_fails_is_replaced_and_named(tmp_path: Path) -> None:
     source = source_clip(tmp_path / "a.mkv", "-c:v", "ffv1")
     job = Job(source, tmp_path / "out.mkv", "lanczos", width=320, height=240)

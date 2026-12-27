@@ -6,7 +6,6 @@ import os
 import re
 import subprocess
 import sys
-import time
 from pathlib import Path
 from statistics import median
 
@@ -143,25 +142,6 @@ def test_everything_at_once_after_the_motion_repair(tmp_path: Path) -> None:
     file = made(source, tmp_path / "out", "--motion", "bob", "--parity", "tff",
                 "--clean", "grain,dehalo,denoise,deblock")  # fmt: skip
     assert len(times(file)) == 2 * len(times(source))
-
-
-def test_a_model_that_fails_ends_the_encoder_too(tmp_path: Path) -> None:
-    source = make(tmp_path / "in" / "a.mkv")
-    tools = tmp_path / "tools"
-    tools.mkdir()
-    (tools / "python3").write_text("#!/bin/sh\necho no model >&2\nexit 1\n")
-    (tools / "python3").chmod(0o755)
-    began = time.monotonic()
-    result = upscale(
-        source, tmp_path / "out", "--clean", "grain", PATH=f"{tools}:{os.environ['PATH']}"
-    )
-    assert result.returncode != 0
-    assert time.monotonic() - began < 30
-    assert list((tmp_path / "out").iterdir()) == []
-    running = subprocess.run(
-        ["ps", "-eo", "args"], capture_output=True, text=True, check=True
-    ).stdout
-    assert str(tmp_path / "out") not in running
 
 
 def test_what_was_cleaned_is_told_with_the_file(tmp_path: Path) -> None:

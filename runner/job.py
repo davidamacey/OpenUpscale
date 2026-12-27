@@ -37,6 +37,8 @@ class Job:
     nvenc: bool = True
     # Write FFV1 with the pictures the encoder would get, to compare two runs exactly.
     lossless: bool = False
+    # Film grain over the finished picture: new in every one, and in the brightness only.
+    grain: bool = False
 
 
 @dataclass(frozen=True)

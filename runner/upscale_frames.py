@@ -226,7 +226,7 @@ def even(text: str) -> int:
 
 def read_jobs(args: argparse.Namespace) -> list[Job]:
     shared = {"engine": ALIASES.get(args.engine, args.engine), "quality": args.quality, "nvenc": args.encoder == "auto",
-              "lossless": args.lossless, "codec": args.codec, "bits": args.bits}  # fmt: skip
+              "lossless": args.lossless, "grain": args.grain, "codec": args.codec, "bits": args.bits}  # fmt: skip
     if args.decode == "card":
         shared["cpu_decode"] = None
     if args.jobs is None:
@@ -281,6 +281,9 @@ def main() -> int:
                         "for every codec")  # fmt: skip
     parser.add_argument(
         "--lossless", action="store_true", help="write FFV1, to compare pictures exactly"
+    )
+    parser.add_argument(
+        "--grain", action="store_true", help="light film grain over the finished picture"
     )
     args = parser.parse_args()
     single = [args.input, args.output, args.width, args.height]
