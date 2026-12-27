@@ -47,7 +47,7 @@ def test_folder_jobs_and_listings_leave_outward_links_out(client, secret):
     listed = client.get("/api/media/browse", params={"root": "tv", "path": "Show"}).json()
     assert [e["name"] for e in listed["items"]] == ["inside.mkv", "one.mkv", "two.mkv"]
     jobs = client.post("/api/jobs", json={"root": "tv", "path": "Show", "engine": "lanczos"})
-    assert [j["source"] for j in jobs.json()] == [
+    assert [j["source"] for j in jobs.json()["jobs"]] == [
         "tv/Show/inside.mkv",
         "tv/Show/one.mkv",
         "tv/Show/two.mkv",
@@ -63,7 +63,7 @@ def test_unknown_root_and_non_video(client, settings):
 
 def test_an_empty_path_queues_the_whole_root(client):
     jobs = client.post("/api/jobs", json={"root": "tv", "path": "", "engine": "lanczos"})
-    assert [j["source"] for j in jobs.json()] == ["tv/Show/one.mkv", "tv/Show/two.mkv"]
+    assert [j["source"] for j in jobs.json()["jobs"]] == ["tv/Show/one.mkv", "tv/Show/two.mkv"]
 
 
 def test_errors_have_one_shape_and_pages_a_limit(client):

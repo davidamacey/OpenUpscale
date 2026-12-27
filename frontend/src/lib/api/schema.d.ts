@@ -145,6 +145,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/media/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Index Status */
+        get: operations["index_status_api_media_index_get"];
+        put?: never;
+        /**
+         * Index Start
+         * @description It also runs by itself every hour.
+         */
+        post: operations["index_start_api_media_index_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/media/info": {
         parameters: {
             query?: never;
@@ -171,6 +192,23 @@ export interface paths {
         };
         /** Media Roots */
         get: operations["media_roots_api_media_roots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/media/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search */
+        get: operations["search_api_media_search_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -708,6 +746,53 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /**
+         * MediaHit
+         * @description A video of the index.
+         */
+        MediaHit: {
+            /**
+             * Height
+             * @description lines of the picture; null if it cannot be read
+             */
+            height: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Dir */
+            is_dir: boolean;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /**
+             * Poster
+             * @description upright picture (2:3) instead of 16:9
+             * @default false
+             */
+            poster: boolean;
+            /** Root */
+            root: string;
+            /** Show */
+            show: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Subtitle
+             * @description for example S7 E3, or the year
+             */
+            subtitle?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Thumb Url */
+            thumb_url?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Upscaled */
+            upscaled: boolean;
+        };
         /** MediaInfo */
         MediaInfo: {
             /** Audio Codecs */
@@ -778,6 +863,13 @@ export interface components {
         Page_MediaEntry_: {
             /** Items */
             items: components["schemas"]["MediaEntry"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[MediaHit] */
+        Page_MediaHit_: {
+            /** Items */
+            items: components["schemas"]["MediaHit"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -1032,7 +1124,7 @@ export interface components {
         };
         /**
          * Task
-         * @description A background action with a log: engine download or GPU smoke test.
+         * @description A background action with a log: engine download, GPU smoke test or library index.
          */
         Task: {
             /**
@@ -1441,8 +1533,10 @@ export interface operations {
     list_jobs_api_jobs_get: {
         parameters: {
             query?: {
+                q?: string;
                 cursor?: string | null;
                 limit?: number;
+                status?: ("queued" | "running" | "done" | "failed" | "cancelled") | null;
             };
             header?: never;
             path?: never;
@@ -1824,6 +1918,154 @@ export interface operations {
             };
         };
     };
+    index_status_api_media_index_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    index_start_api_media_index_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     info_api_media_info_get: {
         parameters: {
             query: {
@@ -1917,6 +2159,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    search_api_media_search_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                cursor?: string | null;
+                limit?: number;
+                root?: string | null;
+                /** @description sd: up to 576 lines, hd: up to 1080, uhd: more */
+                resolution?: ("sd" | "hd" | "uhd") | null;
+                upscaled?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_MediaHit_"];
                 };
             };
             /** @description Bad Request */
@@ -2519,8 +2843,11 @@ export interface operations {
     list_rounds_api_rounds_get: {
         parameters: {
             query?: {
+                q?: string;
                 cursor?: string | null;
                 limit?: number;
+                status?: ("rendering" | "ready" | "scored" | "failed" | "cancelled") | null;
+                source_kind?: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | null;
             };
             header?: never;
             path?: never;

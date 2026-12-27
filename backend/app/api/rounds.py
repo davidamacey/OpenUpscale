@@ -14,7 +14,6 @@ from app.services import agreement, results, rounds
 
 router = APIRouter(tags=["judge"])
 VIDEO = {200: {"content": {"video/mp4": {}}}, 206: {"content": {"video/mp4": {}}}}
-Limit = Annotated[int, Query(ge=1, le=25)]
 
 
 @router.post("/rounds")
@@ -26,9 +25,9 @@ def create_round(
 
 @router.get("/rounds")
 def list_rounds(
-    db: Db, cursor: UUID | None = None, limit: Limit = 25
+    db: Db, query: Annotated[schemas.RoundQuery, Query()]
 ) -> schemas.Page[schemas.RoundSummary]:
-    return rounds.page(db, cursor, limit)
+    return rounds.page(db, query)
 
 
 @router.get("/rounds/{round_id}")

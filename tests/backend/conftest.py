@@ -46,6 +46,9 @@ class FakeQueue:
     def download(self) -> None:
         self.sent.append(("download",))
 
+    def index_library(self) -> None:
+        self.sent.append(("index_library",))
+
     def is_empty(self, _queue: str) -> bool:
         return self.empty
 

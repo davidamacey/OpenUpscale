@@ -41,6 +41,7 @@ def create(
     engines.require_installed(settings, request.engines)
     round_ = Round(
         name=request.name,
+        search=" ".join([request.name, *(clip.path for clip in request.clips)]),
         source_kind=request.source_kind,
         held_out=request.held_out,
         height=request.height,
@@ -103,8 +104,9 @@ def _shown(session: Session, round_: Round) -> schemas.Round:
     return to_wire(round_, grades_repo.of_round(session, round_.id))
 
 
-def page(session: Session, cursor: UUID | None, limit: int) -> schemas.Page[schemas.RoundSummary]:
-    rows = repo.page(session, cursor, limit + 1)
+def page(session: Session, asked: schemas.RoundQuery) -> schemas.Page[schemas.RoundSummary]:
+    limit = asked.limit
+    rows = repo.page(session, asked.cursor, limit + 1, asked.q, asked.status, asked.source_kind)
     items = [
         schemas.RoundSummary(
             id=row.public_id,

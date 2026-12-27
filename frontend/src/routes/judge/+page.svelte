@@ -1,21 +1,24 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import NewRound from '#lib/components/judge/NewRound.svelte';
   import Results from '#lib/components/judge/Results.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import ErrorState from '#lib/components/ui/ErrorState.svelte';
+  import FilterSelect from '#lib/components/ui/FilterSelect.svelte';
   import LoadMore from '#lib/components/ui/LoadMore.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
+  import SearchBox from '#lib/components/ui/SearchBox.svelte';
   import Skeleton from '#lib/components/ui/Skeleton.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
-  import { SOURCE_KINDS } from '#lib/api/options.js';
+  import { ROUND_STATUSES, SOURCE_KINDS, sourceKinds } from '#lib/api/options.js';
   import { formatDate } from '#lib/format.js';
   import { PagedList } from '#lib/pagedList.svelte.js';
   import { poll } from '#lib/poll.js';
   import { toast } from '#lib/stores/toast.svelte.js';
+  import { UrlFilters } from '#lib/urlFilters.svelte.js';
   import type {
     Agreement,
     Engine,
@@ -25,14 +28,24 @@
     SourceKind,
   } from '#lib/api/types.js';
 
-  const rounds = new PagedList<RoundSummary>(api.rounds, (round) => round.id, {
-    active: (round) => round.status === 'rendering',
-    one: api.round,
+  const filters = new UrlFilters('/judge', {
+    q: null,
+    status: Object.keys(ROUND_STATUSES),
+    source_kind: sourceKinds,
   });
+  const rounds = new PagedList<RoundSummary>(
+    (cursor) => api.rounds(cursor, filters.values),
+    (round) => round.id,
+    {
+      active: (round) => round.status === 'rendering',
+      one: api.round,
+    }
+  );
   let engines = $state<Engine[]>([]);
   let results = $state<Result[]>([]);
   let agreement = $state<Agreement[]>([]);
   let profiles = $state<Profile[]>([]);
+  let listError = $state('');
   let loaded = $state(false);
   let error = $state('');
 
@@ -52,7 +65,6 @@
         api.results(),
         api.profiles(),
         api.agreement(),
-        rounds.refresh(),
       ]);
       engines = e;
       results = r;
@@ -77,22 +89,29 @@
     }
   }
 
-  /** A round being rendered becomes ready by itself; nothing else on this page changes. */
-  async function follow(): Promise<boolean> {
-    await rounds.refresh();
-    return rounds.active;
-  }
+  onMount(() => void load());
 
-  let stop = () => {};
-  onMount(() => {
-    let gone = false;
-    void load().then(() => {
-      if (!gone && rounds.active) stop = poll(follow, 3000);
-    });
-    return () => {
-      gone = true;
-      stop();
-    };
+  let listed = $state(false);
+  // Another search begins again. After that a round being rendered becomes ready by itself; nothing else on
+  // this page changes.
+  $effect(() => {
+    let ask = rounds.restart;
+    void filters.values;
+    return untrack(() =>
+      poll(async () => {
+        const now = ask;
+        try {
+          await now();
+          ask = () => rounds.refresh();
+          listed = true;
+          listError = '';
+        } catch (err) {
+          listError = errorText(err);
+          return true;
+        }
+        return rounds.active;
+      }, 3000)
+    );
   });
 </script>
 
@@ -112,6 +131,28 @@
 
       <section class="space-y-3">
         <h2 class="text-title font-semibold">Rounds</h2>
+        <div class="flex flex-wrap items-center gap-2" role="search">
+          <SearchBox
+            label="Search rounds and their videos"
+            value={filters.values.q ?? ''}
+            onsearch={(text) => filters.set('q', text)}
+          />
+          <FilterSelect
+            label="Status"
+            all="Any status"
+            options={ROUND_STATUSES}
+            value={filters.values.status}
+            onchange={(value) => filters.set('status', value)}
+          />
+          <FilterSelect
+            label="Kind of source"
+            all="Any kind"
+            options={SOURCE_KINDS}
+            value={filters.values.source_kind}
+            onchange={(value) => filters.set('source_kind', value)}
+          />
+        </div>
+        {#if listError}<ErrorState message={listError} />{/if}
         {#if rounds.items.length}
           <ul class="surface divide-y divide-line">
             {#each rounds.items as round (round.id)}
@@ -132,8 +173,8 @@
             {/each}
           </ul>
           <LoadMore list={rounds} />
-        {:else}
-          <EmptyState icon="columns-2" title="No rounds yet" />
+        {:else if listed}
+          <EmptyState icon="columns-2" title={filters.any ? 'Nothing matches' : 'No rounds yet'} />
         {/if}
       </section>
 

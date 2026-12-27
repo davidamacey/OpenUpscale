@@ -2,7 +2,7 @@
  * Names for the contract's types. `schema.d.ts` is generated from backend/openapi.json: run
  * `npm run types` after the contract changes, and never edit it by hand.
  */
-import type { components } from './schema';
+import type { components, operations } from './schema';
 
 type Schemas = components['schemas'];
 
@@ -20,6 +20,7 @@ export type System = Sent<Schemas['System']>;
 export type Task = Sent<Schemas['Task']>;
 export type Engine = Sent<Schemas['Engine']>;
 export type MediaEntry = Sent<Schemas['MediaEntry']>;
+export type MediaHit = Sent<Schemas['MediaHit']>;
 export type MediaInfo = Sent<Schemas['MediaInfo']>;
 export type Grade = Sent<Schemas['Grade']>;
 export type Output = Sent<Schemas['Output']>;
@@ -40,6 +41,9 @@ export type JobRequest = Schemas['JobRequest'];
 
 export type SourceKind = RoundSummary['source_kind'];
 export type Motion = Round['motion'];
+export type Resolution = NonNullable<
+  NonNullable<operations['search_api_media_search_get']['parameters']['query']>['resolution']
+>;
 export type Height = Round['height'];
 export type GradeFlag = Grade['flags'][number];
 export type GradeMetric = Grade['parts'][number]['name'];

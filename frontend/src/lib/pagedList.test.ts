@@ -90,4 +90,18 @@ describe('PagedList', () => {
     await list.more();
     expect(shown(list)).toEqual(['c:done', 'b:done', 'a:done']);
   });
+
+  it('drops an older page that arrives after another search began', async () => {
+    const { server, list } = setup('d', 'c', 'b', 'a');
+    await list.more();
+    let arrive = () => {};
+    server.slow = new Promise((resolve) => (arrive = resolve));
+    const older = list.more();
+    server.all = items('x');
+    await list.restart();
+    arrive();
+    await older;
+    expect(shown(list)).toEqual(['x:done']);
+    expect([list.cursor, list.loading]).toEqual([null, false]);
+  });
 });

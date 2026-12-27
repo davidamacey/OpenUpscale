@@ -85,6 +85,11 @@ Compose services, the mounts above, Settings, Models and Videos pages. The later
 ### 3. Upscale
 
 - Library browser over a read-only mount, preview with a before and after slider.
+- Search over an index of the media folders, the rounds and the queue (2026-12-27). A task of the download worker
+  makes the index each hour and reads only what changed; names come from the path
+  ([guessit](https://github.com/guessit-io/guessit)), and the api adds Plex's titles when it loads its library, so
+  only the api talks to Plex. Words are found with PostgreSQL trigram indexes and lists are paged by a cursor, as in
+  OpenAudio; the search box and the address as in OpenSuite.
 - Queue with progress, cancel, resume and the finished-file checks.
 
 ## Standards and checks

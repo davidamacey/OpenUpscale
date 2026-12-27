@@ -61,12 +61,28 @@ class Leased:
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+def _trigrams(table: str, column: str) -> Index:
+    """For search: finds a word anywhere in the text."""
+    return Index(
+        f"ix_{table}_{column}_trgm",
+        column,
+        postgresql_using="gin",
+        postgresql_ops={column: "gin_trgm_ops"},
+    )
+
+
 class Round(Public, Timed, Leased, Base):
     __tablename__ = "rounds"
     # The worker's sweep reads the rounds still rendering, and those waiting for a grade.
-    __table_args__ = (Index(None, "status", "id"), Index(None, "grade_status", "id"))
+    __table_args__ = (
+        Index(None, "status", "id"),
+        Index(None, "grade_status", "id"),
+        _trigrams("rounds", "search"),
+    )
 
     name: Mapped[str] = mapped_column(String(120))
+    # What it can be found by: its name and its clips' paths. Never its engines, which are not told before the scores.
+    search: Mapped[str] = mapped_column(Text, default="", server_default="")
     source_kind: Mapped[str] = mapped_column(String(32))
     held_out: Mapped[bool]
     height: Mapped[int]
@@ -141,6 +157,7 @@ class Job(Public, Timed, Leased, Base):
     __table_args__ = (
         # The worker's sweep reads jobs by status.
         Index(None, "status", "id"),
+        _trigrams("jobs", "path"),
         # Two live jobs must never write the same file.
         Index(
             "uq_jobs_live_target",
@@ -161,6 +178,42 @@ class Job(Public, Timed, Leased, Base):
     log: Mapped[str] = mapped_column(Text, default="")
 
 
+class MediaFile(Public, Base):
+    """One video of the media folders, as the indexer last saw it. Only for search: a path from the browser is
+    always resolved on the disk."""
+
+    __tablename__ = "media_files"
+    __table_args__ = (
+        UniqueConstraint("root", "path"),
+        # The order of the list.
+        Index(None, "sort", "id"),
+        # The same for the few that have an upscale.
+        Index(
+            "ix_media_files_upscaled",
+            "sort",
+            "id",
+            postgresql_where=text("upscaled"),
+            sqlite_where=text("upscaled"),
+        ),
+        _trigrams("media_files", "search"),
+    )
+
+    root: Mapped[str] = mapped_column(String(32))
+    path: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    mtime_ns: Mapped[int] = mapped_column(BigInteger)
+    # Lines of the picture; NULL for a file that cannot be read.
+    height: Mapped[int | None]
+    upscaled: Mapped[bool]
+    show: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(Text)
+    season: Mapped[int | None]
+    episode: Mapped[int | None]
+    # Everything it can be found by, in lower case.
+    search: Mapped[str] = mapped_column(Text)
+    sort: Mapped[str] = mapped_column(Text)
+
+
 class Profile(Keyed, Base):
     __tablename__ = "profiles"
     __table_args__ = (Index(None, "round_id"),)
@@ -171,7 +224,7 @@ class Profile(Keyed, Base):
 
 
 class TaskRun(Keyed, Leased, Base):
-    """Latest run of a background action: weight download or GPU smoke test."""
+    """Latest run of a background action: weight download, GPU smoke test or library index."""
 
     __tablename__ = "task_runs"
 

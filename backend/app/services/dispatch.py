@@ -22,6 +22,7 @@ TASK_QUEUES = {
     "openupscale.upscale_job": GPU_QUEUE,
     "openupscale.smoke": GPU_QUEUE,
     "openupscale.download": DOWNLOAD_QUEUE,
+    "openupscale.index_library": DOWNLOAD_QUEUE,
 }
 
 
@@ -37,6 +38,8 @@ class Dispatcher(Protocol):
     def smoke(self) -> None: ...
 
     def download(self) -> None: ...
+
+    def index_library(self) -> None: ...
 
     def is_empty(self, queue: str) -> bool:
         """No task waits in the queue. One that a worker has already taken does not count."""
@@ -77,6 +80,9 @@ class CeleryDispatcher:
 
     def download(self) -> None:
         self._send("openupscale.download")
+
+    def index_library(self) -> None:
+        self._send("openupscale.index_library")
 
     def is_empty(self, queue: str) -> bool:
         try:

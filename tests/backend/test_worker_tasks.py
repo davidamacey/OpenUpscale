@@ -40,13 +40,16 @@ def received(app, queue: str, wait_s: float = WAIT_S) -> list[tuple]:
     found = []
     with app.connection_for_read() as connection, connection.SimpleQueue(queue) as waiting:
         until = time.monotonic() + wait_s
-        while not found and time.monotonic() <= until:
+        while True:
             try:
                 while True:
                     message = waiting.get(block=False)
                     message.ack()
                     found.append((message.headers["task"], *message.payload[0]))
             except Empty:
+                # Looked at least once, also with no time to wait.
+                if found or time.monotonic() > until:
+                    break
                 time.sleep(0.02)
     return found
 
@@ -58,6 +61,7 @@ WORK = {
     "upscale_job": (GPU_QUEUE, "upscale", "run_job"),
     "smoke": (GPU_QUEUE, "maintenance", "smoke"),
     "download": (DOWNLOAD_QUEUE, "maintenance", "download"),
+    "index_library": (DOWNLOAD_QUEUE, "library", "index"),
 }
 
 

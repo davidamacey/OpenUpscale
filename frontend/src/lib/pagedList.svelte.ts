@@ -45,17 +45,34 @@ export class PagedList<T> {
       this.items = append(this.items, page.items, this.#id);
       this.cursor = page.next_cursor;
     } finally {
-      this.loading = false;
+      if (begun === this.#begun) this.loading = false;
+    }
+  };
+
+  /** Begins again, for another search. What is shown stays until the answer; only the last search counts. */
+  restart = async (): Promise<void> => {
+    const begun = ++this.#begun;
+    this.loading = true;
+    try {
+      const page = await this.#fetch(null);
+      if (begun !== this.#begun) return;
+      this.items = page.items;
+      this.cursor = page.next_cursor;
+    } finally {
+      if (begun === this.#begun) this.loading = false;
     }
   };
 
   /** What is new or has changed since the last time. */
   async refresh(): Promise<void> {
+    const begun = this.#begun;
     const page = await this.#fetch(null);
+    if (begun !== this.#begun) return;
     const first = idsOf(page.items, this.#id);
     if (page.next_cursor && !this.items.some((item) => first.has(this.#id(item)))) {
       // More new items than one page holds: begin again, or those in between would be left out.
       this.#begun += 1;
+      this.loading = false;
       this.items = page.items;
       this.cursor = page.next_cursor;
       return;
@@ -65,7 +82,7 @@ export class PagedList<T> {
       ? this.items.filter((item) => live.active(item) && !first.has(this.#id(item)))
       : [];
     const asked = await Promise.all(older.map((item) => live!.one(this.#id(item))));
-    this.update([...page.items, ...asked]);
+    if (begun === this.#begun) this.update([...page.items, ...asked]);
   }
 
   /** Puts items the page already has an answer for on the list. */

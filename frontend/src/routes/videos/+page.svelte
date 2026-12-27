@@ -4,30 +4,59 @@
   import { resolve } from '$app/paths';
   import Modal from '#lib/components/Modal.svelte';
   import FileDetails from '#lib/components/media/FileDetails.svelte';
+  import IndexStatus from '#lib/components/media/IndexStatus.svelte';
   import MediaList from '#lib/components/media/MediaList.svelte';
   import QueueForm from '#lib/components/media/QueueForm.svelte';
   import ViewSwitch from '#lib/components/media/ViewSwitch.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import ErrorState from '#lib/components/ui/ErrorState.svelte';
+  import FilterSelect from '#lib/components/ui/FilterSelect.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
+  import SearchBox from '#lib/components/ui/SearchBox.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
+  import { RESOLUTIONS } from '#lib/api/options.js';
   import { loadView, saveView, type MediaView } from '#lib/gallery.js';
   import { basket } from '#lib/stores/basket.svelte.js';
-  import type { Engine, MediaEntry, Profile } from '#lib/api/types.js';
+  import { UrlFilters } from '#lib/urlFilters.svelte.js';
+  import type { Engine, MediaEntry, MediaHit, Profile } from '#lib/api/types.js';
 
   let roots = $state<string[] | null>(null);
   let engines = $state<Engine[]>([]);
   let profiles = $state<Profile[]>([]);
   let root = $state('');
   let path = $state('');
-  let file = $state<MediaEntry | null>(null);
+  /** The chosen video, and the media folder it is in. */
+  let file = $state<{ root: string; entry: MediaEntry | MediaHit } | null>(null);
   let view = $state<MediaView>(loadView(localStorage));
   let error = $state('');
 
   /** Tailwind's `lg`: the details fit beside the list. */
   const wide = new MediaQuery('min-width: 64rem', true);
+
+  const UPSCALED = { true: 'Has an upscale', false: 'Has none' };
+  const filters = $derived(
+    new UrlFilters('/videos', {
+      q: null,
+      root: roots ?? [],
+      resolution: Object.keys(RESOLUTIONS),
+      upscaled: Object.keys(UPSCALED),
+    })
+  );
+  let searched = $state(0);
+  const searching = $derived(filters.any);
+  const source = $derived.by(() => {
+    const { values } = filters;
+    const [folder, inside] = [root, path];
+    void searched;
+    return searching
+      ? (cursor: string | null) => api.search(values, cursor)
+      : (cursor: string | null) => api.browse(folder, inside, cursor);
+  });
+  const chosen = $derived(
+    file && ('id' in file.entry ? file.entry.id : searching ? null : file.entry.path)
+  );
 
   const crumbs = $derived(
     path
@@ -59,7 +88,7 @@
   onMount(() => void load());
 </script>
 
-{#snippet details(entry: MediaEntry)}
+{#snippet details({ root, entry }: { root: string; entry: MediaEntry })}
   {#key `${root}/${entry.path}`}
     <FileDetails {root} {entry}>
       <QueueForm {root} path={entry.path} {engines} {profiles} />
@@ -85,37 +114,71 @@
   {:else if roots}
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div class="min-w-0 space-y-3">
+        <div class="flex flex-wrap items-center gap-2" role="search">
+          <SearchBox
+            label="Search title, show, S07E03"
+            value={filters.values.q ?? ''}
+            onsearch={(text) => filters.set('q', text)}
+          />
+          <FilterSelect
+            label="Type"
+            all="All types"
+            options={Object.fromEntries(roots.map((name) => [name, name]))}
+            value={filters.values.root}
+            onchange={(value) => filters.set('root', value)}
+          />
+          <FilterSelect
+            label="Resolution"
+            all="Any resolution"
+            options={RESOLUTIONS}
+            value={filters.values.resolution}
+            onchange={(value) => filters.set('resolution', value)}
+          />
+          <FilterSelect
+            label="Upscales"
+            all="With or without upscale"
+            options={UPSCALED}
+            value={filters.values.upscaled}
+            onchange={(value) => filters.set('upscaled', value)}
+          />
+        </div>
+        <IndexStatus onfinished={() => (searched += 1)} />
         <div class="flex flex-wrap items-center gap-1">
-          <select
-            class="select w-auto"
-            aria-label="Media folder"
-            bind:value={root}
-            onchange={() => open('')}
-          >
-            {#each roots as name (name)}
-              <option value={name}>{name}</option>
+          {#if !searching}
+            <select
+              class="select w-auto"
+              aria-label="Media folder"
+              bind:value={root}
+              onchange={() => open('')}
+            >
+              {#each roots as name (name)}
+                <option value={name}>{name}</option>
+              {/each}
+            </select>
+            <button type="button" class="btn-sm btn-ghost" onclick={() => open('')}>Top</button>
+            {#each crumbs as crumb (crumb.path)}
+              <span class="text-fg-3" aria-hidden="true">/</span>
+              <button type="button" class="btn-sm btn-ghost" onclick={() => open(crumb.path)}>
+                {crumb.name}
+              </button>
             {/each}
-          </select>
-          <button type="button" class="btn-sm btn-ghost" onclick={() => open('')}>Top</button>
-          {#each crumbs as crumb (crumb.path)}
-            <span class="text-fg-3" aria-hidden="true">/</span>
-            <button type="button" class="btn-sm btn-ghost" onclick={() => open(crumb.path)}>
-              {crumb.name}
-            </button>
-          {/each}
+          {/if}
           <div class="ml-auto">
             <ViewSwitch {view} onchange={show} />
           </div>
         </div>
         {#if root}
-          {#key `${root}/${path}`}
+          {#key searching || `${root}/${path}`}
             <MediaList
-              {root}
-              {path}
+              {source}
+              empty={searching
+                ? { title: 'Nothing matches', description: 'Try fewer words or another filter.' }
+                : { title: 'Nothing here', description: 'This folder holds no videos.' }}
               {view}
-              selected={file?.path ?? null}
+              selected={chosen}
               onopen={open}
-              onselect={(entry) => (file = entry)}
+              onselect={(entry) =>
+                (file = { root: 'root' in entry ? String(entry.root) : root, entry })}
             />
           {/key}
         {/if}
@@ -124,6 +187,8 @@
       <aside class="surface space-y-4 p-4 lg:sticky lg:top-4">
         {#if file && wide.current}
           {@render details(file)}
+        {:else if searching}
+          <p class="text-body text-fg-2">Select a video to see it.</p>
         {:else}
           <p class="text-body text-fg-2">Select a video to see it, or queue the whole folder.</p>
           <QueueForm {root} {path} {engines} {profiles} folder />
@@ -134,7 +199,7 @@
 </PageShell>
 
 {#if file && !wide.current}
-  <Modal title={file.title ?? file.name} side onclose={() => (file = null)}>
+  <Modal title={file.entry.title ?? file.entry.name} side onclose={() => (file = null)}>
     <div class="space-y-4">{@render details(file)}</div>
   </Modal>
 {/if}

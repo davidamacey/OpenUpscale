@@ -9,6 +9,7 @@ from sqlalchemy import Select, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Job
+from app.repositories.text import has, words
 
 LIVE = ("queued", "running")
 
@@ -31,9 +32,12 @@ def live_by_targets(session: Session, targets: list[str]) -> dict[str, Job]:
     return {job.target: job for job in session.scalars(query)}
 
 
-def page_query(cursor: UUID | None, limit: int) -> Select:
-    """Index: pk_jobs (newest first), uq_jobs_public_id for the cursor."""
-    query = select(Job)
+def page_query(cursor: UUID | None, limit: int, q: str = "", status: str | None = None) -> Select:
+    """Index: pk_jobs (newest first), uq_jobs_public_id for the cursor; ix_jobs_path_trgm for words and
+    ix_jobs_status_id for a status."""
+    query = select(Job).where(*(has(Job.path, word) for word in words(q)))
+    if status:
+        query = query.where(Job.status == status)
     if cursor:
         query = query.where(
             Job.id < select(Job.id).where(Job.public_id == cursor).scalar_subquery()
@@ -41,8 +45,10 @@ def page_query(cursor: UUID | None, limit: int) -> Select:
     return query.order_by(Job.id.desc()).limit(limit)
 
 
-def page(session: Session, cursor: UUID | None, limit: int) -> list[Job]:
-    return list(session.scalars(page_query(cursor, limit)))
+def page(
+    session: Session, cursor: UUID | None, limit: int, q: str = "", status: str | None = None
+) -> list[Job]:
+    return list(session.scalars(page_query(cursor, limit, q, status)))
 
 
 def claim(session: Session, public_id: UUID, now: datetime) -> bool:

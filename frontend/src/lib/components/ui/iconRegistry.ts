@@ -13,6 +13,7 @@ import Play from '@lucide/svelte/icons/play';
 import Plus from '@lucide/svelte/icons/plus';
 import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 import Repeat from '@lucide/svelte/icons/repeat';
+import Search from '@lucide/svelte/icons/search';
 import Settings from '@lucide/svelte/icons/settings';
 import SkipBack from '@lucide/svelte/icons/skip-back';
 import SkipForward from '@lucide/svelte/icons/skip-forward';
@@ -40,6 +41,7 @@ export const ICONS = {
   plus: Plus,
   'refresh-cw': RefreshCw,
   repeat: Repeat,
+  search: Search,
   settings: Settings,
   'skip-back': SkipBack,
   'skip-forward': SkipForward,

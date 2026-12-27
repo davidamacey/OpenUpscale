@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import JobCard from '#lib/components/JobCard.svelte';
   import LoadMore from '#lib/components/ui/LoadMore.svelte';
@@ -7,23 +7,32 @@
   import ErrorState from '#lib/components/ui/ErrorState.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
+  import FilterSelect from '#lib/components/ui/FilterSelect.svelte';
+  import SearchBox from '#lib/components/ui/SearchBox.svelte';
   import Skeleton from '#lib/components/ui/Skeleton.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
+  import { JOB_STATUSES } from '#lib/api/options.js';
   import { isActive } from '#lib/jobs.js';
   import { PagedList } from '#lib/pagedList.svelte.js';
   import { poll } from '#lib/poll.js';
   import { toast } from '#lib/stores/toast.svelte.js';
+  import { UrlFilters } from '#lib/urlFilters.svelte.js';
   import type { Engine, Job } from '#lib/api/types.js';
 
-  const list = new PagedList(api.jobs, (job) => job.id, { active: isActive, one: api.job });
+  const filters = new UrlFilters('/queue', { q: null, status: Object.keys(JOB_STATUSES) });
+  const list = new PagedList(
+    (cursor) => api.jobs(cursor, filters.values),
+    (job) => job.id,
+    { active: isActive, one: api.job }
+  );
   let engines = $state<Engine[]>([]);
   let loaded = $state(false);
   let error = $state('');
 
-  async function refresh(): Promise<boolean> {
+  async function load(ask: () => Promise<void>): Promise<boolean> {
     try {
-      await list.refresh();
+      await ask();
       loaded = true;
       error = '';
     } catch (err) {
@@ -45,7 +54,19 @@
       (list) => (engines = list),
       (err: unknown) => toast.error(errorText(err))
     );
-    return poll(refresh, 3000);
+  });
+
+  // Another search begins again; between searches only what changed is asked for.
+  $effect(() => {
+    let ask = list.restart;
+    void filters.values;
+    return untrack(() =>
+      poll(() => {
+        const now = ask;
+        ask = () => list.refresh();
+        return load(now);
+      }, 3000)
+    );
   });
 </script>
 
@@ -57,11 +78,25 @@
   </PageHeader>
 
   <div class="space-y-3">
+    <div class="flex flex-wrap items-center gap-2" role="search">
+      <SearchBox
+        label="Search the queue"
+        value={filters.values.q ?? ''}
+        onsearch={(text) => filters.set('q', text)}
+      />
+      <FilterSelect
+        label="Status"
+        all="Any status"
+        options={JOB_STATUSES}
+        value={filters.values.status}
+        onchange={(value) => filters.set('status', value)}
+      />
+    </div>
     {#if error}<ErrorState message={error} />{/if}
     {#if !loaded && !error}
       <Skeleton />
     {:else if loaded && !list.items.length}
-      <EmptyState icon="list" title="The queue is empty" />
+      <EmptyState icon="list" title={filters.any ? 'Nothing matches' : 'The queue is empty'} />
     {/if}
     {#each list.items as job (job.id)}
       <JobCard

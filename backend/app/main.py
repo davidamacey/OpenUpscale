@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import partial
 
 from fastapi import FastAPI
 from sqlalchemy.orm import Session, sessionmaker
@@ -12,6 +13,7 @@ from app.api import errors, jobs, media, rounds, session, system
 from app.api.guard import Guard
 from app.config import Settings, load_settings
 from app.db import make_sessions
+from app.services import library
 from app.services.dispatch import CeleryDispatcher, Dispatcher
 from app.services.plex import PlexLibrary
 from app.services.signin import Household, household
@@ -40,7 +42,11 @@ def create_app(
     app.state.settings = settings
     app.state.sessions = sessions or make_sessions(settings)
     app.state.dispatcher = dispatcher or CeleryDispatcher(make_celery(settings.broker_url))
-    app.state.plex = PlexLibrary(settings.plex_url, settings.plex_token.get_secret_value())
+    app.state.plex = PlexLibrary(
+        settings.plex_url,
+        settings.plex_token.get_secret_value(),
+        on_loaded=partial(library.name_from_plex, app.state.sessions),
+    )
     app.state.household = sign_in or household(settings)
     app.add_middleware(
         Guard,

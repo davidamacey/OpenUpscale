@@ -11,7 +11,7 @@ from celery.signals import worker_ready
 from app.config import load_settings
 from app.db import make_sessions
 from app.services.dispatch import CeleryDispatcher
-from app.worker import grade, heartbeat, maintenance, originals, recover, render, upscale
+from app.worker import grade, heartbeat, library, maintenance, originals, recover, render, upscale
 from app.worker.celery_app import make_celery
 from app.worker.context import Context
 
@@ -55,6 +55,11 @@ def smoke() -> None:
 @app.task(name="openupscale.download")
 def download() -> None:
     maintenance.download(context())
+
+
+@app.task(name="openupscale.index_library")
+def index_library() -> None:
+    library.index(context())
 
 
 @worker_ready.connect
