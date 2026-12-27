@@ -1,18 +1,15 @@
 """The route through the graphics card. Runs inside the runner image: scripts/gpu_tests.sh"""
 
-import sys
+from fractions import Fraction
 from pathlib import Path
 
 import av
-import numpy as np
-import pytest
-import torch
-
-RUNNER = Path(__file__).resolve().parents[2] / "runner"
-sys.path.insert(0, str(RUNNER))
 import checks
 import colour
+import numpy as np
 import on_card
+import pytest
+import torch
 import upscale_frames as runner
 from job import EngineOptions, Job
 
@@ -182,6 +179,25 @@ def test_an_engine_with_wrong_pictures_gives_way_to_the_model(
         ]
         assert not list(options.engines.glob("*/*.plan"))
         assert len(pictures(tmp_path / "out.mkv")) == FRAMES
+
+
+def test_general_passes_on_hard_edges_with_two_runtimes_sharing_it(tmp_path: Path) -> None:
+    # TensorRT alone failed on this picture of ffmpeg's: saturated bars, digits and thin lines.
+    source = tmp_path / "in.avi"
+    pattern = "testsrc=size=320x240:rate=25:duration=2"
+    with av.open(pattern, format="lavfi") as made, av.open(str(source), "w") as writer:
+        stream = writer.add_stream("mpeg4", rate=25, options={"qmin": "3", "qmax": "3"})
+        stream.width, stream.height, stream.pix_fmt = 320, 240, "yuv420p"
+        for number, frame in enumerate(made.decode(video=0)):
+            picture = frame.reformat(format="yuv420p")
+            picture.pts, picture.time_base = number, Fraction(1, 25)
+            writer.mux(stream.encode(picture))
+        writer.mux(stream.encode(None))
+    options = EngineOptions(Path("/models"), Path("/engines"), check=0)
+    report = run(Job(source, tmp_path / "out.mkv", "general", width=960, height=720), options)
+    assert report["route"]["model"] == "torch-fp16-after-tensorrt-fp32-first28", report
+    assert report["check"]["passed"]
+    assert report["check"]["pictures"] == 50
 
 
 def test_the_models_also_run_without_tensorrt(tmp_path: Path) -> None:
