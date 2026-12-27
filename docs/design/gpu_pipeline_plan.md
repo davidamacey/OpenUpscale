@@ -434,6 +434,10 @@ start-up; "before" is the old whole run at a similar load. NVIDIA VSR is measure
 `x2plus` is no faster than before because it is now correct: in FP16 alone it ran at 12 fps and failed the check. The
 targets of 12 s for `span` and 15 s for `anime` and `general` are missed, by the container's start and start-up.
 
+- **Open: `general` in TensorRT is at the edge.** It passed all 787 pictures of the clip, then failed on the generated
+  clip of `gpu_smoke.sh` (picture 7: 64.1 dB, 4 of 255). By the rule of section 9 the engine was deleted and stays
+  refused on this card, so `general` now runs in PyTorch there. To decide: more stages in FP32, or whether one odd
+  clip should refuse an engine for good.
 - **Order matters when lowering precision.** `module.half()` followed by `.float()` on the first layers leaves them
   with rounded weights, and the cure seems not to work. Lower only the rest.
 - **Casting every convolution's inputs to FP32** while keeping FP16 between them (the survey's proposal) passed for
