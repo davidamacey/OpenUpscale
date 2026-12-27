@@ -13,8 +13,9 @@ import json
 import logging
 import signal
 import sys
+import time
 from collections import deque
-from contextlib import closing
+from contextlib import closing, nullcontext
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -25,10 +26,12 @@ import numpy as np
 from av.video.reformatter import VideoReformatter
 from measure import Progress, Stopwatch
 from overlap import run_overlapped
+from sample import Sampler, card_reader
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterator
 
+BEGAN = time.perf_counter()
 LOG = logging.getLogger("openupscale.runner")
 MATRICES = {"bt601": "itu601", "bt709": "itu709"}
 # Mean brightness difference (0-255) between a frame and its upscaled copy that means a broken engine.
@@ -174,10 +177,15 @@ class Spandrel(TorchEngine):
         if not isinstance(model, ImageModelDescriptor):
             raise TypeError(f"{weights.name} is not an image model")
         fuse_span(model.model.eval())
+        # The order of values in memory that cuDNN's half precision convolutions are fastest with.
+        self.layout = torch.channels_last
         # Fused at full precision above. Half precision is for the GPU only: CPUs are slower with it.
         dtype = torch.half if model.supports_half and device != "cpu" else torch.float
         super().__init__(torch, device, dtype, profile)
-        self.run = model.to(device, dtype)
+        self.model = model.to(device, dtype).model.to(memory_format=self.layout)
+
+    def run(self, batch):
+        return self.model(batch.to(memory_format=self.layout))
 
 
 class NvidiaVsr(TorchEngine):
@@ -206,6 +214,24 @@ def make_engine(job: Job, width: int, height: int) -> Engine:
     if job.engine in SPANDREL_WEIGHTS:
         return Spandrel(job.models / SPANDREL_WEIGHTS[job.engine], job.device, job.profile)
     return NvidiaVsr(VSR_QUALITY[job.engine], width, height, job.profile)
+
+
+def card_sampler(job: Job) -> Sampler | None:
+    """NVIDIA's counters for the card the engine runs on; none without a card."""
+    if job.engine == "copy" or job.device == "cpu":
+        return None
+    import torch
+
+    return Sampler(card_reader(f"GPU-{torch.cuda.get_device_properties(0).uuid}"))
+
+
+def model_route(job: Job) -> str:
+    """How the model runs, as the benchmark names it."""
+    if job.engine == "copy":
+        return "none"
+    if job.engine in VSR_QUALITY:
+        return "nvidia-vfx"
+    return "torch-fp32" if job.device == "cpu" else "torch-fp16"
 
 
 def peak_vram_mb(name: str) -> int | None:
@@ -337,33 +363,45 @@ def upscale(job: Job) -> dict:
     """Write the upscaled picture of source to target and return the frame count and where time went."""
     reading, modelling, writing = Stopwatch(), Stopwatch(), Stopwatch()
     engine: Engine | None = None
+    startup_s = 0.0
 
     def model(batch: Batch) -> Finished:
-        nonlocal engine
+        nonlocal engine, startup_s
         modelling.lap("wait")
         if engine is None:
             engine = make_engine(job, *batch.pictures.shape[2:0:-1])
             modelling.lap("load")
+            startup_s = time.perf_counter() - BEGAN
         modelling.start(len(batch.times))
         return Finished(engine(batch.pictures, modelling.lap), batch)
 
-    run_overlapped(
-        read_batches(job, reading),
-        model,
-        lambda finished: write_batches(job, writing, finished),
-        QUEUE_BATCHES,
-    )
+    sampler = card_sampler(job)
+    with sampler or nullcontext():
+        run_overlapped(
+            read_batches(job, reading),
+            model,
+            lambda finished: write_batches(job, writing, finished),
+            QUEUE_BATCHES,
+        )
     return {
         "engine": job.engine,
         "frames": writing.frames,
         "timed_frames": writing.timed_frames,
         "fps": round(writing.timed_frames / writing.wall, 2),
         "wall_seconds": round(writing.wall, 3),
+        # From the start of Python until the model could take its first picture.
+        "startup_s": round(startup_s, 2),
+        "route": {
+            "decode": "cpu",
+            "model": model_route(job),
+            "encode": "ffv1" if job.lossless else "x264-intermediate",
+        },
         # Seconds per stage of each thread. The thread that waits least is the one to make faster.
         "read": reading.report(),
         "model": modelling.report(),
         "write": writing.report(),
         "peak_vram_mb": peak_vram_mb(job.engine),
+        "card": sampler.report() if sampler else {},
     }
 
 

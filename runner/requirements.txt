@@ -1,5 +1,6 @@
 av==19.1.0
 einops==0.8.2
+nvidia-ml-py==13.620.70
 nvidia-npp-cu12==12.4.1.87
 nvidia-vfx==0.2.1.0
 safetensors==0.8.0
