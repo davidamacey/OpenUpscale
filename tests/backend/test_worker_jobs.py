@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -45,6 +46,20 @@ def test_failed_job_publishes_nothing(client, fake):
     job = submit(client)
     upscale.run_next(context)
     assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "failed"
+    assert published(context) == []
+
+
+def test_a_video_that_is_big_enough_says_so(client, context):
+    source = context.settings.media_roots()["tv"] / "Show" / "one.mkv"
+    big = source.with_name("big.mkv")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", source, "-vf", "scale=1920:1080", "-frames:v", "2", big],
+        check=True,
+    )
+    job = submit(client, "Show/big.mkv")
+    upscale.run_next(context)
+    done = client.get(f"/api/jobs/{job['id']}").json()
+    assert (done["status"], done["note"]) == ("failed", upscale.BIG_ALREADY)
     assert published(context) == []
 
 

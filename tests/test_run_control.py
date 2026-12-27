@@ -12,11 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "openupscale.sh"
 
 # Stands in for docker. $work, $in and $out are host paths taken from the real arguments.
-DOCKER_HEAD = """#!/usr/bin/env bash
+DOCKER_HEAD = r"""#!/usr/bin/env bash
 [[ $1 == image ]] && exit 0
 while (($#)); do
     case $1 in
-        -v) [[ $2 != *:/work ]] || work=${2%:/work} ;;
+        --mount) [[ $2 != *,dst=/work ]] || { work=${2#*\"src=} && work=${work%\",dst=/work}; } ;;
         --input) in=$work${2#/work} ;;
         --output) out=$work${2#/work} ;;
         --engine) engine=$2 ;;

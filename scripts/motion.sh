@@ -7,6 +7,8 @@
 COMBED_PERCENT=15
 # Film is recognised when more than this share of 5-frame cycles repeat a frame, in percent.
 CADENCE_PERCENT=60
+# With fewer than this in one part of a film, that part is video: inverse telecine drops real pictures there.
+VIDEO_PERCENT=20
 IDET_FRAMES=300
 
 # idet_counts <file> <start seconds> [filter before idet]  ->  "tff bff undetermined total"
@@ -41,24 +43,31 @@ cadence() {
                         cycles++
                     }
                     print repeats + 0, cycles + 0 }'
-    done | awk -v need="$CADENCE_PERCENT" '{ r += $1; c += $2 } END { exit !(c && r * 100 > c * need) }'
+    done | awk -v need="$CADENCE_PERCENT" -v video="$VIDEO_PERCENT" '
+        { r += $1; c += $2; if ($2 && $1 * 100 < $2 * video) other++ }
+        END {
+            if (!c || r * 100 <= c * need) exit 1
+            if (other) print "note: parts of this file look like video, not film, and lose 1 picture in 5:" \
+                " check them, or use --motion bob" > "/dev/stderr"
+        }'
 }
 
-# Start times at 8, 50 and 92 percent of the file; just 0 for short files.
+# Start times at five places of the file; just 0 for short files.
 sample_starts() { # sample_starts <file>
     local duration
     duration=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$1")
     awk -v d="${duration:-0}" 'BEGIN { if (d + 0 < 60) print 0
-        else printf "%.0f %.0f %.0f\n", d * 0.08, d * 0.5, d * 0.92 - 12 }'
+        else printf "%.0f %.0f %.0f %.0f %.0f\n", d * 0.08, d * 0.29, d * 0.5, d * 0.71, d * 0.92 - 12 }'
 }
 
 # detect_motion <file>  ->  "<mode> <parity>"
 detect_motion() {
-    local start t b u n order tff=0 bff=0 decided=0 left=0 m_total=0 parity=tff other=bff fps
+    local start t b u n order tff=0 bff=0 decided=0 seen=0 left=0 m_total=0 parity=tff other=bff fps
     for start in $(sample_starts "$1"); do
         read -r t b u n <<< "$(idet_counts "$1" "$start")"
-        tff=$((tff + t)) bff=$((bff + b)) decided=$((decided + n - u))
+        tff=$((tff + t)) bff=$((bff + b)) decided=$((decided + n - u)) seen=$((seen + n))
     done
+    ((seen > 0)) || echo "note: no pictures where motion was looked for: check it, or set --motion" >&2
     ((bff > tff)) && parity=bff other=tff
     # Film in NTSC video is told by its repeated frames, not by combing: compression noise makes
     # idet call correctly matched fields combed, and can hide the combing before matching.

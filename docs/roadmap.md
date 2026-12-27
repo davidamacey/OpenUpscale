@@ -22,7 +22,8 @@ on the current code.
 
 The runner in stage 2 handles timing, rotation and colour, so build those into it rather than twice in bash.
 
-Status 2026-12-26: C1 is fixed and tested on generated clips. Still unreliable: fast pans in interlaced video (read as
+Status 2026-12-27: all of these are done except one motion mode per part of a file (C2) and the shape setting in the web
+app (D4); see the table in the [audit](audit-2026-12-24.md). C1 is fixed and tested on generated clips. Still unreliable: fast pans in interlaced video (read as
 progressive, or with the field order backwards), field-shifted film at low bitrates, mostly still film, and it has not
 been checked on real episodes: compare the detected motion with the picture before judging a clip.
 

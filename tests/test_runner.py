@@ -30,7 +30,7 @@ from weights import fuse_span
 FAKE_DOCKER = f"""#!/usr/bin/env bash
 [[ $1 == image ]] && exit 0
 while [[ $1 != --engine ]]; do
-    [[ $1 == -v && $2 == *:/work ]] && work=${{2%:/work}}
+    [[ $1 == --mount && $2 == *,dst=/work ]] && work=${{2#*\\"src=}} && work=${{work%\\",dst=/work}}
     shift
 done
 shift 2

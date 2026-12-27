@@ -21,15 +21,17 @@ VIDEO = {
     ".3gp", ".mts", ".m2ts", ".dv", ".mod", ".tod", ".flv", ".asf", ".webm", ".m2v",
 }  # fmt: skip
 FIELDS = [
-    "library", "title", "path", "container", "video", "width", "height", "sar", "fps",
-    "field_order", "transfer", "audio", "audio_tracks", "subtitle_tracks", "minutes", "mbps",
+    "library", "title", "path", "container", "video", "width", "height", "sar", "rotation", "fps",
+    "nominal_fps", "field_order", "transfer", "audio", "audio_tracks", "subtitle_tracks", "minutes", "mbps",
     "size_gb", "class",
 ]  # fmt: skip
 CLASSES = ["low (under 400 lines)", "SD", "720p", "1080p", "4K", "no video", "unreadable"]
 
 
 def size_class(width: int, height: int) -> str:
-    """Class a picture by the larger of its two dimensions' demands, so letterboxing does not count."""
+    """Class a picture by the larger of its two dimensions' demands, so letterboxing does not count.
+    An upright phone video counts as the same picture lying down."""
+    width, height = max(width, height), min(width, height)
     if width >= 3200 or height >= 1800:
         return "4K"
     if width >= 1700 or height >= 1000:
@@ -47,6 +49,12 @@ def frame_rate(text: str) -> float:
         return round(float(top) / float(bottom or 1), 3)
     except (ValueError, ZeroDivisionError):
         return 0.0
+
+
+def rotation(stream: dict) -> int:
+    """Degrees a player turns the picture."""
+    turns = (data["rotation"] for data in stream.get("side_data_list", []) if "rotation" in data)
+    return next(turns, 0)
 
 
 def probe(library: str, root: Path, path: Path) -> dict[str, object]:
@@ -87,7 +95,10 @@ def probe(library: str, root: Path, path: Path) -> dict[str, object]:
         width=video["width"],
         height=video["height"],
         sar=video.get("sample_aspect_ratio", ""),
+        rotation=rotation(video),
+        # The two rates differ where the time between frames varies, as phones record.
         fps=frame_rate(video.get("avg_frame_rate", "")),
+        nominal_fps=frame_rate(video.get("r_frame_rate", "")),
         field_order=video.get("field_order", ""),
         transfer=video.get("color_transfer", ""),
         audio=audio[0].get("codec_name", "") if audio else "",

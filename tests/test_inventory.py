@@ -50,3 +50,26 @@ def test_refuses_to_write_into_a_library(tmp_path: Path) -> None:
     result = run(f"tv={tmp_path / 'tv'}", "--csv", tmp_path / "tv" / "files.csv")
     assert result.returncode != 0
     assert "must not be inside" in result.stderr
+
+
+def test_upright_and_turned_phone_video_is_classed_by_its_lines(tmp_path: Path) -> None:
+    library = tmp_path / "home"
+    clip(library / "upright" / "a.mp4", "720x1280")
+    clip(library / "flat.mp4", "1920x1080")
+    (library / "turned").mkdir()
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-display_rotation", "90", "-i", library / "flat.mp4", "-c", "copy",
+         library / "turned" / "b.mp4"],
+        check=True,
+    )  # fmt: skip
+    listing = tmp_path / "files.csv"
+    result = run(f"home={library}", "--csv", listing, "--summary", tmp_path / "summary.md")
+    assert result.returncode == 0, result.stderr
+    with listing.open(newline="") as handle:
+        rows = {row["path"]: row for row in csv.DictReader(handle)}
+    assert {path: (row["class"], row["rotation"]) for path, row in rows.items()} == {
+        "upright/a.mp4": ("720p", "0"),
+        "flat.mp4": ("1080p", "0"),
+        "turned/b.mp4": ("1080p", "90"),
+    }
+    assert rows["flat.mp4"]["nominal_fps"] == "25.0"

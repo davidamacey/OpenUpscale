@@ -31,7 +31,9 @@ Options
   --bits N           8 (default) or 10, which can reduce banding but adds no detail
   --container C      mkv (default, keeps every subtitle) or mp4 (phones, browsers, Apple)
   --audio A          copy (default) or aac
-  --start SEC        where a preview or compare begins (default 300)
+  --aspect A         source (default), 4:3 or 16:9: the shape of the whole picture, where the file has it wrong
+  --start SEC        where a preview or compare begins (default 300, or a third into a short video)
+  --force            also upscale a video that has the asked height or width already
   --dry-run          print what would happen, change nothing
 
 Audio and subtitles are copied (converted only if the container cannot hold them). Source files are never modified, and
@@ -42,7 +44,7 @@ EOF
 # The options that preview, upscale and compare share.
 render_help() {
     cat << 'EOF'
-  -o DIR       output folder (default: ./output; never inside the source folder)
+  -o DIR       output folder (default: ./output; never inside a media folder)
   --height N   480, 720, 1080 (default) or 2160
   --gpu N      GPU number (default 0, or OPENUPSCALE_GPU)
   --motion M   auto (default), progressive, ivtc, match or bob
@@ -50,6 +52,8 @@ render_help() {
   --quality Q  smaller, balanced (default), best, or the encoder's own number
   --codec C    hevc (default), h264 or av1; --bits 8 (default) or 10
   --container C  mkv (default) or mp4; --audio copy (default) or aac
+  --aspect A   source (default), 4:3 or 16:9, for a file with the wrong shape
+  --force      also when the video has the asked height or width already
   --dry-run    print what would happen, change nothing
 EOF
 }

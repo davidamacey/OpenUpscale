@@ -15,7 +15,10 @@ from app.config import Settings
 from app.services.errors import Invalid, NotFound
 
 # The same list as VIDEO_RE in openupscale.sh.
-VIDEO_RE = re.compile(r"\.(avi|mkv|mp4|m4v|mov|mpg|mpeg|ts|wmv)$", re.IGNORECASE)
+VIDEO_RE = re.compile(
+    r"\.(avi|mkv|mp4|m4v|mov|mpg|mpeg|ts|wmv|vob|3gp|mts|m2ts|dv|mod|tod|flv|asf|webm|m2v)$",
+    re.IGNORECASE,
+)
 MAX_FOLDER_JOBS = 2000
 
 

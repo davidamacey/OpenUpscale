@@ -185,12 +185,12 @@ def test_whole_run_with_the_plain_resize_engine(
     assert probe.stdout.strip() == f"1080,720,{frames}"
 
 
-WHITE_ENGINE = """#!/usr/bin/env bash
+WHITE_ENGINE = r"""#!/usr/bin/env bash
 # Stands in for docker: every engine but the plain resize turns the picture white, so its file can be told apart.
 [[ $1 == image ]] && exit 0
 while (($#)); do
     case $1 in
-        -v) [[ $2 != *:/work ]] || work=${2%:/work} ;;
+        --mount) [[ $2 != *,dst=/work ]] || { work=${2#*\"src=} && work=${work%\",dst=/work}; } ;;
         --input) in=$work${2#/work} ;;
         --output) out=$work${2#/work} ;;
         --engine) engine=$2 ;;
@@ -247,3 +247,67 @@ def test_combing_in_both_field_orders_is_not_interlacing(tmp_path: Path) -> None
     pattern = "testsrc2=s=640x480:r=30000/1001"
     ffmpeg("-f", "lavfi", "-i", pattern, "-t", 12, "-c:v", "libx264", source)
     assert motion("detect_motion", source).split()[0] == "progressive"
+
+
+def detect(source: Path) -> tuple[str, str]:
+    """The answer, and what was said about it."""
+    script = f'source "{ROOT}/scripts/motion.sh"; detect_motion "$1"'
+    done = subprocess.run(
+        ["bash", "-c", script, "bash", source], check=True, capture_output=True, text=True
+    )
+    return done.stdout.split()[0], done.stderr
+
+
+def long_clip(path: Path, *parts: tuple[str, str, int]) -> Path:
+    """Parts of a 100 s file, long enough to be sampled: source rate, filter and seconds."""
+    pieces = []
+    for number, (rate, vf, seconds) in enumerate(parts):
+        piece = path.parent / f"{number}.mkv"
+        ffmpeg("-f", "lavfi", "-i", f"testsrc=size=360x240:rate={rate}", "-vf", vf,
+               "-t", seconds, "-c:v", "mpeg4", "-q:v", 2, "-r", "30000/1001", piece)  # fmt: skip
+        pieces.append(f"file '{piece}'\n")
+    listed = path.parent / "list"
+    listed.write_text("".join(pieces))
+    ffmpeg("-f", "concat", "-safe", 0, "-i", listed, "-c", "copy", path)
+    return path
+
+
+VIDEO_PART, FILM_PART = ("30000/1001", "null"), ("24000/1001", TELECINE)
+INTERLACED_PART = ("60000/1001", INTERLEAVE)
+
+
+def test_interlacing_in_one_part_is_found(tmp_path: Path) -> None:
+    source = long_clip(
+        tmp_path / "a.mkv", (*VIDEO_PART, 20), (*INTERLACED_PART, 20), (*VIDEO_PART, 60)
+    )
+    assert detect(source)[0] == "bob"
+
+
+def test_video_inside_a_film_is_reported(tmp_path: Path) -> None:
+    source = long_clip(tmp_path / "a.mkv", (*VIDEO_PART, 20), (*FILM_PART, 80))
+    mode, said = detect(source)
+    assert mode == "ivtc"
+    assert "look like video, not film" in said
+
+
+def test_a_film_alone_is_not_reported(tmp_path: Path) -> None:
+    mode, said = detect(long_clip(tmp_path / "a.mkv", (*FILM_PART, 100)))
+    assert mode == "ivtc"
+    assert "note: " not in said
+
+
+def test_a_small_moving_thing_before_a_still_camera_is_seen(tmp_path: Path) -> None:
+    source = tmp_path / "a.mkv"
+    ffmpeg("-f", "lavfi", "-i", "color=gray:s=720x480:r=60000/1001", "-f", "lavfi", "-i",
+           "testsrc=s=64x64:r=60000/1001", "-filter_complex",
+           f"[0][1]overlay=x='mod(n*3,600)':y=200,{INTERLEAVE}", "-frames:v", 150, "-c:v", "ffv1",
+           source)  # fmt: skip
+    assert detect(source)[0] == "bob"
+
+
+def test_a_file_that_ends_before_its_header_says_is_reported(tmp_path: Path) -> None:
+    source = long_clip(tmp_path / "a.mkv", (*VIDEO_PART, 100))
+    os.truncate(source, source.stat().st_size // 20)
+    mode, said = detect(source)
+    assert mode == "progressive"
+    assert "no pictures where motion was looked for" in said

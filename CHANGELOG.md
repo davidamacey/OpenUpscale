@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Safer runs: results are checked for lost time, sound and subtitles; nothing is written into a media folder; two runs on
+  one folder share the work; free disk space is checked first; videos of one name are never taken for each other.
+- `--aspect` for files with the wrong shape, `--force` for videos that are big enough already (now skipped), and more
+  formats: VOB, 3GP, MTS, M2TS, DV, MOD, TOD, FLV, ASF, WebM and M2V, also in the web app.
+- Fixed: a preview of a short video, `preview --dry-run` deleting the last preview, fonts of subtitles being dropped, and
+  file names or folders with a colon.
+- Motion is judged at five places of a file, with a note when parts of a film look like video.
 - `scripts/bench.py`: every engine end to end on one video, with speed, stages, card use and a picture check.
 - TensorRT engines for the Real-ESRGAN and SPAN models, built on first use and used only while their pictures match
   the model in full precision; PyTorch takes over otherwise, and the report says why.
