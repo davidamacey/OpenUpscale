@@ -21,7 +21,8 @@ Options
   --gpu N            GPU number (default 0, or OPENUPSCALE_GPU)
   --model NAME       lanczos (plain resize, no model: the control)
                      anime (default), general, span, x2plus, x4plus (very slow),
-                     vsr, vsr-ultra (docs/testing.md)
+                     vsr, vsr-ultra (docs/testing.md),
+                     seedvr2-3b, seedvr2-7b (short scenes only: hours for a few minutes; 22 and 26 GB of graphics memory)
   --models A,B       engines for compare (default: all three)
   --seconds N        length of each compare excerpt (default 10)
   --motion M         auto (default), progressive, ivtc, match or bob

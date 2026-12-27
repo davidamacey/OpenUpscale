@@ -13,6 +13,7 @@ import logging
 import signal
 import sys
 import time
+from collections import deque
 from contextlib import closing, nullcontext
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
@@ -27,12 +28,24 @@ from measure import Progress, Stopwatch
 from on_cpu import OnCpu
 from overlap import run_overlapped
 
+from weights import SEEDVR_WEIGHTS
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterator
 
 BEGAN = time.perf_counter()
 LOG = logging.getLogger("openupscale.runner")
-ENGINES = ("lanczos", "span", "x2plus", "anime", "general", "x4plus", "vsr", "vsr-ultra")
+ENGINES = (
+    "lanczos",
+    "span",
+    "x2plus",
+    "anime",
+    "general",
+    "x4plus",
+    "vsr",
+    "vsr-ultra",
+    *SEEDVR_WEIGHTS,
+)
 # Names under which video2x offered the same weights, still in saved jobs and rounds.
 ALIASES = {"realesr-animevideov3": "anime", "realesrgan-plus": "x4plus"}
 # Pictures that may wait before the model, and again before the encoder.
@@ -47,9 +60,17 @@ class Route(Protocol):
     model: str
     job: Job
 
+    @property
+    def warm_up(self) -> int:
+        """Pictures left out of the timings; known once the first is finished."""
+        ...
+
     def pictures(self, watch: Stopwatch) -> Generator[tuple[Any, int, Source]]: ...
     def prepare(self, frame: Any, lap: Callable[[str], None]) -> Any: ...
-    def upscale(self, picture: Any, lap: Callable[[str], None]) -> Any: ...
+    def upscale(self, pictures: Iterator[Any], lap: Callable[[str], None]) -> Iterator[Any]:
+        """One for each, in their order. It may read ahead."""
+        ...
+
     def finish(self, picture: Any, number: int, lap: Callable[[str], None]) -> Picture: ...
     def report(self) -> dict: ...
 
@@ -82,6 +103,7 @@ def write(route: Route, watch: Stopwatch, items: Iterator[Item]) -> VideoFile:
         try:
             for item in items:
                 watch.lap("wait")
+                watch.warm_up = route.warm_up
                 watch.start(1)
                 if output is None:
                     progress.total = item.source.total
@@ -104,13 +126,21 @@ def upscale(route: Route, sampler: Any = None) -> dict:
     watches = Watches()
     startup_s = 0.0
 
-    def model(item: Item) -> Item:
+    def model(items: Iterator[Item]) -> Iterator[Item]:
         nonlocal startup_s
-        watches.model.lap("wait")
-        watches.model.start(1)
-        made = Item(route.upscale(item.picture, watches.model.lap), item.pts, item.source)
-        startup_s = startup_s or time.perf_counter() - BEGAN
-        return made
+        begun: deque[Item] = deque()
+
+        def pictures() -> Iterator[Any]:
+            for item in items:
+                watches.model.lap("wait")
+                watches.model.start(1)
+                begun.append(item)
+                yield item.picture
+
+        for picture in route.upscale(pictures(), watches.model.lap):
+            startup_s = startup_s or time.perf_counter() - BEGAN
+            item = begun.popleft()
+            yield Item(picture, item.pts, item.source)
 
     with sampler or nullcontext():
         output = run_overlapped(
@@ -154,6 +184,10 @@ def card_available() -> bool:
 
 def choose_route(job: Job, options: EngineOptions) -> Route:
     if card_available():
+        if job.engine in SEEDVR_WEIGHTS:
+            from seedvr import InWindows
+
+            return InWindows(job, options)
         from on_card import OnCard
 
         return OnCard(job, options)

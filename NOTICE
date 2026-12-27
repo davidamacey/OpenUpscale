@@ -4,6 +4,10 @@ Licensed under the GNU Affero General Public License, version 3 (see LICENSE).
 third_party/uvq holds code from Google's UVQ (https://github.com/google/uvq), Apache License 2.0
 (see third_party/uvq/LICENSE).
 
+The openupscale-seedvr and openupscale-worker images hold a part of ComfyUI
+(https://github.com/Comfy-Org/ComfyUI), GNU General Public License 3.0, in /opt/comfyui with its licence. Its code
+for SeedVR2 comes from ByteDance's SeedVR (https://github.com/ByteDance-Seed/SeedVR), Apache License 2.0.
+
 The upscaling and grading models are downloaded on request and are not part of this repository;
 each keeps its own licence, listed in models/manifest.tsv. FFmpeg, PyAV, CV-CUDA, TensorRT and NVIDIA's
 nvidia-vfx wheels are used as installed and keep their own licences.

@@ -14,6 +14,11 @@ SPANDREL_WEIGHTS = {
     "general": "realesr-general-x4v3.pth",
     "x4plus": "RealESRGAN_x4plus.pth",
 }
+SEEDVR_WEIGHTS = {
+    "seedvr2-3b": "seedvr2_3b_fp16.safetensors",
+    "seedvr2-7b": "seedvr2_7b_fp16.safetensors",
+}
+SEEDVR_VAE = "seedvr2_ema_vae_fp16.safetensors"
 
 
 def fuse_span(module: Any) -> int:

@@ -23,6 +23,7 @@ from checked import Checked
 from checks import check_brightness
 from decode import decode
 from engines import make_engine
+from measure import WARM_UP
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterator
@@ -146,8 +147,25 @@ def planes(frame: av.VideoFrame) -> tuple[np.ndarray, list[tuple[int, int, int]]
     return frame.to_ndarray().reshape(-1), parts
 
 
+def lanczos(rgb: Any, height: int, width: int, stream: Any) -> Any:
+    """stream: CV-CUDA's name for the current one."""
+    if rgb.shape[2:] == (height, width):
+        return rgb
+    source = rgb.permute(0, 2, 3, 1).contiguous()
+    target = torch.empty((1, height, width, 3), device=rgb.device)
+    cvcuda.hq_resize_into(
+        dst=cvcuda.as_tensor(target, "NHWC"),
+        src=cvcuda.as_tensor(source, "NHWC"),
+        antialias=True,
+        interpolation=cvcuda.Interp.LANCZOS,
+        stream=stream,
+    )
+    return target.permute(0, 3, 1, 2)
+
+
 class OnCard:
     on_card = True
+    warm_up = WARM_UP
 
     def __init__(self, job: Job, options: EngineOptions) -> None:
         self.job = job
@@ -202,7 +220,13 @@ class OnCard:
         lap("colour_in")
         return made
 
-    def upscale(self, picture: HandedOver, lap: Callable[[str], None]) -> Upscaled:
+    def upscale(
+        self, pictures: Iterator[HandedOver], lap: Callable[[str], None]
+    ) -> Iterator[Upscaled]:
+        for picture in pictures:
+            yield self._upscale_one(picture, lap)
+
+    def _upscale_one(self, picture: HandedOver, lap: Callable[[str], None]) -> Upscaled:
         times = self._times[1]
         with torch.no_grad(), torch.cuda.stream(self._streams[1]):
             rgb = picture.take()
@@ -225,8 +249,7 @@ class OnCard:
         with torch.no_grad(), torch.cuda.stream(stream):
             rgb = upscaled.picture.take()
             with times.stage("resize"):
-                if rgb.shape[2:] != (height, width):
-                    rgb = self._resize(rgb, height, width)
+                rgb = lanczos(rgb, height, width, self._cv_stream)
             with times.stage("colour_out"):
                 made = for_encoder(*colour.to_nv12(torch, rgb[0], self.job.bits), self.job.bits)
         lap("finish")
@@ -235,18 +258,6 @@ class OnCard:
         lap("wait_gpu")
         check_brightness(upscaled.shift.item(), number)
         return made
-
-    def _resize(self, rgb: Any, height: int, width: int) -> Any:
-        source = rgb.permute(0, 2, 3, 1).contiguous()
-        target = torch.empty((1, height, width, 3), device=self.device)
-        cvcuda.hq_resize_into(
-            dst=cvcuda.as_tensor(target, "NHWC"),
-            src=cvcuda.as_tensor(source, "NHWC"),
-            antialias=True,
-            interpolation=cvcuda.Interp.LANCZOS,
-            stream=self._cv_stream,
-        )
-        return target.permute(0, 3, 1, 2)
 
     def report(self) -> dict:
         """What the card did, per picture, and the memory PyTorch took."""

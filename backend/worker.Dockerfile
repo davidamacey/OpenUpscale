@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# GPU worker: the model runner image plus ffmpeg and the app. Build the runner first (scripts/build_runner.sh).
-ARG RUNNER_IMAGE=openupscale-runner:local
+# GPU worker: the runner image that has every model, plus ffmpeg and the app. Build that first (scripts/build_runner.sh).
+ARG RUNNER_IMAGE=openupscale-seedvr:local
 FROM ${RUNNER_IMAGE}
 USER root
 # Ubuntu's fixes that the pinned base predates. The C and Python headers go: nothing is compiled here, and the
