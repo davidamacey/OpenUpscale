@@ -1,5 +1,5 @@
 import { api } from '#lib/api/index.js';
-import { errorText, http, onUnauthorized } from '#lib/api/client.js';
+import { errorText, onSignedOut } from '#lib/api/client.js';
 import type { Session } from '#lib/api/types.js';
 
 /** Whether this browser may use the app. Without a passphrase or a gate it always may. */
@@ -40,4 +40,4 @@ class SessionStore {
 }
 
 export const sessionStore = new SessionStore();
-onUnauthorized(http, sessionStore.expired);
+onSignedOut(sessionStore.expired);

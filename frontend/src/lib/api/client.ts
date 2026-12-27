@@ -1,4 +1,4 @@
-import axios, { type AxiosInstance } from 'axios';
+import axios from 'axios';
 
 export const http = axios.create({ baseURL: '/api', timeout: 30_000 });
 
@@ -10,19 +10,19 @@ function errorMessage(data: unknown, fallback: string): string {
   return fallback;
 }
 
-/** Calls `ended` on every answer that asks for sign-in; the caller still gets the error. */
-export function onUnauthorized(client: AxiosInstance, ended: () => void): void {
-  client.interceptors.response.use(undefined, (error) => {
-    if (error.response?.status === 401) ended();
-    return Promise.reject(error);
-  });
+let signedOut = (): void => undefined;
+
+/** Sets what happens when an answer asks for sign-in; the caller still gets the error. */
+export function onSignedOut(handler: () => void): void {
+  signedOut = handler;
 }
 
-http.interceptors.response.use(
-  (response) => response,
-  (error) =>
-    Promise.reject(new Error(errorMessage(error.response?.data, error.message ?? 'Request failed')))
-);
+http.interceptors.response.use(undefined, (error) => {
+  if (error.response?.status === 401) signedOut();
+  return Promise.reject(
+    new Error(errorMessage(error.response?.data, error.message ?? 'Request failed'))
+  );
+});
 
 export function errorText(err: unknown): string {
   return err instanceof Error ? err.message : 'Request failed';
