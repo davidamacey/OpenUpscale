@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- One command installs the command line or the web app, finding media folders and stating download sizes;
+  `openupscale.sh doctor` checks the machine; help per command and plainer errors.
 - `openupscale.sh`: setup, info, preview, compare and upscale of a file or folder.
 - Motion detection with inverse telecine, field match and field-rate deinterlacing.
 - Web app: media browser, blind model judging, upscale queue; status address and network for OpenSuite.

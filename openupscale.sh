@@ -2,15 +2,11 @@
 # OpenUpscale: upscale old video with Real-ESRGAN (video2x in Docker) and ffmpeg.
 set -euo pipefail
 
-IMAGE="ghcr.io/k4yt3x/video2x@sha256:e21b6893269b4cb6f5603802726fd7537be241f6b39217b73530478861acbca1"
 VIDEO_RE='\.(avi|mkv|mp4|m4v|mov|mpg|mpeg|ts|wmv)$'
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# Local paths (model store) live in config.local, which git ignores.
-# shellcheck source=/dev/null
-[[ -f $ROOT/config.local ]] && source "$ROOT/config.local"
-model_store=${MODEL_STORE_DIR:-$ROOT/weights}
-# Built by scripts/build_runner.sh; runs the models that video2x does not ship.
-runner_image=${OPENUPSCALE_RUNNER_IMAGE:-openupscale-runner:local}
+# Images, model store and the checks behind setup and doctor.
+# shellcheck source=scripts/checks.sh
+source "$ROOT/scripts/checks.sh"
 runner_engines='span|x2plus|anime|general|vsr|vsr-ultra'
 # "local" runs the runner in this process's environment: the web app's worker is already inside that image.
 runner_mode=${OPENUPSCALE_RUNNER:-docker}
@@ -33,37 +29,10 @@ isolated_status=0 # set by upscale_isolated
 source "$ROOT/scripts/motion.sh"
 # shellcheck source=scripts/compare.sh
 source "$ROOT/scripts/compare.sh"
-
-usage() {
-    cat << 'EOF'
-OpenUpscale: make old SD video sharper and bigger.
-
-  ./openupscale.sh setup                     check Docker, GPU and ffmpeg; pull the image
-  ./openupscale.sh start|stop|status|logs    the web app (first time: ./setup-openupscale.sh)
-  ./openupscale.sh info    <file>            show size, shape and interlacing
-  ./openupscale.sh preview <file> [options]  30 s sample plus a side-by-side picture
-  ./openupscale.sh upscale <file|folder> [options]
-  ./openupscale.sh compare <file> [options]  blind test of several engines on one excerpt
-
-Options
-  -o DIR             output folder (default: ./output)
-  --height N         480, 720, 1080 (default) or 2160
-  --gpu N            GPU number (default 0, or OPENUPSCALE_GPU)
-  --model NAME       lanczos (plain resize, no model: the control)
-                     realesr-animevideov3 (default), realesrgan-plus (very slow): video2x
-                     span, x2plus, anime, general, vsr, vsr-ultra: our runner (docs/testing.md)
-  --models A,B       engines for compare (default: all three)
-  --seconds N        length of each compare excerpt (default 10)
-  --motion M         auto (default), progressive, ivtc, match or bob
-  --parity P         auto (default), tff or bff
-  --quality N        encoder quality, lower is better (default 20)
-  --start SEC        where a preview or compare begins (default 300)
-  --dry-run          print what would happen, change nothing
-
-Audio and subtitles are copied (converted only if mkv cannot hold them). Source files are never modified, and
-finished outputs are skipped, so a stopped folder run can simply be started again.
-EOF
-}
+# shellcheck source=scripts/doctor.sh
+source "$ROOT/scripts/doctor.sh"
+# shellcheck source=scripts/help.sh
+source "$ROOT/scripts/help.sh"
 
 die() {
     echo "error: $*" >&2
@@ -165,17 +134,22 @@ encoder_args() {
     fi
 }
 
-cmd_setup() {
-    command -v docker > /dev/null || die "Docker is not installed"
-    command -v ffmpeg > /dev/null || die "ffmpeg is not installed"
-    command -v nvidia-smi > /dev/null || die "no NVIDIA driver found"
-    docker pull "$IMAGE"
-    docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=all "$IMAGE" --list-devices
-    echo "Ready. Try: ./openupscale.sh preview <some video>"
+# need <tool>...: stop with a plain message before something fails half way.
+need() {
+    local tool
+    for tool in "$@"; do
+        command -v "$tool" > /dev/null || die "$tool is not installed (see ./openupscale.sh doctor)"
+    done
+}
+
+require_video() { # require_video <file>
+    [[ -n $(probe "$1" width 2> /dev/null) ]] \
+        || die "cannot read a video stream from $1 (damaged, not a video, or not readable)"
 }
 
 cmd_info() {
     [[ -f $1 ]] || die "not a file: $1"
+    require_video "$1"
     ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,sample_aspect_ratio,r_frame_rate:format=duration \
         -of compact "$1"
     local found
@@ -187,7 +161,8 @@ cmd_info() {
 cmd_stack() { # cmd_stack <start|stop|status|logs> [service]
     local action=$1
     shift
-    [[ -f $ROOT/.env ]] || die "no .env yet: run ./setup-openupscale.sh"
+    [[ -f $ROOT/.env ]] || die "the web app is not set up: run ./setup-openupscale.sh --web"
+    need docker
     cd "$ROOT"
     case $action in
         start) docker compose up -d "$@" ;;
@@ -218,6 +193,7 @@ upscale_isolated() {
 # upscale_one <input> <output>
 upscale_one() {
     local in=$1 out=$2 h w s pre=() enc found filter
+    require_video "$in"
     h=$(display_height "$in")
     w=$(target_width "$in" "$height")
     s=$(scale_factor "$h" "$height")
@@ -239,10 +215,12 @@ upscale_one() {
         return 0
     fi
     if ((engine_runs_here)); then
-        [[ $runner_mode == local ]] || docker image inspect "$runner_image" > /dev/null 2>&1 \
-            || die "no $runner_image image: run scripts/build_runner.sh"
+        [[ $runner_mode == local ]] || need docker
+        [[ $runner_mode == local ]] || has_image "$runner_image" \
+            || die "no $runner_image image: run ./setup-openupscale.sh (or scripts/build_runner.sh)"
         [[ $model != vsr* ]] || ((h >= 360)) || echo "note: NVIDIA advises at least 360 lines, this has $h" >&2
     fi
+    ((engine_runs_here)) || [[ $model == lanczos ]] || need docker
     # Global, so the EXIT trap can still see it.
     work=$(mktemp -d "$(dirname "$out")/.work.XXXXXX")
     trap 'rm -rf -- "$work"' EXIT
@@ -356,6 +334,18 @@ cmd_preview() {
 main() {
     local command=${1:-help} target=""
     shift || true
+    # setup has its own options.
+    if [[ $command == setup ]]; then
+        exec "$ROOT/setup-openupscale.sh" "$@"
+    fi
+    if [[ $command == help || $command == -h || $command == --help ]]; then
+        if (($#)); then command_help "$1"; else usage; fi
+        return
+    fi
+    if [[ " $* " == *" --help "* || " $* " == *" -h "* ]]; then
+        command_help "$command"
+        return
+    fi
     if [[ $command =~ ^(start|stop|status|logs)$ ]]; then
         cmd_stack "$command" "$@"
         return
@@ -382,7 +372,7 @@ main() {
                 dry_run=1
                 shift
                 ;;
-            -*) die "unknown option: $1" ;;
+            -*) die "unknown option: $1 (see ./openupscale.sh help $command)" ;;
             *)
                 [[ -z $target ]] || die "only one input is allowed"
                 target=$1
@@ -394,15 +384,18 @@ main() {
     [[ $motion =~ ^(auto|progressive|ivtc|match|bob)$ ]] || die "--motion must be auto, progressive, ivtc, match or bob"
     [[ $parity =~ ^(auto|tff|bff)$ ]] || die "--parity must be auto, tff or bff"
     [[ $seconds =~ ^[1-9][0-9]*$ ]] || die "--seconds must be a positive number"
+    [[ $gpu =~ ^[0-9]+$ ]] || die "--gpu must be a GPU number, as nvidia-smi lists them"
+    [[ $start =~ ^[0-9]+$ ]] || die "--start must be a number of seconds"
+    [[ $quality =~ ^[0-9]+$ ]] || die "--quality must be a number"
     check_model "$model"
 
     case $command in
-        setup) cmd_setup ;;
+        doctor) cmd_doctor ;;
         info | preview | upscale | compare)
-            [[ -n $target ]] || die "$command needs a file"
+            [[ -n $target ]] || die "$command needs a file (see ./openupscale.sh help $command)"
+            need ffmpeg ffprobe
             "cmd_$command" "$target"
             ;;
-        help | -h | --help) usage ;;
         *) die "unknown command: $command (try help)" ;;
     esac
 }
