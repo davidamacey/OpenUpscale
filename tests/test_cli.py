@@ -31,6 +31,15 @@ def run(*args: object) -> subprocess.CompletedProcess[str]:
         ("720x480", "8/9", "1440x1080"),
         ("496x368", "1/1", "1456x1080"),
         ("1280x720", "1/1", "1920x1080"),
+        # 16:9 and 4:3 but for the rounding of one line in the source.
+        ("624x350", "1/1", "(1920x1080"),
+        ("624x352", "1/1", "(1920x1080"),
+        ("720x404", "1/1", "(1920x1080"),
+        ("852x480", "1/1", "(1920x1080"),
+        ("500x376", "1/1", "(1440x1080"),
+        # Two lines or more are a shape of their own.
+        ("720x400", "1/1", "(1944x1080"),
+        ("480x272", "1/1", "(1906x1080"),
     ],
 )
 def test_plan_keeps_picture_shape(tmp_path: Path, size: str, sar: str, expected: str) -> None:

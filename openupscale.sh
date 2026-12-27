@@ -71,7 +71,8 @@ display_height() { # display_height <file>
     if ((r % 180 == 0)); then probe "$1" height; else probe "$1" width; fi
 }
 
-# Output width that keeps the picture's shape, including non-square DVD pixels.
+# Output width that keeps the picture's shape, including non-square DVD pixels. Encoders want even numbers, so much
+# 16:9 video has 624x350 or 624x352 pixels: a line from 16:9 or 4:3 is that shape, not one 6 pixels off on the screen.
 target_width() { # target_width <file> <height>
     local w h sar r
     w=$(probe "$1" width)
@@ -84,7 +85,12 @@ target_width() { # target_width <file> <height>
     # A wrong shape in the file: the whole picture is shown as 4:3 or 16:9 instead.
     [[ $aspect == source ]] || { w=${aspect%:*} && h=${aspect#*:} && sar="1:1"; }
     awk -v w="$w" -v h="$h" -v n="${sar%:*}" -v d="${sar#*:}" -v th="$2" \
-        'BEGIN { printf "%d\n", int(w * n / d * th / h / 2 + 0.5) * 2 }'
+        'function near(a, b,  off) { off = x * b - y * a; return off <= d * a && -off <= d * a }
+        BEGIN {
+            x = w * n; y = h * d
+            if (near(16, 9)) { x = 16; y = 9 } else if (near(4, 3)) { x = 4; y = 3 }
+            printf "%d\n", int(x * th / y / 2 + 0.5) * 2
+        }'
 }
 
 # Colour matrix of the source. Untagged SD is BT.601, untagged HD is BT.709.

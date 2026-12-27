@@ -171,6 +171,9 @@ def expected_width(source: dict, case: Case) -> int:
     pixel = source.get("sample_aspect_ratio", "1:1")
     if re.fullmatch(r"[1-9]\d*:[1-9]\d*", pixel):
         ratio *= Fraction(*map(int, pixel.split(":")))
+    # As target_width in openupscale.sh: a line from 16:9 or 4:3 is that shape.
+    lines = {shape: abs(ratio * source["height"] / shape - source["height"]) for shape in (Fraction(16, 9), Fraction(4, 3))}  # fmt: skip
+    ratio = next((shape for shape, off in lines.items() if off <= 1), ratio)
     if "--aspect" in case.options:
         ratio = Fraction(*map(int, case.options[case.options.index("--aspect") + 1].split(":")))
     return int(ratio * case.height / 2 + Fraction(1, 2)) * 2

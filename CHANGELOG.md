@@ -10,6 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
   lines. A file that says it is interlaced now needs far fewer combed pictures to be deinterlaced.
 - A video that was trimmed without being encoded again, as phones do, is no longer refused after the work is done: the
   pictures that the trim hides were counted as missing.
+- Video that is 16:9 or 4:3 but for one line, as 624x350, 624x352 and 720x404 are, becomes exactly 1920 or 1440 wide
+  instead of 1926, 1914 or 1924.
 
 ### Added
 
