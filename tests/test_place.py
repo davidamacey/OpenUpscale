@@ -279,6 +279,7 @@ def checked(source: str, result: str) -> subprocess.CompletedProcess[str]:
     script = f"""source "{ROOT}/scripts/place.sh"
         die() {{ echo "$*" >&2; exit 1; }}
         count_streams() {{ echo 1; }}
+        shown_pictures() {{ echo; }}
         picture_span() {{ [[ $1 == source ]] && echo "{source}" || echo "{result}"; }}
         check_result source result 1"""
     return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)

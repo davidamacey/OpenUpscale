@@ -44,15 +44,15 @@ def pictures(path: Path, vf: str = "null") -> list[list[str]]:
     return [[row[2].strip(), row[5].strip()] for row in rows]
 
 
-def damaged(source: Path, target: Path, *numbers: int) -> Path:
-    """A copy with these packets overwritten."""
+def damaged(source: Path, target: Path, *numbers: int, by: bytes = b"") -> Path:
+    """A copy with these packets overwritten: by the given bytes and zeros, or by nonsense."""
     rows = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=size,pos",
                            "-of", "csv=p=0", str(source)], check=True, capture_output=True, text=True)  # fmt: skip
     packets = [tuple(map(int, row.split(",")[:2])) for row in rows.stdout.split()]
     data = bytearray(source.read_bytes())
     for number in numbers:
         size, start = packets[number]
-        data[start : start + size] = b"\xff" * size
+        data[start : start + size] = by.ljust(size, b"\0") if by else b"\xff" * size
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data)
     return target
@@ -341,6 +341,16 @@ def test_too_much_damage_still_fails(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert "not published" in result.stderr
     assert not (tmp_path / "out" / "a.480p.mkv").exists()
+
+
+def test_packets_that_only_say_nothing_changed_are_no_loss(tmp_path: Path) -> None:
+    """MPEG-4 at 25 pictures a second: a P picture with vop_coded 0, for which every decoder shows the one before."""
+    source = clip(tmp_path / "source.avi", "-c:v", "mpeg4", "-g", 100, frames=100)
+    source = damaged(source, tmp_path / "in" / "a.avi", *range(40, 60), by=b"\0\0\1\xb6\x50\xcf")
+    result = script(source, tmp_path / "out", "--motion", "progressive", OPENUPSCALE_ENCODER="x265")
+    assert result.returncode == 0, result.stderr
+    assert "missing" not in result.stdout + result.stderr
+    assert len(pictures(tmp_path / "out" / "a.480p.mkv")) == 80
 
 
 @pytest.mark.parametrize(("mode", "frames"), [("ivtc", 40), ("bob", 100), ("match", 50)])

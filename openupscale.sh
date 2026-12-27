@@ -82,8 +82,9 @@ target_width() { # target_width <file> <height>
     [[ -n $w && -n $h ]] || die "no video stream in $1"
     [[ $sar =~ ^[1-9][0-9]*:[1-9][0-9]*$ ]] || sar="1:1"
     ((r % 180 == 0)) || { local t=$w && w=$h && h=$t && sar="${sar#*:}:${sar%:*}"; }
-    # A wrong shape in the file: the whole picture is shown as 4:3 or 16:9 instead.
-    [[ $aspect == source ]] || { w=${aspect%:*} && h=${aspect#*:} && sar="1:1"; }
+    # A wrong shape in the file: the whole picture is shown as 4:3 or 16:9 instead. In hundreds, so that a line of it is
+    # not a third of the picture below.
+    [[ $aspect == source ]] || { w=${aspect%:*}00 && h=${aspect#*:}00 && sar="1:1"; }
     awk -v w="$w" -v h="$h" -v n="${sar%:*}" -v d="${sar#*:}" -v th="$2" \
         'function near(a, b,  off) { off = x * b - y * a; return off <= d * a && -off <= d * a }
         BEGIN {
