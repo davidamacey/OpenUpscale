@@ -8,6 +8,7 @@
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
   import { formatBytes } from '#lib/format.js';
+  import { PagedList } from '#lib/pagedList.svelte.js';
   import type { MediaEntry } from '#lib/api/types.js';
   import type { MediaView } from '#lib/gallery.js';
 
@@ -27,24 +28,20 @@
     onselect: (entry: MediaEntry) => void;
   } = $props();
 
-  let entries = $state<MediaEntry[]>([]);
-  let cursor = $state<string | null>(null);
-  let loading = $state(true);
+  const list = new PagedList<MediaEntry>(
+    (cursor) => api.browse(root, path, cursor),
+    (entry) => entry.path
+  );
   let error = $state('');
 
   const pick = (entry: MediaEntry) => (entry.is_dir ? onopen(entry.path) : onselect(entry));
 
   async function load() {
-    loading = true;
     error = '';
     try {
-      const page = await api.browse(root, path, cursor);
-      entries = [...entries, ...page.items];
-      cursor = page.next_cursor;
+      await list.more();
     } catch (err) {
       error = errorText(err);
-    } finally {
-      loading = false;
     }
   }
 
@@ -53,7 +50,7 @@
 
 {#if view === 'grid'}
   <ul class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-start gap-3">
-    {#each entries as entry (entry.path)}
+    {#each list.items as entry (entry.path)}
       <li class="min-w-0">
         <MediaCard {entry} selected={selected === entry.path} onpick={() => pick(entry)} />
       </li>
@@ -61,7 +58,7 @@
   </ul>
 {:else}
   <ul class="surface divide-y divide-line">
-    {#each entries as entry (entry.path)}
+    {#each list.items as entry (entry.path)}
       <li>
         <button
           type="button"
@@ -86,10 +83,10 @@
 {/if}
 {#if error}
   <ErrorState message={error} onretry={load} />
-{:else if loading}
+{:else if list.loading}
   <p class="text-body text-fg-2" role="status">Loading</p>
-{:else if cursor}
+{:else if list.cursor}
   <button type="button" class="btn" onclick={load}>Load more</button>
-{:else if !entries.length}
+{:else if !list.items.length}
   <EmptyState icon="folder" title="Nothing here" description="This folder holds no videos." />
 {/if}
