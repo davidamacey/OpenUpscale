@@ -182,6 +182,17 @@ class Job(Public, Timed, Leased, Base):
         ),
         Index(None, "batch_id", "status"),
         _trigrams("jobs", "path"),
+        # The finished jobs that time estimates read, newest first.
+        Index(
+            "ix_jobs_finished",
+            "id",
+            postgresql_where=text(
+                "status = 'done' AND started_at IS NOT NULL AND output_bytes IS NOT NULL"
+            ),
+            sqlite_where=text(
+                "status = 'done' AND started_at IS NOT NULL AND output_bytes IS NOT NULL"
+            ),
+        ),
         # Two live jobs must never write the same file.
         Index(
             "uq_jobs_live_target",
