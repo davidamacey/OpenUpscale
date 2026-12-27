@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Changed: files are much smaller. Balanced is now 40% of the size before at a VMAF of 95 against the model's pictures,
+  and Smaller and Best were measured too (`docs/encoding.md`). Make a file again to shrink it.
+- AV1 on graphics cards that encode it (RTX 40 and newer), found out by trying; other cards write HEVC and say so. Not yet
+  run on such a card. AV1 on the processor is now `--codec av1-cpu`. Settings and `doctor` say what each card encodes.
 - Web app: up to three graphics cards, one worker each (`./setup-openupscale.sh --gpu 0,2`); one card stays the default.
   A card works only while enough of its memory is free, can be switched off in Settings, and can be chosen for a video.
   The versions of a blind round are made on every free card. A restarted worker takes back only its own work.

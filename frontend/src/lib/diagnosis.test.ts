@@ -7,7 +7,7 @@ it('says what the machine can do, and names no folder of it', () => {
   expect(text.split('\n')).toEqual([
     'OpenUpscale 0.1.0',
     'Worker: online',
-    'Card 0: Test card, 2000 of 24000 MB in use',
+    'Card 0: Test card, 2000 of 24000 MB in use, encodes hevc and h264',
     'Encoders: Hevc 8-bit and 10-bit, H264 8-bit, Av1 no',
     'Models ready: lanczos, span',
     'Models missing: vsr',

@@ -149,7 +149,7 @@ run_engine() {
     local filters turn
     filters=$(motion_filter "$4" "$5")
     turn=$(rotation "$1")
-    local args=(--engine "$model" --width "$3" --height "$height" --quality "$(quality_number)"
+    local args=(--engine "$model" --width "$3" --height "$height" --quality "$quality"
         --codec "$codec" --bits "$bits"
         --matrix "$(source_matrix "$1")" --encoder "${OPENUPSCALE_ENCODER:-auto}"
         --check "${OPENUPSCALE_CHECK:-8}" --decode "${OPENUPSCALE_DECODE:-cpu}"
@@ -184,7 +184,7 @@ add_streams() {
     start=$(ffprobe -v error -show_entries format=start_time -of default=nw=1:nk=1 "$2")
     [[ $start =~ ^-?[0-9.]+$ ]] || start=0
     set_stream_args "$2"
-    read -r -a tail <<< "$(container_args)"
+    read -r -a tail <<< "$(container_args "$1")"
     [[ $container == mp4 ]] || fonts=(-map '1:t?' -c:t copy)
     ffmpeg -nostdin -v error -y -copyts -i "$1" -i "$2" -map 0:v:0 -map '1:a?' -map '1:s?' "${fonts[@]}" \
         -map_chapters 1 -map_metadata 1 -c:v copy "${stream_args[@]}" ${4:+-metadata:s:v:0 "handler_name=$4"} \
@@ -311,6 +311,7 @@ upscale_one() {
 
     echo "upscaling ${in##*/} (${model}, ${w}x${height})"
     run_engine "$source" "$work/picture.mkv" "$w" "${found% *}" "${found#* }"
+    note_codec "$work/picture.mkv"
     add_streams "$work/picture.mkv" "$source" "$work/final.$container" "$( ((blind)) || record "$in")"
     check_result "$source" "$work/final.$container" "$(motion_yield "${found% *}")"
     mv -- "$work/final.$container" "$out"

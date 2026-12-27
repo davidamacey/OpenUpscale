@@ -6,7 +6,9 @@ import json
 from uuid import UUID
 
 import pytest
+from app.models import utcnow
 from app.repositories import jobs as repo
+from app.repositories import state
 from app.worker import heartbeat, process, upscale
 from conftest import job_body
 from test_worker_jobs import published, submit
@@ -103,7 +105,8 @@ def test_a_codec_that_failed_its_trial_is_not_offered(client, context, monkeypat
     script = tmp_path / "openupscale.sh"
     script.write_text(
         "#!/bin/sh\nprintf 'hevc 8 hevc_nvenc yes\\nhevc 10 hevc_nvenc no\\n"
-        "h264 8 h264_nvenc yes\\nav1 8 libsvtav1 no\\nav1 10 libsvtav1 no\\n'\n"
+        "h264 8 h264_nvenc yes\\nav1 8 av1_nvenc no\\nav1 10 av1_nvenc no\\n"
+        "av1-cpu 8 libsvtav1 no\\nav1-cpu 10 libsvtav1 no\\n'\n"
     )
     script.chmod(0o755)
     own = context.settings.model_copy(update={"repo_root": tmp_path})
@@ -112,16 +115,49 @@ def test_a_codec_that_failed_its_trial_is_not_offered(client, context, monkeypat
     heartbeat.beat(context)
     codecs = choices(client, "codecs")
     assert {name: codec["bit_depths"] for name, codec in codecs.items()} == {
-        "hevc": [8], "h264": [8], "av1": [],
+        "hevc": [8], "h264": [8], "av1": [], "av1-cpu": [],
     }  # fmt: skip
-    assert (codecs["av1"]["supported"], codecs["av1"]["reason"]) == (
-        False,
-        "the worker cannot encode it",
-    )
+    assert {name: codecs[name]["reason"] for name in ("av1", "av1-cpu")} == {
+        "av1": "no card here encodes it: that takes an RTX 40 or newer",
+        "av1-cpu": "the worker cannot encode it",
+    }
+    assert client.get("/api/system").json()["gpus"][0]["encodes"] == ["hevc", "h264"]
     for chosen in ({"codec": "av1"}, {"bit_depth": 10}):
         answer = client.post("/api/jobs", json=job_body("Show/one.mkv", output_settings=chosen))
         assert answer.status_code == 400
         assert "the worker cannot encode" in answer.json()["detail"]
+
+
+def test_one_card_with_av1_is_enough_and_the_other_writes_hevc(client, context):
+    rows = [("hevc", 8, "hevc_nvenc"), ("hevc", 10, "hevc_nvenc"), ("av1", 8, "av1_nvenc")]
+    for card, has_av1 in ((0, False), (1, True)):
+        found = [{"codec": codec, "bits": bits, "encoder": name, "works": codec != "av1" or has_av1}
+                 for codec, bits, name in rows]  # fmt: skip
+        with context.sessions.begin() as session:
+            state.save_worker(session, f"gpu{card}", card, None, utcnow())
+            state.save_encoders(session, f"gpu{card}", found)
+    av1 = choices(client, "codecs")["av1"]
+    assert (av1["supported"], av1["bit_depths"]) == (True, [8])
+    assert av1["help"].endswith("Card 0 cannot, and writes HEVC instead.")
+    cards = client.get("/api/system").json()["gpus"]
+    assert [card["encodes"] for card in cards] == [["hevc"], ["hevc", "av1"]]
+    assert submit(client, output_settings={"codec": "av1"})["output_settings"]["codec"] == "av1"
+
+
+def test_a_job_says_that_its_card_wrote_hevc(client, fake, monkeypatch):
+    context, _ = fake
+    said = "this card has no AV1 encoder (RTX 40 and newer have one): the file is HEVC"
+
+    def run(command, **_options):
+        with open(f"{command[command.index('-o') + 1]}/one.1080p.mkv", "w") as made:
+            made.write("x")
+        return process.Done(0, f"motion: bob\nnote: {said}\ndone: x\n")
+
+    monkeypatch.setattr(process, "run", run)
+    job = submit(client, output_settings={"codec": "av1"})
+    upscale.run_next(context)
+    done = client.get(f"/api/jobs/{job['id']}").json()
+    assert (done["status"], done["note"]) == ("done", said)
 
 
 def waiting(client) -> list[dict]:

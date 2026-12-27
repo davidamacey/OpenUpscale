@@ -3,6 +3,7 @@
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
   import { formatMb } from '#lib/format.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
   import { systemStore } from '#lib/stores/system.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import type { Gpu } from '#lib/api/types.js';
@@ -19,6 +20,12 @@
       ? { text: 'Waiting', tone: 'chip-warn' }
       : { text: 'Free', tone: 'chip-success' };
   }
+
+  const labels = (gpu: Gpu) =>
+    optionsStore.all.codecs
+      .filter((codec) => gpu.encodes.includes(codec.value))
+      .map((codec) => codec.label)
+      .join(', ');
 
   async function change(gpu: Gpu, box: HTMLInputElement) {
     busy = true;
@@ -61,6 +68,9 @@
           max={gpu.memory_total_mb}
           value={gpu.memory_used_mb}
         ></progress>
+      {/if}
+      {#if gpu.encodes.length}
+        <p class="text-meta text-fg-2">Encodes {labels(gpu)}</p>
       {/if}
       {#if gpu.online && gpu.enabled && gpu.hold}
         <p class="text-body text-warn-text">{gpu.hold}</p>

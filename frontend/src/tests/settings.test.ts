@@ -36,6 +36,7 @@ describe('the Settings page', () => {
     expect(screen.getByText('Working')).toBeVisible();
     expect(screen.getByText('waiting for memory on card 2: 1 GB are free')).toBeVisible();
     expect(screen.getByText('Not running')).toBeVisible();
+    expect(screen.getAllByText('Encodes Hevc, H264')).toHaveLength(3);
     const use = screen.getByRole('checkbox', { name: /Use card 0/ });
     expect(use).toBeChecked();
     await userEvent.click(use);

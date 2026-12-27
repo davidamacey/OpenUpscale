@@ -160,6 +160,12 @@ check_nvenc() {
         if ffmpeg -nostdin -v error -f lavfi -i color=size=256x256:duration=0.1 -c:v hevc_nvenc -f null - \
             > /dev/null 2>&1; then
             ok "ffmpeg encodes with NVENC"
+            if ffmpeg -nostdin -v error -f lavfi -i color=size=256x256:duration=0.1 -c:v av1_nvenc -f null - \
+                > /dev/null 2>&1; then
+                ok "the card encodes AV1"
+            else
+                ok "the card has no AV1 encoder (RTX 40 and newer have one): --codec av1 writes HEVC on it"
+            fi
         else
             bad "ffmpeg lists NVENC but cannot use it" \
                 "update the NVIDIA driver, or export OPENUPSCALE_ENCODER=x265 (slower)"

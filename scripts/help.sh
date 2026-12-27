@@ -27,8 +27,9 @@ Options
   --motion M         auto (default), progressive, ivtc, match or bob
   --parity P         auto (default), tff or bff
   --quality Q        smaller, balanced (default), best, or the encoder's own number (lower is better)
-  --codec C          hevc (default), h264 (plays anywhere) or av1 (smallest, slow: on the CPU)
-  --bits N           8 (default) or 10, which can reduce banding but adds no detail
+  --codec C          hevc (default), h264 (plays anywhere, larger files), av1 (needs an RTX 40 or newer card;
+                     others write HEVC) or av1-cpu (AV1 on the processor: a tenth smaller, slow)
+  --bits N           8 (default) or 10: much less banding at the same size, for players from about 2017 on
   --container C      mkv (default, keeps every subtitle) or mp4 (phones, browsers, Apple)
   --audio A          copy (default) or aac
   --aspect A         source (default), 4:3 or 16:9: the shape of the whole picture, where the file has it wrong
@@ -50,7 +51,7 @@ render_help() {
   --motion M   auto (default), progressive, ivtc, match or bob
   --parity P   auto (default), tff or bff
   --quality Q  smaller, balanced (default), best, or the encoder's own number
-  --codec C    hevc (default), h264 or av1; --bits 8 (default) or 10
+  --codec C    hevc (default), h264, av1 or av1-cpu; --bits 8 (default) or 10
   --container C  mkv (default) or mp4; --audio copy (default) or aac
   --aspect A   source (default), 4:3 or 16:9, for a file with the wrong shape
   --force      also when the video has the asked height or width already
