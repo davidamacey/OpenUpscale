@@ -33,6 +33,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Removed: the video2x engine and `--no-runner`. `realesr-animevideov3` and `realesrgan-plus` now mean `anime` and
   `x4plus`; the default model is `anime`.
 - Fixed: one damaged picture no longer fails the whole video. It is left out, and the log and the job's note say so.
+- Fixed: a file that appears at the target during a run is never replaced; a result may lack 2 s at most, not 2% of its
+  length, and missing pictures are said; the TensorRT engines are never kept in a media folder.
+- Web app, fixed: a worker that lost its job to another one changes nothing any more; what a dead worker left of a
+  cancelled job is deleted; slow viewers of originals no longer fill the page's memory; a link to a video that is being
+  judged blind is refused like the video itself.
+- `scripts/build_images.sh` builds the images and checks that they start; `scripts/scan_images.sh` refuses one that was
+  not built from the files here.
 - Fixed: sound out of step when a file's picture starts later than its sound.
 - Hooks for JSON, Dockerfiles and the web app's types, and migration tests on a throwaway PostgreSQL 18.
 - One command installs the command line or the web app, finding media folders and stating download sizes;

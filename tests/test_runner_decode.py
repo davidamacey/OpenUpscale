@@ -317,6 +317,7 @@ def test_a_repaired_file_is_not_taken_for_one_that_lost_pictures(
     source = clip(tmp_path / "in" / "a.avi", "-c:v", "mpeg4", frames=50)
     result = script(source, tmp_path / "out", "--motion", mode, "--parity", "tff")
     assert result.returncode == 0, result.stderr
+    assert "missing" not in result.stdout
     assert len(pictures(tmp_path / "out" / "a.480p.mkv")) == frames
 
 

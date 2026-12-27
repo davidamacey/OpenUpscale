@@ -237,8 +237,10 @@ check_folders() {
     done
     [[ $(realpath -m -- "$(env_value MODEL_STORE_DIR "$draft")") == "$(realpath -m -- "$model_store")" ]] \
         || die "MODEL_STORE_DIR is another folder in your shell than in .env: give --models-dir DIR to choose"
-    for name in OUTPUT_DIR WORK_DIR MODEL_STORE_DIR; do
+    for name in OUTPUT_DIR WORK_DIR MODEL_STORE_DIR ENGINE_CACHE_DIR; do
         folder=$(env_value "$name" "$draft")
+        # By default the engines are in the model store.
+        [[ -n $folder || $name != ENGINE_CACHE_DIR ]] || continue
         [[ -n $folder ]] || die "$name is not set in .env"
         for media_name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES; do
             source_dir=$(env_value "$media_name" "$draft")

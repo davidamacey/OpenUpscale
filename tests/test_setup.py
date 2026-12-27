@@ -186,6 +186,17 @@ def test_setup_refuses_output_inside_a_media_folder(machine: Machine) -> None:
     assert "must not be inside MEDIA_TV" in result.stderr
 
 
+def test_setup_and_start_refuse_engines_inside_a_media_folder(machine: Machine) -> None:
+    shows = machine.home / "tv"
+    shows.mkdir()
+    install_web(machine)
+    edit_env(machine, "ENGINE_CACHE_DIR", f"ENGINE_CACHE_DIR={shows}/engines")
+    for result in (machine.setup("--yes"), machine.run("openupscale.sh", "start")):
+        assert result.returncode != 0
+        assert "ENGINE_CACHE_DIR must not be inside" in result.stderr
+    assert not (shows / "engines").exists()
+
+
 def test_setup_stops_on_a_missing_requirement_with_a_fix(machine: Machine) -> None:
     result = machine.setup("--yes", FAKE_RUNTIMES="{}")
     assert result.returncode != 0
