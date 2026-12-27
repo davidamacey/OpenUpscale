@@ -10,8 +10,6 @@ from typing import Any
 
 # Share of red and of blue in brightness.
 WEIGHTS = {"bt601": (0.299, 0.114), "bt709": (0.2126, 0.0722)}
-# Spread of the film grain, of 255: light. A starting value, not yet judged by eye.
-GRAIN = 3.0
 
 
 def _blend(left: Any, right: Any) -> Any:

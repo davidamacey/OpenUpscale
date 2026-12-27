@@ -23,6 +23,7 @@ from checked import Checked
 from checks import check_brightness
 from decode import decode
 from engines import make_engine
+from grain import film_grain
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterator
@@ -243,8 +244,8 @@ class OnCard:
     def _grain(self, height: int, width: int, number: int) -> Any:
         # The number of the picture as the seed: the same run gives the same file.
         self._random.manual_seed(number)
-        size = (height, width)
-        return colour.GRAIN * torch.randn(size, generator=self._random, device=self.device)
+        noise = torch.randn((height, width), generator=self._random, device=self.device)
+        return film_grain(torch, noise)
 
     def _resize(self, rgb: Any, height: int, width: int) -> Any:
         source = rgb.permute(0, 2, 3, 1).contiguous()

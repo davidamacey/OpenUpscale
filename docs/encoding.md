@@ -70,6 +70,17 @@ At `cq 28`, eight clips. A change is worth having only if it lies above the line
 
 Banding is measured with CAMBI, part of VMAF: 0 is none, and from about 5 it annoys. 8-bit files have 3.1 on average, 10-bit files 0.6, at the same size. The default stays 8-bit because HEVC players from before about 2017 often lack 10-bit.
 
+## Grain
+
+`--clean grain` ([Cleaning up](usage.md#cleaning-up)) is added to the finished picture on the card, before this one encoding, so it works with every codec, quality and depth. Fine grain is the first thing an encoder throws away. 48 pictures of a black and white sitcom at 1620x1080, HEVC NVENC:
+
+| Grain | Kept at `cq 31` / `cq 27` / `cq 23` | Size at `cq 27` |
+| --- | --- | --- |
+| as fine as a pixel, spread 3 | 2% / 5% / 11% | x1.24 |
+| **two pixels wide, spread 4** | 32% / 49% / 59% | x1.82 |
+
+So the grain is about two pixels wide (`runner/grain.py`). A 20 s clip of the same show went from 12.5 to 18.2 MB at Balanced and from 7.7 to 10.6 MB at Smaller, at the same speed (span, RTX 3080 Ti). Best keeps the most of it. The other three clean-up filters run before the model and change nothing here.
+
 ## Shrinking a file that is already there
 
 Not offered. Encoding the old `cq 20` file again at `cq 28` gave 1.2 to 1.3 VMAF less than encoding the model's pictures at `cq 28` directly: the second encoder also spends bits on the damage of the first. With the fast models, upscaling again takes about as long as the first time, with no loss. If the source is gone:

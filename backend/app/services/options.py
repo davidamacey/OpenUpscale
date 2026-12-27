@@ -39,7 +39,10 @@ CLEANUPS = {
     "deblock": ("Deblock", "Softens the square blocks of strongly compressed files."),
     "denoise": ("Light denoise", "Takes away tape and film noise, and a little fine texture."),
     "dehalo": ("Dehalo", "For bright or dark lines along edges. Softens a picture without them."),
-    "grain": ("Grain", "For faces and walls that look too smooth. Makes the file much larger."),
+    "grain": (
+        "Grain",
+        "For faces and walls that look too smooth. Makes the file about half as large again.",
+    ),
 }
 CODECS = {
     "hevc": (

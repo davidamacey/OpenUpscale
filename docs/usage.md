@@ -64,7 +64,7 @@ Four filters around the model, all off by default. Each has one strength.
 | `deblock` | square blocks from strong compression (most `.avi` rips) | softens the 8-pixel grid, before the model |
 | `denoise` | tape or film noise | takes away light noise and a little fine texture, before the model; slows the fastest models |
 | `dehalo` | bright or dark lines along edges, from sharpening | undoes part of the sharpening, before the model; softens a picture without halos |
-| `grain` | faces and walls look too smooth or plastic | adds light grain after the model; the file becomes several times larger |
+| `grain` | faces and walls look too smooth or plastic | adds light grain to the finished picture; the file becomes about half as large again, and the speed stays the same |
 
 ```bash
 ./openupscale.sh preview episode.avi --clean deblock,denoise

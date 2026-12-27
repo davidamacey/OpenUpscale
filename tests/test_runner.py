@@ -135,10 +135,10 @@ def test_grain_is_light_new_in_every_picture_and_in_the_brightness_only(
     np.testing.assert_array_equal(grainy, again)
     np.testing.assert_array_equal(grainy[:, 240:], plain[:, 240:])
     added = (grainy - plain)[:, :240]
-    assert added.std(axis=(1, 2)) == pytest.approx([3] * 10, abs=0.1)
-    assert np.abs(added).max() < 20
-    # Two pictures with the same grain would differ by nothing, two with their own by the root of 2 times 3.
-    assert np.diff(added, axis=0).std(axis=(1, 2)) == pytest.approx([4.24] * 9, abs=0.15)
+    assert added.std(axis=(1, 2)) == pytest.approx([4] * 10, abs=0.2)
+    assert np.abs(added).max() < 25
+    # Two pictures with the same grain would differ by nothing, two with their own by the root of 2 times 4.
+    assert np.diff(added, axis=0).std(axis=(1, 2)) == pytest.approx([5.66] * 9, abs=0.3)
 
 
 def test_an_encoder_that_fails_is_replaced_and_named(tmp_path: Path) -> None:

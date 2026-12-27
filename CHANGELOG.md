@@ -7,7 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 
 - `--clean deblock,denoise,dehalo,grain`: clean-up before the model and grain after it, one strength each, off by default.
-  In the web app per video, folder or preset, and in previews.
+  In the web app per video, folder or preset, and in previews. Grain is encoded with the picture, in every codec, and is
+  as coarse as it must be for the encoder to keep it.
 - Web app: "Suggest settings" measures a video and names a preset and clean-up with the reasons. It is never applied by
   itself and chooses no model.
 - Changed: files are much smaller. Balanced is now 40% of the size before at a VMAF of 95 against the model's pictures,

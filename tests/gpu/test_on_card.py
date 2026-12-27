@@ -123,8 +123,21 @@ def test_grain_is_light_new_in_every_picture_and_the_same_in_the_next_run(
     plain, grainy, again = made
     np.testing.assert_array_equal(grainy, again)
     added = grainy - plain
-    assert added.std(axis=(1, 2)) == pytest.approx([3] * FRAMES, abs=0.1)
-    assert np.diff(added, axis=0).std(axis=(1, 2)) == pytest.approx([4.24] * (FRAMES - 1), abs=0.15)
+    assert added.std(axis=(1, 2)) == pytest.approx([4] * FRAMES, abs=0.2)
+    assert np.diff(added, axis=0).std(axis=(1, 2)) == pytest.approx([5.66] * (FRAMES - 1), abs=0.3)
+
+
+def test_the_encoder_keeps_a_good_part_of_the_grain(tmp_path: Path) -> None:
+    """Of grain as fine as a pixel, NVENC kept a twentieth at this quality."""
+    source = clip(tmp_path / "in.mkv")
+    made = {}
+    for grain in (False, True):
+        for lossless in (False, True):
+            file = tmp_path / f"{grain}{lossless}.mkv"
+            run(Job(source, file, "lanczos", width=960, height=720, lossless=lossless, grain=grain))
+            made[grain, lossless] = np.stack(pictures(file)[:40])
+    asked, got = (made[True, lossless] - made[False, lossless] for lossless in (True, False))
+    assert (asked * got).sum() / (asked**2).sum() > 0.3
 
 
 @pytest.mark.parametrize(("width", "height"), [(480, 360), (200, 150)])

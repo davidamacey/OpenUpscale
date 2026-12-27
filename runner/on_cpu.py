@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from av.video.reformatter import Interpolation, VideoReformatter
-from colour import GRAIN
 from decode import decode
+from grain import film_grain
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -37,8 +37,8 @@ def add_grain(picture: av.VideoFrame, bits: int, number: int) -> None:
     unit = 2 ** (bits - 8)
     rows = np.frombuffer(picture.planes[0], np.uint8 if bits == 8 else np.uint16)
     luma = rows.reshape(picture.height, -1)[:, : picture.width]
-    grain = np.random.default_rng(number).normal(0, GRAIN * unit, luma.shape)
-    luma[:] = np.clip(np.round(luma + grain), 0, 256 * unit - 1)
+    noise = np.random.default_rng(number).standard_normal(luma.shape, np.float32)
+    luma[:] = np.clip(np.round(luma + film_grain(np, noise) * unit), 0, 256 * unit - 1)
 
 
 class OnCpu:

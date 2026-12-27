@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Optional clean-up around the model, off unless --clean asks: deblock, denoise and dehalo before it, as filters here,
-# and grain after it, which the runner adds to the finished picture (GRAIN in runner/colour.py).
+# and grain after it, which the runner adds to the finished picture (runner/grain.py).
 # Sourced by openupscale.sh. One strength each, starting values measured on a few clips (docs/usage.md), not yet
 # judged by eye. Only filters that every build of ffmpeg has, also the one inside the runner's PyAV, which lacks the
 # GPL ones such as hqdn3d. https://ffmpeg.org/ffmpeg-filters.html
