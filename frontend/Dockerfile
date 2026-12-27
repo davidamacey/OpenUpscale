@@ -13,8 +13,9 @@ RUN apk upgrade --no-cache
 # A whole nginx.conf, with its pid and temporary files in /tmp, so that any user ID can run it.
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/build /usr/share/nginx/html
-USER nginx
+# The nginx user of the base image.
+USER 101:101
 EXPOSE 8080
-HEALTHCHECK CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1
+HEALTHCHECK CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
 ENTRYPOINT []
 CMD ["nginx", "-g", "daemon off;"]

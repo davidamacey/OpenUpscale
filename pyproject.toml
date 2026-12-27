@@ -5,3 +5,4 @@ extend-exclude = ["legacy", "third_party"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["db: needs a PostgreSQL server (Docker, or MIGRATION_TEST_URL)"]

@@ -15,3 +15,10 @@ runs = "npm --prefix frontend test"
 needs = ["node"]
 paths = ["frontend/src/**/*.test.ts"]
 markers = []
+
+[tier.db]
+description = "Alembic revisions on a throwaway PostgreSQL 18; skipped without Docker."
+runs = ".venv/bin/pytest tests/db"
+needs = ["docker"]
+paths = ["tests/db/**"]
+markers = ["db"]

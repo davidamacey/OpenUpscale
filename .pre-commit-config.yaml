@@ -29,6 +29,7 @@ repos:
         exclude: ^(.*\.md|.*\.txt)$
       - id: end-of-file-fixer
         exclude: ^(.*\.md|.*\.txt)$
+      - id: check-json
       - id: check-toml
       - id: check-yaml
         args: [--unsafe]
@@ -181,6 +182,28 @@ repos:
       - id: markdownlint-cli2
         language_version: system
 
+
+  # svelte-check is the type check (in place of the kit's bare tsc, which does not read .svelte files). Run
+  # from frontend/ with its own node_modules (npm ci); a missing node_modules fails the hook.
+  - repo: local
+    hooks:
+      - id: ts-typecheck
+        name: svelte-check (frontend)
+        entry: npm --prefix frontend run check
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+        stages: [pre-push]
+
+  # hadolint uses the binary on PATH (2.17.0, the version CI installs).
+  - repo: local
+    hooks:
+      - id: hadolint
+        name: hadolint (Dockerfiles)
+        entry: hadolint
+        language: system
+        files: (^|/)(Dockerfile[^/]*|[^/]*\.Dockerfile)$
+        exclude: ^(legacy|third_party)/|\.dockerignore$
 
 # `pre-commit install` installs all four hook types. pre-merge-commit makes `git merge --no-ff` run the
 # commit-stage hooks on what the merge brings in. A hook that names no `stages` runs at commit and merge.
