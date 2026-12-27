@@ -6,3 +6,4 @@ numpy==2.5.5
 opencv-python-headless==4.13.0.92
 -r backend/requirements.txt
 httpx==0.28.1
+pyyaml==6.0.5

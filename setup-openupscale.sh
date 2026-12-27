@@ -357,7 +357,7 @@ for card in "${chosen[@]}"; do
     docker run --rm --gpus "device=$card" --entrypoint nvidia-smi "$runner_image" -L \
         || die "a container cannot use GPU $card: check the NVIDIA Container Toolkit ($toolkit_url)"
 done
-((! build_web)) || (cd "$ROOT" && docker compose --env-file "$draft" build)
+((! build_web)) || "$ROOT/scripts/build_images.sh"
 
 # Everything worked: keep the settings.
 if ((! web)) && [[ -n $models_dir ]]; then
