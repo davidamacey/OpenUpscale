@@ -29,8 +29,8 @@ BATCH = 40
 KNOWN_PAGE = 1000
 # An index entry of PostgreSQL holds at most 2704 bytes.
 MAX_PATH_BYTES = 2000
-# The names that services/jobs.py gives: <source>.<height>p.<engine>[.<motion>][.<shape>][ (<number>)].<container>
-MADE = re.compile(r"^(.+)\.\d+p(?:\.[^.]+){0,3}\.(?:mkv|mp4)$")
+# The names that services/jobs.py gives: <source>.<height>p.<engine>[.<motion>][.<shape>][.<clean-up>][ (<number>)].<container>
+MADE = re.compile(r"^(.+)\.\d+p(?:\.[^.]+){0,4}\.(?:mkv|mp4)$")
 
 
 def index(context: Context) -> None:

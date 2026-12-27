@@ -22,7 +22,7 @@ from app.services import media, queue
 from app.services.errors import ServiceError
 from app.worker import process, progress
 from app.worker.context import Context
-from app.worker.excerpts import output_args
+from app.worker.excerpts import clean_args, output_args
 from app.worker.lease import Lease, closed_on_error, stored, tried
 
 JOB_TIMEOUT_S = 48 * 3600
@@ -111,7 +111,7 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
         [
             str(settings.openupscale), "upscale", str(source), "-o", str(staging),
             "--height", str(job.height), "--motion", job.motion, "--model", job.engine,
-            *output_args(written), "--aspect", job.aspect,
+            *output_args(written), "--aspect", job.aspect, *clean_args(job.cleanup),
         ],
         timeout_s=JOB_TIMEOUT_S,
         env={"MODEL_STORE_DIR": str(settings.model_store_dir)},

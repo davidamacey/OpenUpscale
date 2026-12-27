@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Protocol
 import cv2
 import numpy as np
 
-from grader.clips import frame_values
+from grader.frames import BLOCKINESS, frame_values
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -82,8 +82,7 @@ class Encoding:
         chosen = "+".join(f"eq(n\\,{n})" for n in version.choice.stills)
         frames = frame_values(
             version.file,
-            f"select='{chosen}',blurdetect,scale={width}:{height},"
-            "blockdetect=period_min=7:period_max=9",
+            f"select='{chosen}',blurdetect,scale={width}:{height},{BLOCKINESS}",
         )
         return {key: [f.get(key, math.nan) for f in frames] for key in ("block", "blur")}
 

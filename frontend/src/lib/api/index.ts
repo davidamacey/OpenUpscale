@@ -30,6 +30,8 @@ export const api = {
   mediaIndex: () => get<T.Task>('/media/index'),
   startMediaIndex: () => post<T.Task>('/media/index'),
   mediaInfo: (root: string, path: string) => get<T.MediaInfo>('/media/info', { root, path }),
+  mediaScan: (root: string, path: string) => get<T.MediaScan>('/media/scan', { root, path }),
+  startMediaScan: (root: string, path: string) => post<T.MediaScan>('/media/scan', { root, path }),
   createRound: (body: T.RoundRequest) => post<T.Round>('/rounds', body),
   rounds: (cursor: string | null, filters?: object) =>
     get<T.Page<T.RoundSummary>>('/rounds', { ...filters, cursor, limit: 25 }),

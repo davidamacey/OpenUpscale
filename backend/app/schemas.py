@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, Field, SecretStr, field_validator, model_validator
@@ -16,6 +16,8 @@ SourceKind = Literal[
 ]
 Motion = Literal["auto", "progressive", "ivtc", "match", "bob"]
 Aspect = Literal["source", "4:3", "16:9"]
+# In the order in which they run, as in scripts/cleanup.sh.
+CleanupStep = Literal["deblock", "denoise", "dehalo", "grain"]
 Height = Literal[480, 720, 1080, 2160]
 Resolution = Literal["sd", "hd", "uhd"]
 Codec = Literal["hevc", "h264", "av1"]
@@ -63,6 +65,12 @@ def _without_nul(value: str) -> str:
     return value
 
 
+def _in_order(steps: list[CleanupStep]) -> list[CleanupStep]:
+    """Each once, so that the same choice is always the same list."""
+    return [step for step in get_args(CleanupStep) if step in steps]
+
+
+Cleanup = Annotated[list[CleanupStep], AfterValidator(_in_order)]
 # Text that is stored: PostgreSQL cannot hold a NUL character.
 StoredText = Annotated[str, AfterValidator(_without_nul)]
 
@@ -104,6 +112,10 @@ class MotionChoice(Choice):
 
 class AspectChoice(Choice):
     value: Aspect
+
+
+class CleanupChoice(Choice):
+    value: CleanupStep
 
 
 class HeightChoice(Choice):
@@ -157,6 +169,7 @@ class Options(BaseModel):
     source_kinds: list[SourceKindChoice]
     motions: list[MotionChoice]
     aspects: list[AspectChoice]
+    cleanups: list[CleanupChoice]
     heights: list[HeightChoice]
     codecs: list[CodecChoice]
     qualities: list[QualityChoice]
@@ -325,6 +338,25 @@ class MediaInfo(BaseModel):
     audio_codecs: list[str]
 
 
+class ScanRequest(BaseModel):
+    root: str
+    path: StoredText = Field(max_length=2000)
+
+
+class Suggestion(BaseModel):
+    """Where to start for a video, from what was measured of it. Nothing uses it until a person does."""
+
+    preset_id: str
+    cleanup: Cleanup
+    reasons: list[str] = Field(description="why, and what could not be told, for people")
+
+
+class MediaScan(BaseModel):
+    status: TaskStatus = Field(description="idle: nobody has looked at this file yet")
+    note: str | None = Field(default=None, description="why it failed")
+    suggestion: Suggestion | None = None
+
+
 class ClipRequest(BaseModel):
     root: str
     path: str
@@ -477,6 +509,7 @@ class PresetRequest(BaseModel):
     height: Height = 1080
     motion: Motion = "auto"
     aspect: Aspect = "source"
+    cleanup: Cleanup = []
     output_settings: OutputSettings = OutputSettings()
 
     @field_validator("name")
@@ -510,6 +543,7 @@ class Overrides(BaseModel):
     aspect: Aspect | None = Field(
         default=None, description="the shape of the whole picture, for a file that has it wrong"
     )
+    cleanup: Cleanup | None = None
     output_settings: OutputSettings | None = None
 
 
@@ -547,6 +581,7 @@ class PreviewOutput(BaseModel):
     engine: str
     height: Height
     aspect: Aspect
+    cleanup: Cleanup
     output_settings: OutputSettings
     time_s: Range | None = Field(description="for the whole video")
     size_bytes: Range | None = Field(description="of the whole video")
@@ -608,6 +643,7 @@ class JobSummary(BaseModel):
     height: Height
     motion: Motion
     aspect: Aspect
+    cleanup: Cleanup
     status: JobStatus
     output_settings: OutputSettings
     progress: JobProgress | None = Field(description="only while it runs")

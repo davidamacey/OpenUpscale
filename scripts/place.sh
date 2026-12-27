@@ -55,7 +55,7 @@ name_results() { # name_results <input>
 record() { # record <source>
     printf 'OpenUpscale %s %sp %s %s-bit %s, audio %s, motion %s %s, shape %s, from %s bytes' \
         "${model:?}" "$height" "${codec:?}" "${bits:?}" "${quality:?}" "${audio:?}" "${motion:?}" "${parity:?}" \
-        "${aspect:?}" "$(stat -L -c %s -- "$1")"
+        "${aspect:?}${clean:+, cleaned $clean}" "$(stat -L -c %s -- "$1")"
 }
 
 # The file is there already. Say so, and say when it is not what was asked for now.

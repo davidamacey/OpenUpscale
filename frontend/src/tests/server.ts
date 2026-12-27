@@ -96,6 +96,7 @@ export const OPTIONS: Options = {
   ),
   motions: choices('auto', 'progressive', 'ivtc', 'match', 'bob'),
   aspects: choices('source', '4:3', '16:9'),
+  cleanups: choices('deblock', 'denoise', 'dehalo', 'grain').map((c) => ({ ...c, default: false })),
   heights: choices(1080, 480, 720, 2160),
   codecs: [
     { ...choices('hevc')[0], bit_depths: [8, 10] },
@@ -131,6 +132,7 @@ const preset = (id: string, kind: Preset['source_kind'], uses: string, root?: st
     height: 1080,
     motion: 'auto',
     aspect: 'source',
+    cleanup: [],
     output_settings: WRITTEN,
     uses,
     basis: 'suggested',
@@ -163,6 +165,7 @@ export function resetServer(): void {
     'GET /jobs': () => page([]),
     'GET /queue': () => QUEUE,
     'GET /batches': () => page([]),
+    'GET /media/scan': () => ({ status: 'idle', note: null, suggestion: null }),
   };
 }
 
@@ -289,6 +292,7 @@ export const job = (
   height: 1080,
   motion: 'auto',
   aspect: 'source',
+  cleanup: [],
   status,
   output_settings: WRITTEN,
   progress: null,

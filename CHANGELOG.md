@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `--clean deblock,denoise,dehalo,grain`: clean-up before the model and grain after it, one strength each, off by default.
+  In the web app per video, folder or preset, and in previews.
+- Web app: "Suggest settings" measures a video and names a preset and clean-up with the reasons. It is never applied by
+  itself and chooses no model.
 - Web app: up to three graphics cards, one worker each (`./setup-openupscale.sh --gpu 0,2`); one card stays the default.
   A card works only while enough of its memory is free, can be switched off in Settings, and can be chosen for a video.
   The versions of a blind round are made on every free card. A restarted worker takes back only its own work.

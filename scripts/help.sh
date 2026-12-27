@@ -32,6 +32,7 @@ Options
   --container C      mkv (default, keeps every subtitle) or mp4 (phones, browsers, Apple)
   --audio A          copy (default) or aac
   --aspect A         source (default), 4:3 or 16:9: the shape of the whole picture, where the file has it wrong
+  --clean A,B        off by default: deblock, denoise and dehalo before the model, grain after it (docs/usage.md)
   --start SEC        where a preview or compare begins (default 300, or a third into a short video)
   --force            also upscale a video that has the asked height or width already
   --dry-run          print what would happen, change nothing
@@ -53,6 +54,7 @@ render_help() {
   --codec C    hevc (default), h264 or av1; --bits 8 (default) or 10
   --container C  mkv (default) or mp4; --audio copy (default) or aac
   --aspect A   source (default), 4:3 or 16:9, for a file with the wrong shape
+  --clean A,B  any of deblock, denoise, dehalo (before the model) and grain (after it); off by default
   --force      also when the video has the asked height or width already
   --dry-run    print what would happen, change nothing
 EOF

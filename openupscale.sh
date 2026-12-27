@@ -32,6 +32,8 @@ gpu_given=""      # doctor checks the web app's card unless --gpu names one
 
 # shellcheck source=scripts/motion.sh
 source "$ROOT/scripts/motion.sh"
+# shellcheck source=scripts/cleanup.sh
+source "$ROOT/scripts/cleanup.sh"
 # shellcheck source=scripts/output.sh
 source "$ROOT/scripts/output.sh"
 # shellcheck source=scripts/place.sh
@@ -147,13 +149,15 @@ clock_restarts() { # clock_restarts <file>
 # run_engine <source> <finished video> <width> <mode> <parity>: the picture repaired, at its final size, encoded once.
 run_engine() {
     local filters turn
-    filters=$(motion_filter "$4" "$5")
+    filters=$(picture_filters "$4" "$5")
     turn=$(rotation "$1")
     local args=(--engine "$model" --width "$3" --height "$height" --quality "$(quality_number)"
         --codec "$codec" --bits "$bits"
         --matrix "$(source_matrix "$1")" --encoder "${OPENUPSCALE_ENCODER:-auto}"
         --check "${OPENUPSCALE_CHECK:-8}" --decode "${OPENUPSCALE_DECODE:-cpu}"
         --filters "$filters" --yields "$(motion_yield "$4")" --turn "$(((turn % 360 + 360) % 360))")
+    # Another encoder follows. The runner may begin a file again when the card decodes, which a pipe cannot.
+    ! has_clean grain || args+=(--lossless --decode cpu)
     # TensorRT engines are built here on first use. Without a folder to write to, the models run in PyTorch.
     mkdir -p "$engine_cache" 2> /dev/null || true
     if [[ $runner_mode == local ]]; then
@@ -286,7 +290,7 @@ upscale_one() {
         echo "skip (another run is making it): $out"
         return 0
     fi
-    trap 'rm -rf -- "$work"' EXIT
+    trap 'stop_grain; rm -rf -- "$work"' EXIT
     # An interrupted ffmpeg or engine can still exit 0, so stop here rather than publish its output.
     stop_on_signals
 
@@ -310,7 +314,7 @@ upscale_one() {
     fi
 
     echo "upscaling ${in##*/} (${model}, ${w}x${height})"
-    run_engine "$source" "$work/picture.mkv" "$w" "${found% *}" "${found#* }"
+    make_picture "$source" "$work/picture.mkv" "$w" "${found% *}" "${found#* }"
     add_streams "$work/picture.mkv" "$source" "$work/final.$container" "$( ((blind)) || record "$in")"
     check_result "$source" "$work/final.$container" "$(motion_yield "${found% *}")"
     mv -- "$work/final.$container" "$out"
@@ -398,7 +402,7 @@ main() {
     while (($#)); do
         case $1 in
             -o | --height | --gpu | --model | --models | --motion | --parity | --seconds | --quality | --start | \
-                --aspect | --codec | --bits | --container | --audio)
+                --aspect | --codec | --bits | --container | --audio | --clean)
                 (($# >= 2)) || die "$1 needs a value"
                 case $1 in
                     -o) out_dir=$2 ;;
@@ -416,6 +420,7 @@ main() {
                     --bits) bits=$2 ;;
                     --container) container=$2 ;;
                     --audio) audio=$2 ;;
+                    --clean) check_clean "$2" ;;
                 esac
                 shift 2
                 ;;

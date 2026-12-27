@@ -26,6 +26,8 @@ export type Engine = Sent<Schemas['Engine']>;
 export type MediaEntry = Sent<Schemas['MediaEntry']>;
 export type MediaHit = Sent<Schemas['MediaHit']>;
 export type MediaInfo = Sent<Schemas['MediaInfo']>;
+export type MediaScan = Sent<Schemas['MediaScan']>;
+export type Suggestion = Sent<Schemas['Suggestion']>;
 export type Grade = Sent<Schemas['Grade']>;
 export type Output = Sent<Schemas['Output']>;
 export type Clip = Sent<Schemas['Clip']>;
@@ -54,6 +56,7 @@ export type ProfileRequest = Schemas['ProfileRequest'];
 export type PresetRequest = Schemas['PresetRequest'];
 export type JobRequest = Schemas['JobRequest'];
 
+export type CleanupStep = Suggestion['cleanup'][number];
 export type SourceKind = RoundSummary['source_kind'];
 export type Motion = Round['motion'];
 export type OnExisting = JobRequest['on_existing'];

@@ -8,7 +8,9 @@
   import OutputOptions from '../OutputOptions.svelte';
   import RenderOptions from '../RenderOptions.svelte';
   import PreviewForm from './PreviewForm.svelte';
+  import CleanupOptions from './CleanupOptions.svelte';
   import SavePreset from './SavePreset.svelte';
+  import SuggestSettings from './SuggestSettings.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
   import { queuedNote } from '#lib/jobs.js';
@@ -16,8 +18,8 @@
   import { optionsStore } from '#lib/stores/options.svelte.js';
   import { systemStore } from '#lib/stores/system.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
-  import { defaultOf } from '#lib/choices.js';
-  import type { Engine, JobRequest, OnExisting, Preset } from '#lib/api/types.js';
+  import { defaultOf, labelsOf } from '#lib/choices.js';
+  import type { Engine, JobRequest, OnExisting, Preset, Suggestion } from '#lib/api/types.js';
 
   let {
     root,
@@ -47,6 +49,7 @@
     height: preset.height,
     motion: preset.motion,
     aspect: preset.aspect,
+    cleanup: [...preset.cleanup],
     output_settings: { ...preset.output_settings },
   });
   type Draft = ReturnType<typeof draftOf>;
@@ -71,6 +74,9 @@
     if (draft.height !== before.height) found.height = draft.height;
     if (draft.motion !== before.motion) found.motion = draft.motion;
     if (draft.aspect !== before.aspect) found.aspect = draft.aspect;
+    if (draft.cleanup.join() !== before.cleanup.join()) {
+      found.cleanup = $state.snapshot(draft.cleanup);
+    }
     if (JSON.stringify(draft.output_settings) !== JSON.stringify(before.output_settings)) {
       found.output_settings = $state.snapshot(draft.output_settings);
     }
@@ -83,6 +89,7 @@
     height: draft.height,
     motion: draft.motion,
     aspect: draft.aspect,
+    cleanup: $state.snapshot(draft.cleanup),
     output_settings: $state.snapshot(draft.output_settings),
   });
 
@@ -90,6 +97,14 @@
     presetId = next.id;
     draft = draftOf(next);
     rememberPreset(localStorage, root, next.id);
+  }
+
+  function take(suggested: Suggestion) {
+    const next = presets.find((p) => p.id === suggested.preset_id);
+    if (!next) return;
+    // For this video only: the next one of the folder starts as before.
+    presetId = next.id;
+    draft = { ...draftOf(next), cleanup: suggested.cleanup };
   }
 
   function submit(e: SubmitEvent) {
@@ -179,6 +194,9 @@
       {/if}
     </select>
   </label>
+  {#if !folder}
+    <SuggestSettings {root} {path} {presets} onuse={take} />
+  {/if}
   <p class="text-body text-fg-2">
     {preset.summary}{changed ? ', with your changes' : ''}.
     {#if !overrides.engine}<span class="chip">{preset.basis_label}</span>{/if}
@@ -219,6 +237,7 @@
         bind:value={draft.aspect}
         help
       />
+      <CleanupOptions bind:steps={draft.cleanup} />
       {#if cards.length > 1}
         <label class="block text-meta text-fg-2">
           Graphics card
@@ -256,7 +275,14 @@
     {path}
     {duration}
     setting={{ preset_id: preset.id, overrides }}
-    name={[preset.name, engine?.name, `${draft.height}p`].filter(Boolean).join(', ')}
+    name={[
+      preset.name,
+      engine?.name,
+      `${draft.height}p`,
+      labelsOf(optionsStore.all.cleanups, draft.cleanup),
+    ]
+      .filter(Boolean)
+      .join(', ')}
     installed={engine?.installed ?? false}
   />
 {/if}

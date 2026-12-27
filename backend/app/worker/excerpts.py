@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -164,6 +165,10 @@ def output_args(written: schemas.OutputSettings) -> list[str]:
     ]  # fmt: skip
 
 
+def clean_args(steps: Sequence[str]) -> list[str]:
+    return ["--clean", ",".join(steps)] if steps else []
+
+
 @dataclass(frozen=True)
 class Made:
     """What openupscale.sh wrote, and what it said."""
@@ -180,6 +185,7 @@ def render_engine(
     folder: Path,
     written: schemas.OutputSettings | None = None,
     aspect: str = "source",
+    cleanup: Sequence[str] = (),
 ) -> Made:
     """openupscale.sh upscale on the excerpt, in the script's own format or in a job's."""
     master = folder / f"{excerpt.file.stem}.{height}p.{written.container if written else 'mkv'}"
@@ -190,7 +196,7 @@ def render_engine(
         [
             str(context.settings.openupscale), "upscale", str(excerpt.file), "-o", str(folder),
             "--height", str(height), "--motion", excerpt.motion, "--parity", excerpt.parity,
-            "--aspect", aspect,
+            "--aspect", aspect, *clean_args(cleanup),
             # It was asked for, whatever the size of the clip.
             "--model", engine, "--force", *(output_args(written) if written else ()),
         ],

@@ -55,6 +55,23 @@ The default is HEVC, 8-bit, balanced quality, in MKV with the original sound and
 
 The three quality words are starting values, not yet compared by eye for H.264 and AV1.
 
+## Cleaning up
+
+Four filters around the model, all off by default. Each has one strength.
+
+| `--clean` | When | What it does |
+| --- | --- | --- |
+| `deblock` | square blocks from strong compression (most `.avi` rips) | softens the 8-pixel grid, before the model |
+| `denoise` | tape or film noise | takes away light noise and a little fine texture, before the model; slows the fastest models |
+| `dehalo` | bright or dark lines along edges, from sharpening | undoes part of the sharpening, before the model; softens a picture without halos |
+| `grain` | faces and walls look too smooth or plastic | adds light grain after the model; the file becomes up to three times larger, and the fastest models run at about half speed |
+
+```bash
+./openupscale.sh preview episode.avi --clean deblock,denoise
+```
+
+The order in which you name them does not matter. `compare` gives every model the same clean-up, so two clean-ups are compared with two previews, or side by side in the web app. The strengths were set by measuring a few clips with known damage and have not been judged by eye yet.
+
 ## Web app
 
 ```bash
@@ -90,6 +107,10 @@ Behind a home sign-in gate (a reverse proxy that signs people in), use `docker-c
 Press `/` on **Videos**, **Judge** or **Queue** and type: every word must match, in the title, the show, the episode (`S07E03`, `s7e3` or `7x03`) or the path. Filters narrow the list by type (media folder), resolution (SD is up to 576 lines) and whether an upscale exists. The address keeps the search, so it can be bookmarked or sent.
 
 The app reads the media folders every hour, and at **Look for new videos**. The first time takes about ten minutes for 5,000 files; what has been read can be searched at once. A folder that is empty or cannot be read, such as a share that is away, keeps its videos in the index.
+
+### Settings for a video
+
+**Suggest settings** on a video looks at a few seconds in five places and says which preset and clean-up to start with, and why: no colour, interlaced, blocks or noise that stand out. It takes some seconds, uses no graphics card, and changes nothing until you press **Use these**. It cannot tell a cartoon from live action, and it does not choose a model: the preset uses the one you judged best, or its suggestion. **Clean-up** under "Change settings" has the four filters above; they can be saved in a preset and compared in a preview.
 
 ### The queue
 

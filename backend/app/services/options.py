@@ -33,6 +33,12 @@ ASPECTS = {
     "4:3": ("4:3", "For a file that looks too wide: the whole picture becomes 4:3."),
     "16:9": ("16:9", "For a file that looks squeezed: the whole picture becomes 16:9."),
 }
+CLEANUPS = {
+    "deblock": ("Deblock", "Softens the square blocks of strongly compressed files."),
+    "denoise": ("Light denoise", "Takes away tape and film noise, and a little fine texture."),
+    "dehalo": ("Dehalo", "For bright or dark lines along edges. Softens a picture without them."),
+    "grain": ("Grain", "For faces and walls that look too smooth. Makes the file much larger."),
+}
 CODECS = {
     "hevc": ("HEVC (H.265)", "Small files. Plays on most devices from 2016 on."),
     "h264": ("H.264", "Plays everywhere. Larger files."),
@@ -121,6 +127,7 @@ def listing(session: Session) -> schemas.Options:
         source_kinds=_choices(schemas.SourceKindChoice, SOURCE_KINDS),
         motions=_choices(schemas.MotionChoice, MOTIONS, "auto"),
         aspects=_choices(schemas.AspectChoice, ASPECTS, "source"),
+        cleanups=_choices(schemas.CleanupChoice, CLEANUPS),
         heights=_choices(
             schemas.HeightChoice,
             {height: (f"{height}p", "") for height in get_args(schemas.Height)},
