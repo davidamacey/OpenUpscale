@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- SeedVR2 3B and 7B, for short, badly damaged scenes: models that look at up to 57 pictures at once and redraw them.
+  Very slow (about 0.9 and 0.8 pictures a second at 1440x1080 on an RTX A6000) and only for cards with 22 or 26 GB of memory free;
+  the web app gives them to no other card, and they are in no default list. They can invent detail. Their weights are
+  downloaded only on request, and their own image makes the installation 5 GB larger.
+- Fixed: the speed that a run reports left out the wait for the first picture it counted.
 - `--clean deblock,denoise,dehalo,grain`: clean-up before the model and grain after it, one strength each, off by default.
   In the web app per video, folder or preset, and in previews. Grain is encoded with the picture, in every codec, and is
   as coarse as it must be for the encoder to keep it.

@@ -157,3 +157,22 @@ def test_gpu_smoke_accepts_a_picture_and_rejects_black(
     )
     assert (result.returncode == 0) is passes, result.stdout + result.stderr
     assert ("ok   anime" in result.stdout) is passes
+
+
+@pytest.mark.parametrize(
+    ("model", "image"),
+    [("span", "openupscale-runner:local"), ("seedvr2-3b", "openupscale-seedvr:local")],
+)
+def test_seedvr2_runs_in_its_own_image_and_is_said_to_be_slow(
+    tmp_path: Path, model: str, image: str
+) -> None:
+    env = environment(tmp_path, COPY)
+    docker = tmp_path / "bin" / "docker"
+    docker.write_text(docker.read_text().replace("\n", '\necho "$*" >> "$MARKER"\n', 1))
+    source = clip(tmp_path / "in" / "a.avi")
+    result = run(env, *upscale_args(source, tmp_path / "out"), "--model", model)
+    assert result.returncode == 0, result.stderr
+    asked = (tmp_path / "marker").read_text().splitlines()
+    assert asked[0] == f"image inspect {image}"
+    assert f" {image} --engine {model} " in asked[1]
+    assert ("very slow" in result.stderr) == (model != "span")

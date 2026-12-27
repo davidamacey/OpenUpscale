@@ -49,7 +49,10 @@ class Pipe[T]:
 
 
 def run_overlapped[A, B, R](
-    read: Generator[A], work: Callable[[A], B], write: Callable[[Iterator[B]], R], depth: int
+    read: Generator[A],
+    work: Callable[[Iterator[A]], Iterator[B]],
+    write: Callable[[Iterator[B]], R],
+    depth: int,
 ) -> R:
     """Pass everything read yields through work to write, in order, and return what write returns.
 
@@ -75,8 +78,8 @@ def run_overlapped[A, B, R](
             reading, writing = pool.submit(read_all), pool.submit(write, iter(outgoing))
             reading.add_done_callback(stop_on_failure)
             writing.add_done_callback(stop_on_failure)
-            for item in incoming:
-                outgoing.put(work(item))
+            for made in work(iter(incoming)):
+                outgoing.put(made)
             outgoing.put(None)
             return writing.result()
         except Stopped:

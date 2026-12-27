@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "runner"))
-from measure import Progress
+import measure
+from measure import Progress, Stopwatch
 
 
 class Terminal(io.StringIO):
@@ -51,3 +52,23 @@ def test_a_short_run_writes_nothing() -> None:
     out = io.StringIO()
     assert run(out, total=100, frames=100, fps=25) == []
     assert out.getvalue() == ""
+
+
+@pytest.mark.parametrize(
+    ("warm_up", "block"), [(None, 1), (49, 49)], ids=["one by one", "in windows"]
+)
+def test_the_speed_counts_the_wait_for_every_picture_it_counts(
+    monkeypatch: pytest.MonkeyPatch, warm_up: int | None, block: int
+) -> None:
+    now = 0.0
+    monkeypatch.setattr(measure.time, "perf_counter", lambda: now)
+    watch = Stopwatch()
+    watch.warm_up = warm_up or watch.warm_up
+    for number in range(3 * 49):
+        # A block takes as long as its pictures one by one, and the first also loads the model.
+        now += (block if number % block == 0 else 0) + (100 if number == 0 else 0)
+        watch.lap("wait")
+        watch.start(1)
+        watch.lap("encode")
+    assert watch.timed_frames / watch.wall == 1
+    assert watch.report()["wait"] == watch.timed_frames

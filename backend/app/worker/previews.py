@@ -12,6 +12,7 @@ from uuid import UUID
 from app import schemas
 from app.models import Preview, PreviewOutput, utcnow
 from app.repositories import previews as repo
+from app.services import cards
 from app.services.errors import ServiceError
 from app.services.previews import folder_of, video_path
 from app.worker import excerpts, process, progress
@@ -24,7 +25,9 @@ UNEXPECTED = "stopped by an unexpected error, the reason is in the worker's log"
 
 
 def run_waiting(context: Context) -> None:
-    for preview_id in stored(context, repo.waiting_ids):
+    """Those there is room for on this card."""
+    without = stored(context, lambda s: cards.too_large(s, context.card))
+    for preview_id in stored(context, lambda s: repo.waiting_ids(s, without)):
         make(context, preview_id)
 
 

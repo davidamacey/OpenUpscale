@@ -306,9 +306,9 @@ fi
 
 build_runner=0 build_web=0
 downloads=()
-if ! has_image "$runner_image"; then
+if ! has_image "$runner_image" || ! has_image "$seedvr_image"; then
     build_runner=1
-    downloads+=("model runner image: 9.4 GB download, 16 GB on disk")
+    downloads+=("model runner images: 12 GB download, 21 GB on disk")
 fi
 find_missing_weights
 ((${#missing_weights[@]} == 0)) || downloads+=("model weights: 150 MB")

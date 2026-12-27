@@ -19,7 +19,7 @@ from app import schemas
 from app.models import Job, utcnow
 from app.repositories import jobs as repo
 from app.repositories import library
-from app.services import media, queue
+from app.services import cards, media, queue
 from app.services.errors import ServiceError
 from app.worker import process, progress
 from app.worker.context import Context
@@ -159,12 +159,19 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
 def _claim(context: Context) -> UUID | None:
     """The next job for this card, unless something keeps the queue or goes before it."""
 
+    without = stored(context, lambda s: cards.too_large(s, context.card))
+
     def ready(session: Session) -> bool:
-        return not queue.goes_first(session) and queue.blocked(session, context.settings) is None
+        return (
+            not queue.goes_first(session, without)
+            and queue.blocked(session, context.settings) is None
+        )
 
     if not stored(context, ready):
         return None
-    return stored(context, lambda s: repo.claim_next(s, context.worker, context.card, utcnow()))
+    return stored(
+        context, lambda s: repo.claim_next(s, context.worker, context.card, utcnow(), without)
+    )
 
 
 def run_next(context: Context) -> bool:

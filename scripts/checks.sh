@@ -5,8 +5,9 @@
 # shellcheck source=scripts/env_file.sh
 source "$ROOT/scripts/env_file.sh"
 manifest=${MODEL_MANIFEST:-$ROOT/models/manifest.tsv}
-# Built by scripts/build_runner.sh; runs every engine.
+# Built by scripts/build_runner.sh. The second is the first with SeedVR2, and the web app's worker is made from it.
 runner_image=${OPENUPSCALE_RUNNER_IMAGE:-openupscale-runner:local}
+seedvr_image=${OPENUPSCALE_SEEDVR_IMAGE:-openupscale-seedvr:local}
 
 toolkit_url="https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html"
 problems=0
@@ -48,6 +49,8 @@ check_images() {
     else
         bad "the model runner image is missing" "./setup-openupscale.sh"
     fi
+    has_image "$seedvr_image" \
+        || warn "the SeedVR2 image is missing ($seedvr_image): only its two models need it" "scripts/build_runner.sh"
     [[ ! -d $engine_cache || -w $engine_cache ]] \
         || warn "cannot write to $engine_cache: the models run in PyTorch, which is slower" "make the folder yours"
 }

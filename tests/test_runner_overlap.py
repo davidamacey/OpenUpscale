@@ -37,7 +37,7 @@ def test_order_is_kept_whichever_stage_is_slowest(slowest: str) -> None:
     pause = {stage: 0.003 if stage == slowest else 0 for stage in ("read", "work", "write")}
     result = run_overlapped(
         (slow(pause["read"], n) for n in range(60)),
-        lambda n: slow(pause["work"], n * 2),
+        lambda items: (slow(pause["work"], n * 2) for n in items),
         lambda items: [slow(pause["write"], n) for n in items],
         depth=2,
     )
@@ -59,7 +59,7 @@ def test_reading_waits_for_a_slow_writer() -> None:
             time.sleep(0.005)
             ahead.append(read - item)
 
-    run_overlapped(numbers(), lambda n: n, write, depth=2)
+    run_overlapped(numbers(), lambda items: items, write, depth=2)
     # Two in each queue, and one in the hands of the reader and of the worker.
     assert 1 <= max(ahead) <= 6
 
@@ -84,7 +84,7 @@ def test_a_failure_in_any_stage_ends_the_run(failing: str, at: int) -> None:
     with pytest.raises(ValueError, match=f"{failing} broke"):
         run_overlapped(
             endless(),
-            lambda n: step("work", n),
+            lambda items: (step("work", n) for n in items),
             lambda items: [step("write", n) for n in items],
             depth=2,
         )

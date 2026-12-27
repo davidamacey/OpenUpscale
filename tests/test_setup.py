@@ -19,7 +19,9 @@ case "$1 $2" in
     "info --format") [[ $3 == *Runtimes* ]] && echo "${FAKE_RUNTIMES-{\\"nvidia\\":1}}" || echo "$FAKE" ;;
     "image inspect") grep -qxF "$3" "$FAKE/images" 2> /dev/null ;;
     "volume inspect") grep -qxF "$3" "$FAKE/volumes" 2> /dev/null ;;
-    "build --build-context") echo openupscale-runner:local >> "$FAKE/images" ;;
+    "build --build-context")
+        while [[ $1 != -t ]]; do shift; done
+        echo "$2" >> "$FAKE/images" ;;
     "build --load")
         [[ -z ${FAKE_BUILD_FAIL-} ]] || exit 1
         while [[ $1 != --tag ]]; do shift; done
@@ -104,7 +106,7 @@ class Machine:
 def builds(machine: Machine) -> tuple[int, int]:
     """How often the runner image and the web app images were built."""
     log = machine.docker_log().splitlines()
-    runner = sum(line.startswith("build --build-context") for line in log)
+    runner = sum(line.startswith("build ") and "-t openupscale-runner:" in line for line in log)
     web = [sum(f"--tag openupscale-{name}:local" in line for line in log)
            for name in ("api", "worker", "frontend")]  # fmt: skip
     assert len(set(web)) == 1
@@ -130,7 +132,7 @@ def machine(tmp_path: Path) -> Machine:
 def test_a_script_must_say_yes_before_a_download(machine: Machine) -> None:
     result = machine.setup("--cli")
     assert result.returncode != 0
-    assert "9.4 GB" in result.stdout
+    assert "12 GB" in result.stdout
     assert "150 MB" in result.stdout
     assert "--yes" in result.stderr
     assert "build" not in machine.docker_log()
@@ -153,7 +155,8 @@ def test_command_line_install_and_rerun(machine: Machine) -> None:
     again = machine.run("openupscale.sh", "setup")
     assert again.returncode == 0, again.stderr
     assert "Nothing to download" in again.stdout
-    assert machine.docker_log().count("build --build-context") == 1
+    # One build for each of the two images.
+    assert machine.docker_log().count("build --build-context") == 2
 
 
 def test_web_install_needs_no_editing_and_keeps_settings(machine: Machine) -> None:
@@ -211,6 +214,20 @@ def test_doctor_on_a_fresh_clone_says_how_to_fix(machine: Machine) -> None:
     assert "model runner image is missing" in result.stdout
     assert "fix: ./setup-openupscale.sh" in result.stdout
     assert "web app is not set up" in result.stdout
+
+
+def test_the_image_with_seedvr2_is_built_on_the_runner_and_missed_when_it_is_gone(
+    machine: Machine,
+) -> None:
+    assert machine.setup("--yes").returncode == 0
+    images = machine.fake / "images"
+    assert images.read_text().split() == ["openupscale-runner:local", "openupscale-seedvr:local"]
+    assert "RUNNER_IMAGE=openupscale-runner:local" in machine.docker_log()
+    images.write_text("openupscale-runner:local\n")
+    result = machine.doctor()
+    assert "SeedVR2 image is missing" in result.stdout
+    assert machine.setup("--yes").returncode == 0
+    assert "openupscale-seedvr:local" in images.read_text()
 
 
 def test_doctor_passes_after_setup(machine: Machine) -> None:

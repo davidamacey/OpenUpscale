@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
@@ -117,9 +118,18 @@ def waiting_outputs(session: Session) -> list[UUID]:
     return list(session.scalars(_waiting().order_by(Round.id, Clip.position, Output.label)))
 
 
-def any_waiting(session: Session) -> bool:
-    """A version still to be made. Index: as _waiting."""
-    return session.scalar(_waiting().limit(1)) is not None
+def any_waiting(session: Session, without: Collection[str] = ()) -> bool:
+    """A version still to be made, by another model than these. Index: as _waiting."""
+    query = _waiting()
+    if without:
+        query = query.where(Output.engine.not_in(without))
+    return session.scalar(query.limit(1)) is not None
+
+
+def waiting_engine(session: Session, public_id: UUID) -> str | None:
+    """The model of a version still to be made. Index: uq_outputs_public_id."""
+    query = select(Output.engine).where(Output.public_id == public_id, Output.status == "queued")
+    return session.scalar(query)
 
 
 def states(session: Session, public_ids: list[UUID]) -> dict[UUID, tuple]:

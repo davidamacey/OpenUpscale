@@ -14,6 +14,7 @@ CONTEXTS = {
     "backend/worker.Dockerfile": ".",
     "frontend/Dockerfile": "frontend",
     "runner/Dockerfile": "runner",
+    "runner/seedvr.Dockerfile": "runner",
 }
 
 
@@ -55,6 +56,6 @@ def test_the_build_script_knows_every_image_and_builds_it_as_compose_does() -> N
     ours = {
         image: (context, file if context == "." else None, f"openupscale-{image}:local")
         for image, context, file in recipes
-        if image != "runner"
+        if image not in ("runner", "seedvr")
     }
     assert built == ours

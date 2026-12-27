@@ -110,7 +110,9 @@
               (chosen.length >= MAX_ENGINES && !chosen.includes(engine.id))}
             bind:group={chosen}
           />
-          {engine.name}{engine.installed ? '' : ' (not installed)'}
+          {engine.name}{engine.cost === 'extreme' ? ' (very slow)' : ''}{engine.installed
+            ? ''
+            : ' (not installed)'}
         </label>
       {/each}
     </div>

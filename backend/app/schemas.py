@@ -31,7 +31,7 @@ RoundStatus = Literal["rendering", "ready", "scored", "failed", "cancelled"]
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 JobStage = Literal["preparing", "repairing", "upscaling", "writing"]
 JobView = Literal["now", "waiting", "finished"]
-Cost = Literal["light", "medium", "heavy"]
+Cost = Literal["light", "medium", "heavy", "extreme"]
 ModelState = Literal[
     "built-in",
     "missing",
@@ -256,6 +256,7 @@ class Engine(BaseModel):
     scale: int = Field(description="how much larger it makes the picture before the final resize")
     min_lines: int = Field(description="fewest lines of a source it is advised for")
     cost: Cost = Field(description="next to the others, until it has been measured here")
+    needs_gb: int = Field(description="graphics memory that has to be free; 0: any card does")
     kinds: list[SourceKind] = Field(description="the sources it is advised for")
     good_for: str
     weak_at: str

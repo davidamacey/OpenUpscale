@@ -120,7 +120,7 @@ def _why_kept(context: Context, row: ModelFile, item: weights.Weights) -> str | 
         return "it is a link to a file elsewhere"
     if not row.managed or weights.on_disk(context.settings, item) != (row.size_bytes, row.mtime_ns):
         return "it is not the file that this app downloaded"
-    users = [e.id for e in engines.catalogue().values() if e.weights == item.name]
+    users = [e.id for e in engines.catalogue().values() if item.name in e.weights]
     whys = stored(context, lambda s: [in_use(s, engine) for engine in users])
     return next(filter(None, whys), None)
 
@@ -141,7 +141,7 @@ def look(context: Context, stale_before: datetime) -> bool:
         repo.requeue_stale(session, stale_before)
     with context.sessions.begin() as session:
         rows = repo.listing(session)
-        for item in weights.in_groups(settings, *weights.wanted_groups(settings)):
+        for item in weights.in_groups(settings, *weights.wanted_groups(settings), weights.SEEDVR):
             row, found = rows.get(item.name), weights.on_disk(settings, item)
             if row and row.status in repo.BUSY:
                 continue

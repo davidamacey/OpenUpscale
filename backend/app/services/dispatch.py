@@ -31,16 +31,16 @@ TASK_QUEUES = {
 
 
 class Dispatcher(Protocol):
-    def render_output(self, output_id: UUID) -> None:
-        """One version of one clip of a round, so that every free card makes one."""
+    def render_output(self, output_id: UUID, card: int | None = None) -> None:
+        """One version of one clip of a round, so that every free card makes one; or the one that has room for it."""
         ...
 
     def grade_round(self, round_id: UUID) -> None: ...
 
     def make_originals(self, round_id: UUID) -> None: ...
 
-    def previews(self) -> None:
-        """Call the worker for the previews that wait."""
+    def previews(self, card: int | None = None) -> None:
+        """Call a worker for the previews that wait."""
         ...
 
     def next_job(self, card: int) -> None:
@@ -64,6 +64,10 @@ class Dispatcher(Protocol):
         ...
 
 
+def _own_queue(card: int | None) -> str | None:
+    return None if card is None else worker_name(card)
+
+
 class CeleryDispatcher:
     def __init__(self, app: Celery) -> None:
         self.app = app
@@ -81,8 +85,8 @@ class CeleryDispatcher:
             LOG.error("could not queue %s: %s", name, error)
             raise Unavailable("the job queue is not reachable, try again") from error
 
-    def render_output(self, output_id: UUID) -> None:
-        self._send("openupscale.render_output", str(output_id))
+    def render_output(self, output_id: UUID, card: int | None = None) -> None:
+        self._send("openupscale.render_output", str(output_id), queue=_own_queue(card))
 
     def grade_round(self, round_id: UUID) -> None:
         self._send("openupscale.grade_round", str(round_id))
@@ -90,8 +94,8 @@ class CeleryDispatcher:
     def make_originals(self, round_id: UUID) -> None:
         self._send("openupscale.make_originals", str(round_id))
 
-    def previews(self) -> None:
-        self._send("openupscale.previews")
+    def previews(self, card: int | None = None) -> None:
+        self._send("openupscale.previews", queue=_own_queue(card))
 
     def next_job(self, card: int) -> None:
         self._send("openupscale.next_job", queue=worker_name(card))

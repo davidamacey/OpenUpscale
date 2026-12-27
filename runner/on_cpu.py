@@ -9,9 +9,10 @@ import numpy as np
 from av.video.reformatter import Interpolation, VideoReformatter
 from decode import decode
 from grain import film_grain
+from measure import WARM_UP
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Callable, Generator, Iterator
 
     import av
     from job import Job, Source
@@ -45,6 +46,7 @@ class OnCpu:
     on_card = False
     decode = "cpu"
     model = "swscale-lanczos"
+    warm_up = WARM_UP
 
     def __init__(self, job: Job) -> None:
         self.job = job
@@ -60,9 +62,12 @@ class OnCpu:
     ) -> av.VideoFrame:  # the route on the card books time here
         return frame
 
-    def upscale(self, picture: av.VideoFrame, lap: Callable[[str], None]) -> av.VideoFrame:
-        lap("model")
-        return picture
+    def upscale(
+        self, pictures: Iterator[av.VideoFrame], lap: Callable[[str], None]
+    ) -> Iterator[av.VideoFrame]:
+        for picture in pictures:
+            lap("model")
+            yield picture
 
     def finish(
         self,

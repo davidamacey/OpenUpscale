@@ -27,6 +27,7 @@ from app.worker import (
     previews,
     recover,
     render,
+    room,
     source_scan,
     upscale,
 )
@@ -67,6 +68,7 @@ def _before_jobs() -> Iterator[None]:
     first of all: somebody is waiting for them."""
     try:
         previews.run_waiting(context())
+        room.hand_on_previews(context(), CeleryDispatcher(app))
         yield
     finally:
         _wake()
@@ -76,10 +78,12 @@ def _before_jobs() -> Iterator[None]:
 @_on_card
 def render_output(output_id: str) -> None:
     with _before_jobs():
+        dispatcher = CeleryDispatcher(app)
         try:
-            render.render_output(context(), UUID(output_id))
+            if room.output_fits(context(), dispatcher, UUID(output_id)):
+                render.render_output(context(), UUID(output_id))
         finally:
-            grade.send_waiting(context(), CeleryDispatcher(app))
+            grade.send_waiting(context(), dispatcher)
 
 
 @app.task(name="openupscale.grade_round")

@@ -14,7 +14,7 @@ from app.config import Settings
 from app.models import Clip, Output, OutputGrade, Round
 from app.repositories import grades as grades_repo
 from app.repositories import rounds as repo
-from app.services import engines, grading, media, probe
+from app.services import cards, engines, grading, media, probe
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, Invalid, NotFound, Unavailable
 from app.services.wire import aware
@@ -39,6 +39,7 @@ def create(
     if len(set(request.engines)) != len(request.engines):
         raise Invalid("each engine can be in a round only once")
     engines.require_installed(session, settings, request.engines)
+    cards.require_room(session, request.engines)
     round_ = Round(
         name=request.name,
         search=" ".join([request.name, *(clip.path for clip in request.clips)]),

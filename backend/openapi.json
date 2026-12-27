@@ -576,7 +576,8 @@
             "enum": [
               "light",
               "medium",
-              "heavy"
+              "heavy",
+              "extreme"
             ],
             "title": "Cost",
             "type": "string"
@@ -633,6 +634,11 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "needs_gb": {
+            "description": "graphics memory that has to be free; 0: any card does",
+            "title": "Needs Gb",
+            "type": "integer"
           },
           "note": {
             "anyOf": [
@@ -691,6 +697,7 @@
           "scale",
           "min_lines",
           "cost",
+          "needs_gb",
           "kinds",
           "good_for",
           "weak_at",

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import shutil
+from collections.abc import Collection
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
@@ -49,12 +50,12 @@ def hold(session: Session, settings: Settings) -> str | None:
     return blocked(session, settings) or cards.hold(session)
 
 
-def goes_first(session: Session) -> bool:
-    """Something with a message of its own waits for a card."""
+def goes_first(session: Session, without: Collection[str] = ()) -> bool:
+    """Something with a message of its own waits for a card, and needs none of these models."""
     smoke = state.task_run(session, "smoke")
     return bool(
-        previews.waiting_ids(session)
-        or rounds.any_waiting(session)
+        previews.waiting_ids(session, without)
+        or rounds.any_waiting(session, without)
         or rounds.waiting_originals(session)
         or grades.waiting_ids(session)
         or (smoke and smoke.status == "queued")

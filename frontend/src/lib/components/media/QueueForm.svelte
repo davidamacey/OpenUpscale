@@ -215,6 +215,12 @@
     </p>
   {/if}
 
+  {#if engine?.cost === 'extreme'}
+    <p class="text-body text-warn-text" role="status">
+      {engine.name} is very slow. {engine.weak_at} Try a short preview first.
+    </p>
+  {/if}
+
   <details>
     <summary class="cursor-pointer py-1 text-meta text-fg-2">Change settings</summary>
     <div class="mt-1 space-y-2">
@@ -223,7 +229,9 @@
         <select class="select mt-1 w-full" bind:value={draft.engine}>
           {#each engines as m (m.id)}
             <option value={m.id} disabled={!m.installed}>
-              {m.name}{m.installed ? '' : ' (not downloaded)'}
+              {m.name}{m.cost === 'extreme' ? ' (very slow)' : ''}{m.installed
+                ? ''
+                : ' (not downloaded)'}
             </option>
           {/each}
         </select>

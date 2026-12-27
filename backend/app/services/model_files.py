@@ -36,7 +36,7 @@ def _described(engine_id: str) -> engines.Described:
     engine = engines.catalogue().get(engine_id)
     if engine is None:
         raise NotFound(f"unknown engine: {engine_id}")
-    if engine.weights is None:
+    if not engine.weights:
         raise Invalid(f"{engine.name} is built in: it has no file")
     return engine
 
@@ -52,6 +52,19 @@ def _ask(session: Session, name: str, task: str) -> None:
             raise Conflict("something else is being done with this model: try again in a moment")
         return
     row.status, row.task, row.bytes_done, row.note = "queued", task, 0, None
+
+
+def _needed_elsewhere(settings: Settings, engine: engines.Described) -> set[str]:
+    """Its files that another model uses too, one that has a file of its own in the store."""
+    files, needed = weights.manifest(settings), set()
+    for other in engines.catalogue().values():
+        shared = set(other.weights) & set(engine.weights)
+        own = set(other.weights) - shared
+        if other.id == engine.id or not shared:
+            continue
+        if any(weights.on_disk(settings, files[name]) for name in own):
+            needed |= shared
+    return needed
 
 
 def _start(session: Session, dispatcher: Dispatcher) -> None:
@@ -75,7 +88,10 @@ def download(
 ) -> schemas.Engine:
     engine = _described(engine_id)
     if _card(session, settings, engine_id).state != "ready":
-        _ask(session, engine.weights, "download")
+        files, rows = weights.manifest(settings), repo.listing(session)
+        for name in engine.weights:
+            if weights.state(settings, files[name], rows.get(name)) != "ready":
+                _ask(session, name, "download")
         _start(session, dispatcher)
     return _card(session, settings, engine_id)
 
@@ -84,7 +100,8 @@ def download_suggested(
     session: Session, settings: Settings, dispatcher: Dispatcher
 ) -> list[schemas.Engine]:
     """The models that the presets start with, and what the AI grade needs."""
-    suggested = {engines.catalogue()[row.engine].weights for row in presets.built_in().values()}
+    used = (engines.catalogue()[row.engine] for row in presets.built_in().values())
+    suggested = {name for engine in used for name in engine.weights}
     rows = repo.listing(session)
     for item in weights.in_groups(settings, *weights.wanted_groups(settings)):
         wanted = item.group != weights.CORE or item.name in suggested
@@ -102,7 +119,8 @@ def verify(
     engine = _described(engine_id)
     if _card(session, settings, engine_id).state in ("missing", "failed"):
         raise Conflict(f"{engine.name} is not downloaded")
-    _ask(session, engine.weights, "check")
+    for name in engine.weights:
+        _ask(session, name, "check")
     _start(session, dispatcher)
     return _card(session, settings, engine_id)
 
@@ -120,6 +138,9 @@ def remove(
         )
     if why := in_use(session, engine_id):
         raise Conflict(why)
-    _ask(session, engine.weights, "remove")
+    rows, kept = repo.listing(session), _needed_elsewhere(settings, engine)
+    for name in engine.weights:
+        if name in rows and rows[name].managed and name not in kept:
+            _ask(session, name, "remove")
     _start(session, dispatcher)
     return _card(session, settings, engine_id)

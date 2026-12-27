@@ -4,10 +4,11 @@
 
 INPUTS_LABEL=org.openupscale.inputs
 
-# image_recipe <runner|api|worker|frontend>: "<context> <Dockerfile>", as in docker-compose.yml.
+# image_recipe <runner|seedvr|api|worker|frontend>: "<context> <Dockerfile>", as in docker-compose.yml.
 image_recipe() {
     case $1 in
         runner) echo "runner runner/Dockerfile" ;;
+        seedvr) echo "runner runner/seedvr.Dockerfile" ;;
         api) echo ". backend/Dockerfile" ;;
         worker) echo ". backend/worker.Dockerfile" ;;
         frontend) echo "frontend frontend/Dockerfile" ;;
@@ -48,7 +49,7 @@ inputs_label() {
     docker image inspect "$1" --format "{{index .Config.Labels \"$INPUTS_LABEL\"}}" 2> /dev/null || true
 }
 
-# expected_label <image>: what its label says when it, and the runner below the worker, are current.
+# expected_label <image>: what its label says when it, and the runner images below the worker, are current.
 expected_label() {
     if [[ $1 == worker ]]; then
         echo "$(image_inputs worker).$(image_inputs runner)"

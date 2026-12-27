@@ -39,6 +39,8 @@ def test_engines_report_what_is_installed(client):
         "span": True,
         "x2plus": False,
         "x4plus": False,
+        "seedvr2-3b": False,
+        "seedvr2-7b": False,
         "anime": False,
         "general": False,
         "vsr": True,

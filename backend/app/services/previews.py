@@ -113,6 +113,7 @@ def create(
         jobs.recipe(session, settings, asked.preset_id, asked.overrides)
         for asked in request.settings
     ]
+    cards.require_room(session, [recipe.engine for recipe in recipes])
     if len({recipe.motion for recipe in recipes}) > 1:
         raise Invalid("only settings with the same motion can be played in step")
     if any(recipe in recipes[:i] for i, recipe in enumerate(recipes)):

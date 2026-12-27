@@ -18,7 +18,8 @@ telecined film goes back to its film frames, progressive video is untouched. A r
 its originals by itself, cut again from the source, once the worker has nothing queued.
 
 A 10 s clip with six engines at 1080p took about six minutes on an A6000 with the server heavily loaded
-(2026-12-26). `anime` is for animation. SeedVR2 weights are stored but have no runner yet.
+(2026-12-26). `anime` is for animation. SeedVR2 can be in a round, but no round has it unless you choose it: it is
+very slow and needs a card with 22 GB free (7B: 26 GB).
 
 ## The AI grade
 
@@ -173,5 +174,9 @@ The kit in `third_party/tv-restoration-lab/` has blind-review sheets.
 
 For an image model that [Spandrel](https://github.com/chaiNNer-org/spandrel) can load: describe it in
 `models/engines.tsv`, which the web app offers its models from, add its weights to `models/manifest.tsv` and `SPANDREL_WEIGHTS` in `runner/weights.py`, its name to `engines` in `openupscale.sh` and
-`ENGINES` in `runner/upscale_frames.py`, and to `scripts/gpu_smoke.sh`. SeedVR2 weights are downloaded
-(`scripts/fetch_models.sh seedvr2`) but it has no runner yet: it needs ComfyUI and whole-clip batches.
+`ENGINES` in `runner/upscale_frames.py`, and to `scripts/gpu_smoke.sh`.
+
+SeedVR2 is the one model that looks at many pictures at once. It runs in ComfyUI's own code, in an image built on
+the runner's (`runner/seedvr.Dockerfile`), because the two need different CUDA versions. `runner/seedvr.py` cuts the
+video into windows that share 8 pictures (`runner/windows.py`) and sends them to `runner/seedvr_child.py`.
+`scripts/gpu_smoke.sh 0 seedvr2-3b` tries it; it is not in the script's own list.

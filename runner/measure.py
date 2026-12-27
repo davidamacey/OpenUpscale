@@ -22,26 +22,28 @@ class Stopwatch:
     """Splits one thread's time into named stages, with nothing left over."""
 
     def __init__(self) -> None:
-        self.frames = 0
+        self.frames = self.skipped = 0
+        self.warm_up = WARM_UP
         self.warm = False
-        self._restart()
-
-    def _restart(self) -> None:
-        self.skipped = self.frames
         self.seconds: defaultdict[str, float] = defaultdict(float)
         self.began = self.last = time.perf_counter()
+        self._latest = ("", 0.0)
 
     def lap(self, stage: str) -> None:
         """Book the time since the previous lap to this stage."""
         now = time.perf_counter()
+        self._latest = (stage, now - self.last)
         self.seconds[stage] += now - self.last
         self.last = now
 
     def start(self, frames: int) -> None:
-        """Call before the work on some frames. Timing starts over once the warm-up is behind."""
-        if not self.warm and self.frames >= WARM_UP:
-            self.warm = True
-            self._restart()
+        """Call before the work on some frames. Timing starts over once the warm-up is behind, but the wait for
+        these frames, the latest lap, counts: it can be that for a whole window of them."""
+        if not self.warm and self.frames >= self.warm_up:
+            self.warm, self.skipped = True, self.frames
+            stage, waited = self._latest
+            self.seconds = defaultdict(float, {stage: waited})
+            self.began = self.last - waited
         self.frames += frames
 
     @property
