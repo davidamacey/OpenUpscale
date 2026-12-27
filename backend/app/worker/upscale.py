@@ -32,14 +32,17 @@ BIG_ALREADY = "the video has this height or width already: choose a larger one"
 UNEXPECTED = "stopped by an unexpected error, the reason is in the worker's log"
 
 
-# Said by runner/decode.py about a video that was finished all the same.
-LOSS = re.compile(r"^WARNING: (\d+ damaged packets? w.*)$", re.MULTILINE)
+# Said about a video that was finished all the same, by runner/decode.py and by check_result in scripts/place.sh.
+DAMAGED = re.compile(r"^WARNING: (\d+ damaged packets? w.*)$", re.MULTILINE)
+MISSING = re.compile(r"^note: (\d+ of \d+ pictures are missing)$", re.MULTILINE)
 
 
 def _loss(log: str) -> str | None:
     """What the finished video lacks, for its note."""
-    said = LOSS.search(log)
-    return said and f"the source is damaged: {said[1]}"
+    if damaged := DAMAGED.search(log):
+        return f"the source is damaged: {damaged[1]}"
+    missing = MISSING.search(log)
+    return missing and missing[1]
 
 
 def _reason(log: str) -> str:

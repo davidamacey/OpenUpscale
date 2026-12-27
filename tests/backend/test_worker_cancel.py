@@ -9,11 +9,11 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from app.models import Round, utcnow
+from app.models import Job, Round, utcnow
 from app.repositories import rounds as repo
 from app.services.rounds import review_path
 from app.worker import cleanup, excerpts, lease, process
-from conftest import render_round
+from conftest import queue_videos, render_round
 from sqlalchemy import update
 from test_api_blind import assert_blind, make_ready, new_round, outputs, set_statuses
 from test_worker_render import stored_round
@@ -157,3 +157,30 @@ def test_a_stopped_command_is_not_a_failure(context):
     stopping = lease.Lease(context, lambda _session, _now: False)
     done = process.run(["sleep", "60"], timeout_s=60, should_stop=stopping.lost)
     assert (done.stopped, done.ok) == (True, False)
+
+
+def test_the_folder_of_a_job_goes_when_nobody_works_on_it(client, context):
+    """A worker that died never deletes it, and it can hold gigabytes."""
+    staging = context.settings.output_dir / ".staging"
+    cases = {
+        "running": ("running", utcnow()),
+        "stopping": ("cancelled", utcnow()),
+        "cancelled": ("cancelled", utcnow() - timedelta(minutes=5)),
+        "failed": ("failed", None),
+    }
+    folders = {}
+    for name, (status, heartbeat) in cases.items():
+        (job,) = queue_videos(client)
+        with context.sessions.begin() as session:
+            values = {"status": status, "heartbeat_at": heartbeat, "target": f"tv/{name}.mkv"}
+            session.execute(update(Job).where(Job.public_id == UUID(job["id"])).values(**values))
+        folders[name] = staging / f"{job['id']}.gpu0"
+    # As earlier versions named them.
+    folders["failed"] = folders["failed"].with_suffix("")
+    folders["not ours"] = staging / "notes"
+    folders["of another database"] = staging / f"{uuid4()}.gpu0"
+    for folder in folders.values():
+        folder.mkdir(parents=True)
+    cleanup.clean(context, utcnow())
+    left = {name for name, folder in folders.items() if folder.exists()}
+    assert left == {"running", "stopping", "not ours", "of another database"}

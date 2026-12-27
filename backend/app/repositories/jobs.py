@@ -81,6 +81,12 @@ def waiting(session: Session) -> int:
     return session.scalar(select(func.count()).select_from(Job).where(Job.status == "queued"))
 
 
+def states(session: Session, public_ids: list[UUID]) -> dict[UUID, tuple]:
+    """(status, heartbeat) of those that exist. Index: uq_jobs_public_id."""
+    query = select(Job.public_id, Job.status, Job.heartbeat_at).where(Job.public_id.in_(public_ids))
+    return {row[0]: tuple(row[1:]) for row in session.execute(query)}
+
+
 def running(session: Session) -> list[Job]:
     """At most one for each card. Index: ix_jobs_status_id."""
     return list(session.scalars(select(Job).where(Job.status == "running").order_by(Job.id)))

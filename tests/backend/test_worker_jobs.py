@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from uuid import UUID
 
+import pytest
 from app.worker import lease, process, upscale
 from conftest import job_body, queue_videos
 
@@ -49,15 +50,23 @@ def test_failed_job_publishes_nothing(client, fake):
     assert published(context) == []
 
 
-def test_a_finished_job_says_what_its_damaged_source_cost(client, fake):
+@pytest.mark.parametrize(
+    ("said", "note"),
+    [
+        (
+            "WARNING: 2 damaged packets were left out",
+            "the source is damaged: 2 damaged packets were left out",
+        ),
+        ("note: 10 of 15000 pictures are missing", "10 of 15000 pictures are missing"),
+    ],
+)
+def test_a_finished_job_says_what_its_damaged_source_cost(client, fake, said, note):
     context, repo = fake
     script = repo / "openupscale.sh"
-    said = "WARNING: 2 damaged packets were left out"
     script.write_text(f"{script.read_text()}echo '{said}' >&2\n")
     job = submit(client)
     upscale.run_next(context)
     done = client.get(f"/api/jobs/{job['id']}").json()
-    note = "the source is damaged: 2 damaged packets were left out"
     assert (done["status"], done["note"]) == ("done", note)
 
 
