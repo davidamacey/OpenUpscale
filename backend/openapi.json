@@ -510,8 +510,16 @@
       "JobRequest": {
         "properties": {
           "engine": {
-            "title": "Engine",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the model chosen for this kind of source",
+            "title": "Engine"
           },
           "height": {
             "default": 1080,
@@ -544,12 +552,30 @@
           "root": {
             "title": "Root",
             "type": "string"
+          },
+          "source_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "live-action",
+                  "film",
+                  "interlaced",
+                  "black-and-white",
+                  "animation",
+                  "home-video"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Kind"
           }
         },
         "required": [
           "root",
-          "path",
-          "engine"
+          "path"
         ],
         "title": "JobRequest",
         "type": "object"

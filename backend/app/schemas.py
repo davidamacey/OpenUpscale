@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, Field, SecretStr
+from pydantic import AfterValidator, BaseModel, Field, SecretStr, model_validator
 
 MAX_PASSPHRASE_CHARS = 200
 MAX_QUERY_CHARS = 200
@@ -315,9 +315,18 @@ class Profile(ProfileRequest):
 class JobRequest(BaseModel):
     root: str
     path: str = Field(description="a video file, or a folder to queue every video in it")
-    engine: str
+    source_kind: SourceKind | None = None
+    engine: str | None = Field(
+        default=None, description="null: the model chosen for this kind of source"
+    )
     height: Height = 1080
     motion: Motion = "auto"
+
+    @model_validator(mode="after")
+    def _names_a_model(self) -> Self:
+        if self.engine is None and self.source_kind is None:
+            raise ValueError("give a model or a kind of source")
+        return self
 
 
 class Job(BaseModel):

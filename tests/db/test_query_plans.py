@@ -148,6 +148,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         library.rename: ([{"id": 1, "title": "x"}],),
         state.ping: (),
         state.profiles: (),
+        state.profile_engine: ("film",),
         state.save_profile: ("film", "span", None),
         state.task_run: ("smoke",),
         state.claim_task: ("smoke", now),

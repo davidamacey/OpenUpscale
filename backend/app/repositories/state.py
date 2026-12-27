@@ -25,6 +25,11 @@ def profiles(session: Session) -> list:
     return list(session.execute(query))
 
 
+def profile_engine(session: Session, source_kind: str) -> str | None:
+    """Index: uq_profiles_source_kind."""
+    return session.scalar(select(Profile.engine).where(Profile.source_kind == source_kind))
+
+
 def save_profile(session: Session, source_kind: str, engine: str, round_key: int | None) -> None:
     """One statement, so two first saves at once both succeed. Index: uq_profiles_source_kind."""
     chosen = {"engine": engine, "round_id": round_key}

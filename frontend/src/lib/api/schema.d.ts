@@ -696,8 +696,11 @@ export interface components {
         };
         /** JobRequest */
         JobRequest: {
-            /** Engine */
-            engine: string;
+            /**
+             * Engine
+             * @description null: the model chosen for this kind of source
+             */
+            engine?: string | null;
             /**
              * Height
              * @default 1080
@@ -717,6 +720,8 @@ export interface components {
             path: string;
             /** Root */
             root: string;
+            /** Source Kind */
+            source_kind?: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | null;
         };
         /** MediaEntry */
         MediaEntry: {

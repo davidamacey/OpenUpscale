@@ -13,13 +13,24 @@ from app import schemas
 from app.config import Settings
 from app.models import Job
 from app.repositories import jobs as repo
+from app.repositories import state
 from app.services import engines, media
 from app.services.dispatch import Dispatcher
-from app.services.errors import Conflict, NotFound, Unavailable
+from app.services.errors import Conflict, Invalid, NotFound, Unavailable
 from app.services.wire import aware
 
 
-def targets(settings: Settings, request: schemas.JobRequest) -> tuple[dict[str, str], int]:
+def _engine(session: Session, settings: Settings, request: schemas.JobRequest) -> str:
+    engine = request.engine or state.profile_engine(session, request.source_kind)
+    if engine is None:
+        raise Invalid(f"no model is chosen for {request.source_kind} yet: name one")
+    engines.require_installed(settings, [engine])
+    return engine
+
+
+def targets(
+    settings: Settings, request: schemas.JobRequest, engine: str
+) -> tuple[dict[str, str], int]:
     """Source path to the output file it will become, relative to the output folder; and how many
     videos were left out.
 
@@ -41,7 +52,7 @@ def targets(settings: Settings, request: schemas.JobRequest) -> tuple[dict[str, 
         source = PurePosixPath(path)
         stem = source.stem if shared[str(source.parent / source.stem)] < 2 else source.name
         motion = "" if request.motion == "auto" else f".{request.motion}"
-        name = f"{stem}.{request.height}p.{request.engine}{motion}.mkv"
+        name = f"{stem}.{request.height}p.{engine}{motion}.mkv"
         result[path] = str(PurePosixPath(request.root, source.parent, name))
     return result, skipped
 
@@ -50,8 +61,8 @@ def create(
     session: Session, settings: Settings, dispatcher: Dispatcher, request: schemas.JobRequest
 ) -> schemas.QueuedJobs:
     """One job per video. A video already queued or running is returned, not queued twice."""
-    engines.require_installed(settings, [request.engine])
-    wanted, skipped = targets(settings, request)
+    engine = _engine(session, settings, request)
+    wanted, skipped = targets(settings, request, engine)
     live = repo.live_by_targets(session, list(wanted.values()))
     listed, new = [], []
     for path, target in wanted.items():
@@ -60,7 +71,7 @@ def create(
             job = Job(
                 root=request.root,
                 path=path,
-                engine=request.engine,
+                engine=engine,
                 height=request.height,
                 motion=request.motion,
                 status="queued",
