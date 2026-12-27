@@ -28,6 +28,18 @@ RoundStatus = Literal["rendering", "ready", "scored", "failed", "cancelled"]
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 JobStage = Literal["preparing", "repairing", "upscaling", "writing"]
 JobView = Literal["now", "waiting", "finished"]
+Cost = Literal["light", "medium", "heavy"]
+ModelState = Literal[
+    "built-in",
+    "missing",
+    "waiting",
+    "downloading",
+    "checking",
+    "removing",
+    "ready",
+    "damaged",
+    "failed",
+]
 GradeStatus = Literal["off", "queued", "running", "done", "failed"]
 GradeFlag = Literal["halo", "drift", "invented", "face", "lettering", "flicker"]
 GradeMetric = Literal[
@@ -201,7 +213,7 @@ class System(BaseModel):
 
 
 class Task(BaseModel):
-    """A background action with a log: engine download, GPU smoke test or library index."""
+    """A background action with a log: GPU smoke test or library index."""
 
     status: TaskStatus
     log: str = ""
@@ -210,10 +222,21 @@ class Task(BaseModel):
 class Engine(BaseModel):
     id: str
     name: str
-    description: str
-    licence: str
-    installed: bool
+    scale: int = Field(description="how much larger it makes the picture before the final resize")
     min_lines: int = Field(description="fewest lines of a source it is advised for")
+    cost: Cost = Field(description="next to the others, until it has been measured here")
+    kinds: list[SourceKind] = Field(description="the sources it is advised for")
+    good_for: str
+    weak_at: str
+    page: str
+    licence: str
+    licence_page: str | None
+    state: ModelState
+    installed: bool = Field(description="it can be used now")
+    size_bytes: int = Field(description="of the download; 0 for one that is built in")
+    bytes_done: int
+    note: str | None = Field(description="why it failed, or was not removed")
+    removable: bool = Field(description="its file was downloaded by this app")
 
 
 class MediaEntry(BaseModel):

@@ -25,7 +25,7 @@ A 10 s clip with six engines at 1080p took about six minutes on an A6000 with th
 After a round is ready, a second task measures every version against a plain resize of the same clip: blocks,
 sharpness, two learned scores, and guards for halos, drift, invented content, lettering and flicker. You see it only
 after saving your scores. 50 means "same as a plain resize". It needs the `grading` weights (**Models**, then
-Download models, or `scripts/fetch_models.sh grading`); without them, or with `AI_GRADE=off`, rounds work as before.
+Download the suggested ones, or `scripts/fetch_models.sh grading`); without them, or with `AI_GRADE=off`, rounds work as before.
 `AI_GRADE_FACES=on` adds a face comparison (`grading-faces` weights). Faces and text are never stored, only numbers.
 
 The scales and limits in `backend/app/grading/v0.json` are starting values from one generated clip. To check them on

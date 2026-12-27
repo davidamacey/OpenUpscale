@@ -15,7 +15,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from app.models import Job, MediaFile, OutputGrade, Preset, Profile, Round, TaskRun, utcnow
-from app.repositories import batches, grades, jobs, library, presets, rounds, state
+from app.repositories import batches, grades, jobs, library, model_files, presets, rounds, state
 from sqlalchemy import Engine, create_engine, event, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -92,6 +92,7 @@ def searches(session: Session) -> list[tuple[Callable, tuple, dict]]:
         (jobs.page, (None, 26), {"view": "now"}),
         (jobs.page, (None, 26), {"view": "finished"}),
         (jobs.set_progress, (waits,), {"log": "x", "fps": 1.0}),
+        (model_files.update_file, ("span",), {"status": "ready"}),
         (rounds.page, (None, 26, "show 1234"), {}),
         (rounds.page, (None, 26, "nothing-like-it"), {}),
         (rounds.page, (None, 26, "", "rendering", "film"), {}),
@@ -120,6 +121,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         jobs.waiting_by_recipe: (),
         jobs.recent_times: (200,),
         jobs.first_position: (),
+        jobs.any_live_with: ("span",),
         jobs.renew: (stranger, now),
         jobs.requeue_stale: ("gpu", old, old),
         batches.get: (stranger,),
@@ -163,6 +165,10 @@ def calls(session: Session) -> dict[Callable, tuple]:
         library.was_upscaled: ("tv", "Show 1/1.mkv"),
         library.names: (100, 500),
         library.rename: ([{"id": 1, "title": "x"}],),
+        model_files.listing: (),
+        model_files.get: ("span",),
+        model_files.claim_next: (now,),
+        model_files.requeue_stale: (old,),
         presets.listing: (50,),
         presets.get: (uuid4(),),
         presets.remove: (saved,),
@@ -182,13 +188,13 @@ def calls(session: Session) -> dict[Callable, tuple]:
 def every_query() -> set[Callable]:
     """Public functions, without those that only build a statement or add a row."""
     found = set()
-    for module in (batches, grades, jobs, library, presets, rounds, state):
+    for module in (batches, grades, jobs, library, model_files, presets, rounds, state):
         for name, function in inspect.getmembers(module, inspect.isfunction):
             own = function.__module__ == module.__name__ and not name.startswith("_")
             if own and not name.endswith("_query") and not name.startswith("add"):
                 found.add(function)
     # Take keyword arguments. The first is the same statement as claim_task, the others are in searches().
-    return found - {state.update_task, library.page, jobs.set_progress}
+    return found - {state.update_task, model_files.update_file, library.page, jobs.set_progress}
 
 
 def scans(node: dict) -> list[str]:

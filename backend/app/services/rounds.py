@@ -38,7 +38,7 @@ def create(
 ) -> schemas.Round:
     if len(set(request.engines)) != len(request.engines):
         raise Invalid("each engine can be in a round only once")
-    engines.require_installed(settings, request.engines)
+    engines.require_installed(session, settings, request.engines)
     round_ = Round(
         name=request.name,
         search=" ".join([request.name, *(clip.path for clip in request.clips)]),

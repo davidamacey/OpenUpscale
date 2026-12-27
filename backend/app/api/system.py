@@ -6,7 +6,7 @@ from fastapi import APIRouter
 
 from app import schemas
 from app.api.deps import Config, Db, Plex, Queue
-from app.services import engines, options, system
+from app.services import engines, model_files, options, system
 
 router = APIRouter(tags=["system"])
 
@@ -45,15 +45,25 @@ def option_list(db: Db) -> schemas.Options:
 
 
 @router.get("/engines")
-def engine_list(settings: Config) -> list[schemas.Engine]:
-    return engines.listing(settings)
-
-
-@router.get("/engines/download")
-def download_status(db: Db) -> schemas.Task:
-    return system.task(db, "download")
+def engine_list(db: Db, settings: Config) -> list[schemas.Engine]:
+    return engines.listing(db, settings)
 
 
 @router.post("/engines/download")
-def download_start(db: Db, queue: Queue) -> schemas.Task:
-    return system.start_task(db, queue, "download")
+def download_suggested(db: Db, settings: Config, queue: Queue) -> list[schemas.Engine]:
+    return model_files.download_suggested(db, settings, queue)
+
+
+@router.post("/engines/{engine_id}/download")
+def download_engine(engine_id: str, db: Db, settings: Config, queue: Queue) -> schemas.Engine:
+    return model_files.download(db, settings, queue, engine_id)
+
+
+@router.post("/engines/{engine_id}/verify")
+def verify_engine(engine_id: str, db: Db, settings: Config, queue: Queue) -> schemas.Engine:
+    return model_files.verify(db, settings, queue, engine_id)
+
+
+@router.delete("/engines/{engine_id}/weights")
+def remove_engine(engine_id: str, db: Db, settings: Config, queue: Queue) -> schemas.Engine:
+    return model_files.remove(db, settings, queue, engine_id)

@@ -1,16 +1,15 @@
-"""The GPU smoke test and the weight download."""
+"""The GPU smoke test."""
 
 from __future__ import annotations
 
 from app.models import utcnow
 from app.repositories import state
-from app.services import engines, weights
+from app.services import engines
 from app.worker import process
 from app.worker.context import Context
 from app.worker.lease import closed_on_error, stored, tried
 
 SMOKE_TIMEOUT_S = 3600
-DOWNLOAD_TIMEOUT_S = 4 * 3600
 
 
 def _run(context: Context, kind: str, command: list[str], timeout_s: float) -> None:
@@ -47,16 +46,7 @@ def _run(context: Context, kind: str, command: list[str], timeout_s: float) -> N
 
 def smoke(context: Context) -> None:
     """Card 0 is the only card the worker container sees."""
-    tested = [e.id for e in engines.listing(context.settings) if e.installed and e.id != "lanczos"]
+    offered = stored(context, lambda s: engines.listing(s, context.settings))
+    tested = [e.id for e in offered if e.installed and e.id != "lanczos"]
     script = context.settings.repo_root / "scripts" / "gpu_smoke.sh"
     _run(context, "smoke", [str(script), "0", *tested], SMOKE_TIMEOUT_S)
-
-
-def download(context: Context) -> None:
-    script = context.settings.repo_root / "scripts" / "fetch_models.sh"
-    groups = [weights.CORE]
-    if context.settings.ai_grade:
-        groups.append(weights.GRADING)
-        if context.settings.ai_grade_faces:
-            groups.append(weights.GRADING_FACES)
-    _run(context, "download", [str(script), *groups], DOWNLOAD_TIMEOUT_S)

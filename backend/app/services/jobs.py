@@ -45,7 +45,7 @@ def _recipe(session: Session, settings: Settings, request: schemas.JobRequest) -
     preset, own = presets.get(session, settings, request.preset_id), request.overrides
     written = own.output_settings or preset.output_settings
     engine = own.engine or preset.uses
-    engines.require_installed(settings, [engine])
+    engines.require_installed(session, settings, [engine])
     options.require_encoder(session, written)
     return Recipe(
         preset=preset.name,

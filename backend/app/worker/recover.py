@@ -19,7 +19,7 @@ from app.repositories import grades, jobs, rounds, state
 from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, Dispatcher
 from app.services.errors import Unavailable
 from app.services.options import GPU_WORKER
-from app.worker import cleanup
+from app.worker import cleanup, model_files
 from app.worker.context import Context
 from app.worker.lease import EXPIRES_AFTER
 
@@ -68,14 +68,13 @@ def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> Non
 
 def downloader(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> None:
     with context.sessions.begin() as session:
-        state.fail_stale_task(session, "download", stale_before, INTERRUPTED)
         state.fail_stale_task(session, "index", stale_before, INTERRUPTED)
-        download = _is_queued(session, "download")
         state.queue_if_due(session, "index", utcnow() - INDEX_EVERY)
         index = _is_queued(session, "index")
-    if (download or index) and dispatcher.is_empty(DOWNLOAD_QUEUE):
-        if download:
-            dispatcher.download()
+    files = model_files.look(context, stale_before)
+    if (files or index) and dispatcher.is_empty(DOWNLOAD_QUEUE):
+        if files:
+            dispatcher.model_files()
         if index:
             dispatcher.index_library()
 

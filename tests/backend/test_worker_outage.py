@@ -113,7 +113,7 @@ def test_a_round_survives_an_outage_while_an_engine_runs(shaky, monkeypatch):
 
 
 def test_a_background_action_survives_an_outage(client, shaky, monkeypatch):
-    client.post("/api/engines/download")
+    client.post("/api/system/smoke")
     real = process.run
 
     def run(_command, **options):
@@ -122,8 +122,8 @@ def test_a_background_action_survives_an_outage(client, shaky, monkeypatch):
         return real(["echo", "ok"], **options)
 
     monkeypatch.setattr(process, "run", run)
-    maintenance.download(shaky)
-    assert client.get("/api/engines/download").json() == {"status": "done", "log": "ok\n"}
+    maintenance.smoke(shaky)
+    assert client.get("/api/system/smoke").json() == {"status": "done", "log": "ok\n"}
 
 
 def test_a_defect_fails_the_round_once_instead_of_for_ever(context, monkeypatch):

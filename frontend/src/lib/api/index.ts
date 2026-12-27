@@ -16,8 +16,11 @@ export const api = {
   smoke: () => get<T.Task>('/system/smoke'),
   startSmoke: () => post<T.Task>('/system/smoke'),
   engines: () => get<T.Engine[]>('/engines'),
-  download: () => get<T.Task>('/engines/download'),
-  startDownload: () => post<T.Task>('/engines/download'),
+  downloadSuggested: () => post<T.Engine[]>('/engines/download'),
+  downloadEngine: (engineId: string) => post<T.Engine>(`/engines/${id(engineId)}/download`),
+  verifyEngine: (engineId: string) => post<T.Engine>(`/engines/${id(engineId)}/verify`),
+  removeEngine: async (engineId: string) =>
+    (await http.delete<T.Engine>(`/engines/${id(engineId)}/weights`)).data,
   roots: () => get<string[]>('/media/roots'),
   browse: (root: string, path: string, cursor: string | null) =>
     get<T.Page<T.MediaEntry>>('/media/browse', { root, path, cursor, limit: 100 }),

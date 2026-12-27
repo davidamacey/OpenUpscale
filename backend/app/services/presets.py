@@ -49,7 +49,7 @@ def built_in() -> dict[str, BuiltIn]:
     """Raises for a wrong file, and the app asks at start."""
     rows = [BuiltIn(**row) for row in tomllib.loads(FILE.read_text())["preset"]]
     found = {row.id: row for row in rows}
-    unknown = {row.engine for row in rows} - engines.ENGINES.keys()
+    unknown = {row.engine for row in rows} - engines.catalogue().keys()
     if unknown or len(found) != len(rows):
         raise ValueError(f"{FILE.name}: unknown models {sorted(unknown)} or an id used twice")
     return found
@@ -95,7 +95,7 @@ def _wire(
 
 def _context(session: Session, settings: Settings) -> tuple[dict, dict]:
     judged = {kind: engine for kind, engine, _ in state.profiles(session)}
-    return judged, {engine.id: engine for engine in engines.listing(settings)}
+    return judged, {engine.id: engine for engine in engines.listing(session, settings)}
 
 
 def listing(session: Session, settings: Settings) -> list[schemas.Preset]:

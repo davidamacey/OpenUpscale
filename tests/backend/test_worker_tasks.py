@@ -61,7 +61,7 @@ WORK = {
     "make_originals": (GPU_QUEUE, "originals", "make_originals"),
     "next_job": (GPU_QUEUE, "upscale", "run_next"),
     "smoke": (GPU_QUEUE, "maintenance", "smoke"),
-    "download": (DOWNLOAD_QUEUE, "maintenance", "download"),
+    "model_files": (DOWNLOAD_QUEUE, "model_files", "run_waiting"),
     "index_library": (DOWNLOAD_QUEUE, "library", "index"),
 }
 
@@ -125,10 +125,10 @@ def test_only_the_gpu_worker_picks_up_jobs_at_start(
 def test_a_command_that_fails_is_reported_as_failed(client, context, monkeypatch, command, log):
     from app.worker import maintenance
 
-    client.post("/api/engines/download")
+    client.post("/api/system/smoke")
     real = maintenance.process.run
     monkeypatch.setattr(maintenance.process, "run", lambda _cmd, **kw: real(command, **kw))
-    maintenance.download(context)
-    task = client.get("/api/engines/download").json()
+    maintenance.smoke(context)
+    task = client.get("/api/system/smoke").json()
     assert task["status"] == "failed"
     assert log in task["log"]

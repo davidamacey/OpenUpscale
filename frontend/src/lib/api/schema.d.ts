@@ -79,12 +79,62 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download Status */
-        get: operations["download_status_api_engines_download_get"];
+        get?: never;
         put?: never;
-        /** Download Start */
-        post: operations["download_start_api_engines_download_post"];
+        /** Download Suggested */
+        post: operations["download_suggested_api_engines_download_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engines/{engine_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download Engine */
+        post: operations["download_engine_api_engines__engine_id__download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engines/{engine_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Engine */
+        post: operations["verify_engine_api_engines__engine_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engines/{engine_id}/weights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Engine */
+        delete: operations["remove_engine_api_engines__engine_id__weights_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -872,14 +922,32 @@ export interface components {
         };
         /** Engine */
         Engine: {
-            /** Description */
-            description: string;
+            /** Bytes Done */
+            bytes_done: number;
+            /**
+             * Cost
+             * @description next to the others, until it has been measured here
+             * @enum {string}
+             */
+            cost: "light" | "medium" | "heavy";
+            /** Good For */
+            good_for: string;
             /** Id */
             id: string;
-            /** Installed */
+            /**
+             * Installed
+             * @description it can be used now
+             */
             installed: boolean;
+            /**
+             * Kinds
+             * @description the sources it is advised for
+             */
+            kinds: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video")[];
             /** Licence */
             licence: string;
+            /** Licence Page */
+            licence_page: string | null;
             /**
              * Min Lines
              * @description fewest lines of a source it is advised for
@@ -887,6 +955,35 @@ export interface components {
             min_lines: number;
             /** Name */
             name: string;
+            /**
+             * Note
+             * @description why it failed, or was not removed
+             */
+            note: string | null;
+            /** Page */
+            page: string;
+            /**
+             * Removable
+             * @description its file was downloaded by this app
+             */
+            removable: boolean;
+            /**
+             * Scale
+             * @description how much larger it makes the picture before the final resize
+             */
+            scale: number;
+            /**
+             * Size Bytes
+             * @description of the download; 0 for one that is built in
+             */
+            size_bytes: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "built-in" | "missing" | "waiting" | "downloading" | "checking" | "removing" | "ready" | "damaged" | "failed";
+            /** Weak At */
+            weak_at: string;
         };
         /** Error */
         Error: {
@@ -2041,7 +2138,7 @@ export interface components {
         };
         /**
          * Task
-         * @description A background action with a log: engine download, GPU smoke test or library index.
+         * @description A background action with a log: GPU smoke test or library index.
          */
         Task: {
             /**
@@ -2378,7 +2475,7 @@ export interface operations {
             };
         };
     };
-    download_status_api_engines_download_get: {
+    download_suggested_api_engines_download_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -2393,7 +2490,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Task"];
+                    "application/json": components["schemas"]["Engine"][];
                 };
             };
             /** @description Bad Request */
@@ -2452,11 +2549,13 @@ export interface operations {
             };
         };
     };
-    download_start_api_engines_download_post: {
+    download_engine_api_engines__engine_id__download_post: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                engine_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2467,7 +2566,159 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Task"];
+                    "application/json": components["schemas"]["Engine"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    verify_engine_api_engines__engine_id__verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Engine"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    remove_engine_api_engines__engine_id__weights_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Engine"];
                 };
             };
             /** @description Bad Request */

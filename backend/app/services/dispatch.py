@@ -21,7 +21,7 @@ TASK_QUEUES = {
     "openupscale.make_originals": GPU_QUEUE,
     "openupscale.next_job": GPU_QUEUE,
     "openupscale.smoke": GPU_QUEUE,
-    "openupscale.download": DOWNLOAD_QUEUE,
+    "openupscale.model_files": DOWNLOAD_QUEUE,
     "openupscale.index_library": DOWNLOAD_QUEUE,
 }
 
@@ -39,7 +39,9 @@ class Dispatcher(Protocol):
 
     def smoke(self) -> None: ...
 
-    def download(self) -> None: ...
+    def model_files(self) -> None:
+        """Call the downloader for the model files with something to do."""
+        ...
 
     def index_library(self) -> None: ...
 
@@ -80,8 +82,8 @@ class CeleryDispatcher:
     def smoke(self) -> None:
         self._send("openupscale.smoke")
 
-    def download(self) -> None:
-        self._send("openupscale.download")
+    def model_files(self) -> None:
+        self._send("openupscale.model_files")
 
     def index_library(self) -> None:
         self._send("openupscale.index_library")

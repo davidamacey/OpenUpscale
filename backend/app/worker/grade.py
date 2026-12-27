@@ -134,7 +134,7 @@ def run_grader(context: Context, request: dict, folder: Path) -> dict[str, dict]
         sys.executable, "-m", "grader.grade_clips", "--request", str(asked), "--report", str(report),
         "--models", str(context.settings.model_store_dir),
     ]  # fmt: skip
-    if weights.grading(context.settings).faces == "ready":
+    if stored(context, lambda s: weights.grading(s, context.settings)).faces == "ready":
         command.append("--faces")
     done = process.run(
         command,

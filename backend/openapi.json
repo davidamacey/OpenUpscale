@@ -465,8 +465,22 @@
       },
       "Engine": {
         "properties": {
-          "description": {
-            "title": "Description",
+          "bytes_done": {
+            "title": "Bytes Done",
+            "type": "integer"
+          },
+          "cost": {
+            "description": "next to the others, until it has been measured here",
+            "enum": [
+              "light",
+              "medium",
+              "heavy"
+            ],
+            "title": "Cost",
+            "type": "string"
+          },
+          "good_for": {
+            "title": "Good For",
             "type": "string"
           },
           "id": {
@@ -474,12 +488,40 @@
             "type": "string"
           },
           "installed": {
+            "description": "it can be used now",
             "title": "Installed",
             "type": "boolean"
+          },
+          "kinds": {
+            "description": "the sources it is advised for",
+            "items": {
+              "enum": [
+                "live-action",
+                "film",
+                "interlaced",
+                "black-and-white",
+                "animation",
+                "home-video"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
           },
           "licence": {
             "title": "Licence",
             "type": "string"
+          },
+          "licence_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Page"
           },
           "min_lines": {
             "description": "fewest lines of a source it is advised for",
@@ -489,15 +531,76 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it failed, or was not removed",
+            "title": "Note"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "removable": {
+            "description": "its file was downloaded by this app",
+            "title": "Removable",
+            "type": "boolean"
+          },
+          "scale": {
+            "description": "how much larger it makes the picture before the final resize",
+            "title": "Scale",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "description": "of the download; 0 for one that is built in",
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "built-in",
+              "missing",
+              "waiting",
+              "downloading",
+              "checking",
+              "removing",
+              "ready",
+              "damaged",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "weak_at": {
+            "title": "Weak At",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
-          "description",
+          "scale",
+          "min_lines",
+          "cost",
+          "kinds",
+          "good_for",
+          "weak_at",
+          "page",
           "licence",
+          "licence_page",
+          "state",
           "installed",
-          "min_lines"
+          "size_bytes",
+          "bytes_done",
+          "note",
+          "removable"
         ],
         "title": "Engine",
         "type": "object"
@@ -3267,7 +3370,7 @@
         "type": "object"
       },
       "Task": {
-        "description": "A background action with a log: engine download, GPU smoke test or library index.",
+        "description": "A background action with a log: GPU smoke test or library index.",
         "properties": {
           "log": {
             "default": "",
@@ -3698,14 +3801,18 @@
       }
     },
     "/api/engines/download": {
-      "get": {
-        "operationId": "download_status_api_engines_download_get",
+      "post": {
+        "operationId": "download_suggested_api_engines_download_post",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Task"
+                  "items": {
+                    "$ref": "#/components/schemas/Engine"
+                  },
+                  "title": "Response Download Suggested Api Engines Download Post",
+                  "type": "array"
                 }
               }
             },
@@ -3772,19 +3879,32 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Download Status",
+        "summary": "Download Suggested",
         "tags": [
           "system"
         ]
-      },
+      }
+    },
+    "/api/engines/{engine_id}/download": {
       "post": {
-        "operationId": "download_start_api_engines_download_post",
+        "operationId": "download_engine_api_engines__engine_id__download_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine_id",
+            "required": true,
+            "schema": {
+              "title": "Engine Id",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Task"
+                  "$ref": "#/components/schemas/Engine"
                 }
               }
             },
@@ -3851,7 +3971,191 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Download Start",
+        "summary": "Download Engine",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/engines/{engine_id}/verify": {
+      "post": {
+        "operationId": "verify_engine_api_engines__engine_id__verify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine_id",
+            "required": true,
+            "schema": {
+              "title": "Engine Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Engine"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Verify Engine",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/engines/{engine_id}/weights": {
+      "delete": {
+        "operationId": "remove_engine_api_engines__engine_id__weights_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine_id",
+            "required": true,
+            "schema": {
+              "title": "Engine Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Engine"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Remove Engine",
         "tags": [
           "system"
         ]

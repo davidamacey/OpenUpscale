@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Download the weights in models/manifest.tsv into the model store and verify their checksums.
-# Usage: scripts/fetch_models.sh [group ...]   (default: core; also: grading, grading-faces, seedvr2)
+# Usage: scripts/fetch_models.sh [group or name ...]   (default: core; also: grading, grading-faces, seedvr2)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/env_file.sh"
 store=$model_store
 manifest=${MODEL_MANIFEST:-$ROOT/models/manifest.tsv}
-groups=("${@:-core}")
+wanted=" ${*:-core} "
 
 matches() { echo "$1  $2" | sha256sum --check --status; } # <checksum> <file>
 
@@ -16,7 +16,7 @@ command -v curl > /dev/null || { echo "error: curl is not installed" >&2 && exit
 mkdir -p "$store"
 failed=0
 while IFS=$'\t' read -r name group file sum url _; do
-    [[ $name == \#* || " ${groups[*]} " != *" $group "* ]] && continue
+    [[ $name != \#* && ($wanted == *" $group "* || $wanted == *" $name "*) ]] || continue
     if [[ -f $store/$file ]] && matches "$sum" "$store/$file"; then
         echo "ok   $name"
         continue

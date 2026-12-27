@@ -43,16 +43,16 @@ def test_engines_report_what_is_installed(client):
 
 
 def test_a_background_action_is_queued_once_and_reports(client, context, queue, monkeypatch):
-    assert client.get("/api/engines/download").json() == {"status": "idle", "log": ""}
+    assert client.get("/api/system/smoke").json() == {"status": "idle", "log": ""}
     for _ in range(2):
-        assert client.post("/api/engines/download").json()["status"] == "queued"
-    assert queue.sent == [("download",)]
+        assert client.post("/api/system/smoke").json()["status"] == "queued"
+    assert queue.sent == [("smoke",)]
     real = maintenance.process.run
     monkeypatch.setattr(
         maintenance.process, "run", lambda _cmd, **kw: real(["echo", "ok span"], **kw)
     )
-    maintenance.download(context)
-    assert client.get("/api/engines/download").json() == {"status": "done", "log": "ok span\n"}
+    maintenance.smoke(context)
+    assert client.get("/api/system/smoke").json() == {"status": "done", "log": "ok span\n"}
 
 
 def test_restart_queues_interrupted_work_again(client, context, queue):

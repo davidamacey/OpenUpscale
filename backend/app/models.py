@@ -292,13 +292,32 @@ class Preset(Public, Base):
 
 
 class TaskRun(Keyed, Leased, Base):
-    """Latest run of a background action: weight download, GPU smoke test or library index."""
+    """Latest run of a background action: GPU smoke test or library index."""
 
     __tablename__ = "task_runs"
 
     kind: Mapped[str] = mapped_column(String(16), unique=True)
     status: Mapped[str] = mapped_column(String(16))
     log: Mapped[str] = mapped_column(Text, default="")
+
+
+class ModelFile(Keyed, Leased, Base):
+    """What is known of one file of models/manifest.tsv in the model store. No row: nobody has looked yet."""
+
+    __tablename__ = "model_files"
+
+    name: Mapped[str] = mapped_column(String(64), unique=True)
+    # absent, queued, running, ready, damaged or failed.
+    status: Mapped[str] = mapped_column(String(16))
+    # What is queued or running: download, check or remove.
+    task: Mapped[str | None] = mapped_column(String(16))
+    bytes_done: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # Of the file when it was checked last. One that differs now is another file.
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    mtime_ns: Mapped[int | None] = mapped_column(BigInteger)
+    # Downloaded by this app, which may therefore remove it: other programs may use the same store.
+    managed: Mapped[bool] = mapped_column(default=False, server_default=false())
+    note: Mapped[str | None] = mapped_column(Text)
 
 
 class WorkerState(Keyed, Base):

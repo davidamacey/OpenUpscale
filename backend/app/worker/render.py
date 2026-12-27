@@ -321,5 +321,8 @@ def _finish(context: Context, session: Session, round_id: UUID) -> None:
         round_.status = "ready" if states == {"done"} else "failed"
         round_.heartbeat_at = None
         # Only marked here: the grade is a task of its own, after the videos are published.
-        if round_.status == "ready" and weights.grading(context.settings).status == "ready":
+        if (
+            round_.status == "ready"
+            and weights.grading(session, context.settings).status == "ready"
+        ):
             round_.grade_status = "queued"

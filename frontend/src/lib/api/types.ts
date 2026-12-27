@@ -32,6 +32,7 @@ export type RoundSummary = Sent<Schemas['RoundSummary']>;
 export type Round = Sent<Schemas['Round']>;
 export type Result = Sent<Schemas['Result']>;
 export type Agreement = Sent<Schemas['Agreement']>;
+export type ModelState = Engine['state'];
 export type Preset = Sent<Schemas['Preset']>;
 export type Profile = Sent<Schemas['Profile']>;
 export type Job = Sent<Schemas['Job']>;

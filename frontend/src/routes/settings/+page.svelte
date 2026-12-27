@@ -121,7 +121,7 @@
         <p class="text-body text-fg-2">
           Measures every version of a blind round against a plain resize, after the round is ready.
           Nothing of it is shown until you save your scores. Set AI_GRADE and AI_GRADE_FACES in the
-          .env file, and fetch the models with Download models on the Models page.
+          .env file, and fetch its models with Download the suggested ones on the Models page.
         </p>
       </section>
 

@@ -14,7 +14,17 @@ from app.config import load_settings
 from app.db import make_sessions
 from app.services import queue
 from app.services.dispatch import CeleryDispatcher
-from app.worker import grade, heartbeat, library, maintenance, originals, recover, render, upscale
+from app.worker import (
+    grade,
+    heartbeat,
+    library,
+    maintenance,
+    model_files,
+    originals,
+    recover,
+    render,
+    upscale,
+)
 from app.worker.celery_app import make_celery
 from app.worker.context import Context
 
@@ -75,9 +85,9 @@ def smoke() -> None:
         maintenance.smoke(context())
 
 
-@app.task(name="openupscale.download")
-def download() -> None:
-    maintenance.download(context())
+@app.task(name="openupscale.model_files")
+def run_model_files() -> None:
+    model_files.run_waiting(context())
 
 
 @app.task(name="openupscale.index_library")
