@@ -134,10 +134,11 @@ check_space() { # check_space <source> <lossless: 0 or 1>
 }
 
 # "<pictures> <seconds from the first to the last>"; the seconds are - for a file without times. Camcorders store the
-# two fields of a picture in a packet each: then there are twice as many packets as the picture rate allows.
+# two fields of a picture in a packet each: then there are twice as many packets as the picture rate allows. A clip that
+# was trimmed without encoding still has the pictures before the cut, marked D: no decoder shows them.
 picture_span() { # picture_span <file>
-    ffprobe -v error -select_streams v:0 -show_entries packet=pts_time,dts_time -of csv=p=0 "$1" \
-        | awk -F, -v rate="$(probe "$1" avg_frame_rate)" '{ n++; t = $1 != "N/A" ? $1 : $2
+    ffprobe -v error -select_streams v:0 -show_entries packet=pts_time,dts_time,flags -of csv=p=0 "$1" \
+        | awk -F, -v rate="$(probe "$1" avg_frame_rate)" '$3 ~ /D/ { next } { n++; t = $1 != "N/A" ? $1 : $2
             if (t == "N/A" || t == "") next
             if (!seen++ || t + 0 < low) low = t + 0
             if (seen == 1 || t + 0 > high) high = t + 0 }

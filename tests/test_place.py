@@ -155,6 +155,18 @@ def test_camcorder_disc_and_phone_formats_go_all_the_way(
     assert (tmp_path / "out" / "a.720p.mkv").is_file()
 
 
+def test_a_clip_trimmed_without_encoding_is_whole(tmp_path: Path) -> None:
+    """Phones and `ffmpeg -c copy` keep the pictures from the key picture before the cut, and hide them."""
+    whole = clip(tmp_path / "whole.mp4", "-g", 100, seconds=4)
+    source = tmp_path / "in" / "a.mp4"
+    source.parent.mkdir()
+    ffmpeg("-ss", 2, "-i", whole, "-c", "copy", source)
+    result = run("upscale", source, "-o", tmp_path / "out", *PLAIN)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "pictures are missing" not in result.stdout
+    assert probe(tmp_path / "out" / "a.480p.mkv")["format"]["duration"].startswith("2.0")
+
+
 def test_joined_disc_recordings_keep_all_their_time(tmp_path: Path) -> None:
     part = tmp_path / "part.vob"
     ffmpeg("-f", "lavfi", "-i", "testsrc=size=176x144:rate=30000/1001:duration=2", "-f", "lavfi", "-i",
