@@ -16,10 +16,9 @@ import on_card
 import pytest
 import torch
 import upscale_frames as runner
+import weights
 from checked import Checked
 from job import EngineOptions, Job
-
-import weights
 
 WIDTH, HEIGHT, FRAMES = 320, 240, 120
 OPTIONS = EngineOptions(Path("/models"), Path("/engines"))

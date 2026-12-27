@@ -69,7 +69,7 @@ def test_without_sign_in_another_site_can_start_nothing(client, queue, path):
 
 @pytest.mark.parametrize(
     "host",
-    ["192.168.1.20:5480", "[fd00::1]:5480", "localhost:5480", "nas", "nas.local:5480",
+    ["192.168.1.20:5480", "[fd00::1]:5480", "localhost:5480", "nas", "nas.local:5480",  # public-scan: ok
      "upscale.example.org"],
 )  # fmt: skip
 def test_the_open_app_is_reached_by_address_and_by_any_name(client, host):
@@ -121,9 +121,9 @@ def test_the_owner_can_limit_the_names(context, queue):
     )
     client = TestClient(create_app(settings, context.sessions, queue))
     expected = {
-        "upscale.example.org": 200, "a.example.net:5480": 200, "192.168.1.20:5480": 200, "nas": 200,
+        "upscale.example.org": 200, "a.example.net:5480": 200, "192.168.1.20:5480": 200, "nas": 200,  # public-scan: ok
         "nas.local": 200, "[fd00::1]:5480": 200, "example.org": 400, "evil.example": 400,
-        "192.168.1.20.evil.example": 400, "nas.local.evil.example": 400, "[": 400,
+        "192.168.1.20.evil.example": 400, "nas.local.evil.example": 400, "[": 400,  # public-scan: ok
     }  # fmt: skip
     for host, status in expected.items():
         assert client.get("/api/jobs", headers={"host": host}).status_code == status, host

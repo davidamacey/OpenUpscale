@@ -17,9 +17,10 @@ IDET_FRAMES=300
 
 # idet_counts <file> <start seconds> [filter before idet]  ->  "tff bff undetermined total"
 idet_counts() {
+    # The copy: in ffmpeg 6.1, which Ubuntu 24.04 has, idet right after fieldmatch crashes half of the time.
     local report
     report=$(ffmpeg -nostdin -hide_banner -ss "$2" -i "$1" -map 0:v:0 -frames:v "$IDET_FRAMES" \
-        -vf "${3:+$3,}idet" -an -sn -f null - 2>&1 | grep 'Multi frame detection' | tail -n 1)
+        -vf "${3:+$3,copy,}idet" -an -sn -f null - 2>&1 | grep 'Multi frame detection' | tail -n 1)
     awk '{ sub(/.*detection:/, ""); gsub(/:/, ": "); for (i = 1; i < NF; i++) v[$i] = $(i + 1) }
         END { t = v["TFF:"] + 0; b = v["BFF:"] + 0; u = v["Undetermined:"] + 0
               printf "%d %d %d %d\n", t, b, u, t + b + v["Progressive:"] + u }' <<< "$report"
@@ -111,7 +112,8 @@ detect_motion() {
     # half of the combing is left.
     read -r t b u m_total <<< "$(idet_totals "$1" "fieldmatch=order=$parity")"
     left=$((t + b + u))
-    if ((left * 100 > m_total * COMBED_PERCENT || left * 2 > tff + bff)); then
+    # Without an answer nothing says that matching is enough.
+    if ((m_total == 0 || left * 100 > m_total * COMBED_PERCENT || left * 2 > tff + bff)); then
         echo "bob $parity"
     else
         echo "match $parity"

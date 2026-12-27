@@ -11,12 +11,13 @@ Measured on 27 December 2026 on one RTX A6000: live action of 640x480 to 1440x10
 | `anime` | 56.0 | **79.6** (46.4 to 84.4) | 4 s | 1.6 GB | 1.6 GB |
 | `general` | 30.6 | **36.0** (35.6 to 36.0) | 4 s | 1.6 GB | 2.0 GB |
 | `x2plus` | 9.3 | **10.0** (6.1 to 10.2) | 6 s | 2.6 GB | 1.9 GB |
-| `x4plus` | 1.4 | **1.6** | 9 s | 12.5 GB | not measured |
-| `seedvr2-3b` | - | **0.9** | 90 s | 27 GB | not measured |
-| `seedvr2-7b` | - | **0.8** | 115 s | 27 GB | not measured |
+| `x4plus` | 1.4 | **1.6** (1.6 to 1.6) | 9 s | 12.5 GB | 2.4 GB |
+| `seedvr2-3b` | 0.8 | **0.9** (0.7 to 0.9) | 89 s | 20.7 GB | 2.3 GB |
+| `seedvr2-7b` | 0.7 | **0.9** (0.7 to 0.9) | 110 s | 28.6 GB | 2.0 GB |
 
 - **Whole run** is what you wait for: starting, copying the sound, and the checks at the end. Most of the difference is the same few seconds for a long video, which therefore comes near the speed of the loop. The very first run of a model on a card also builds its engine, once.
 - **The loop** is reading, enlarging and encoding at once, after the first pictures.
+- `x4plus` and SeedVR2 were timed on a clip of 277 pictures (10 s), the others on 2010. So the start weighs much more in their whole runs, and their sizes are from another clip.
 - The size is that of the finished file with its sound. It follows the picture: more detail and noise take more room.
 - The machine was shared: other programs used its processors (load 25 to 58 on 48 threads), and now and then the card: the slowest runs of `anime` and `x2plus` were disturbed. The fast models gain most from a quiet machine. Earlier runs on a quieter one gave [these speeds](usage.md#what-to-expect).
 - The two NVIDIA models (`vsr`, `vsr-ultra`) have no row here. They work and passed the same checks. NVIDIA's licence does not let their timings be passed on: measure your own with `scripts/bench.py`.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -22,7 +23,15 @@ from app.services import cards, grading, weights
 from app.worker import heartbeat, render
 from app.worker.context import Context
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine, event
 from sqlalchemy.exc import OperationalError
+
+
+@event.listens_for(Engine, "connect")
+def _no_wait_for_the_disk(connection, _record) -> None:
+    """A test's database need not survive a power cut, and each table made is a write of its own."""
+    if isinstance(connection, sqlite3.Connection):
+        connection.execute("PRAGMA synchronous=OFF")
 
 
 class FakeQueue:

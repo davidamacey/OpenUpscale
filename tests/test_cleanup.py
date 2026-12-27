@@ -38,6 +38,9 @@ def make(path: Path, vf: str = "null", *coding: str) -> Path:
         PICTURE,
         "-vf",
         f"{vf},format=yuv420p",
+        # Untagged SD is turned from BT.601 into BT.709, and the psnr of older ffmpeg does not turn it back.
+        "-colorspace",
+        "bt709",
         *(coding or ("-c:v", "ffv1")),
         path,
     )
@@ -78,7 +81,8 @@ def times(file: Path) -> list[str]:
          str(file)],
         capture_output=True, text=True, check=True,
     )  # fmt: skip
-    return done.stdout.split()
+    # Older ffprobe ends a line with a comma when the picture has side data.
+    return [line.rstrip(",") for line in done.stdout.split()]
 
 
 @pytest.mark.parametrize(

@@ -2,6 +2,7 @@
 
 import csv
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -144,6 +145,19 @@ def test_partly_interlaced_video_is_interlaced_where_the_file_says_so(
         *CODINGS["dvd_6m"][:4], *(["-flags", "+ilme+ildct"] if said == "tff" else []), source,
     )  # fmt: skip
     assert motion("detect_motion", source) == expected
+
+
+def test_an_ffmpeg_that_crashes_while_matching_is_no_sign_of_clean_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = clip(tmp_path / "a.mkv", "50", INTERLEAVE, 100)
+    real = shutil.which("ffmpeg")
+    fake = tmp_path / "bin/ffmpeg"
+    fake.parent.mkdir()
+    fake.write_text(f'#!/bin/sh\ncase "$*" in *fieldmatch*) exit 139 ;; esac\nexec {real} "$@"\n')
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", str(fake.parent), prepend=":")
+    assert motion("detect_motion", source) == "bob tff"
 
 
 @pytest.mark.parametrize("rate", ["25", "30000/1001"])

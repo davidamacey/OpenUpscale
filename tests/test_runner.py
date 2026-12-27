@@ -23,7 +23,6 @@ from checks import check_brightness
 from encode import ON_CPU, Encoder, VideoFile, encoders
 from job import Job, Source
 from on_cpu import CpuPicture, OnCpu
-
 from weights import fuse_span
 
 # Stands in for docker: answers "image inspect" and runs the real runner here with the plain resize.

@@ -20,7 +20,7 @@ Each word aims at the same quality in every codec: the average [VMAF](https://gi
 | **Balanced** | **95** | `cq 27` | **40%** | 95.1 | 93.9 | 88.5 |
 | Smaller | 92 | `cq 31` | 23% | 91.8 | 88.6 | 78.8 |
 
-The bar for Balanced is 95, the [default of ab-av1](https://github.com/alexheretic/ab-av1/blob/main/src/command/crf_search.rs), a tool that searches for the smallest file at a given quality. In side-by-side stills of two clips, Balanced could not be told from the lossless picture. That is one look at stills, not a blind test. The 88.5 is from one clip with fast motion and hard cuts (a 352x240 show, 352x240); in the other seven the worst 1% is at 92.1 or better.
+The bar for Balanced is 95, the [default of ab-av1](https://github.com/alexheretic/ab-av1/blob/main/src/command/crf_search.rs), a tool that searches for the smallest file at a given quality. In side-by-side stills of two clips, Balanced could not be told from the lossless picture. That is one look at stills, not a blind test. The 88.5 is from one clip with fast motion and hard cuts (352x240); in the other seven the worst 1% is at 92.1 or better.
 
 ## Codecs
 
@@ -108,7 +108,7 @@ Banding is measured with CAMBI, part of VMAF: 0 is none, and from about 5 it ann
 
 ## Grain
 
-`--clean grain` ([Cleaning up](usage.md#cleaning-up)) is added to the finished picture on the card, before this one encoding, so it works with every codec, quality and depth. Fine grain is the first thing an encoder throws away. 48 pictures of a black and white sitcom at 1620x1080, HEVC NVENC:
+`--clean grain` ([Cleaning up](usage.md#cleaning-up)) is added to the finished picture on the card, before this one encoding, so it works with every codec, quality and depth. Fine grain is the first thing an encoder throws away. 48 pictures of a black-and-white show at 1620x1080, HEVC NVENC:
 
 | Grain | Kept at `cq 31` / `cq 27` / `cq 23` | Size at `cq 27` |
 | --- | --- | --- |
@@ -127,8 +127,8 @@ ffmpeg -i old.mkv -map 0 -c copy -c:v hevc_nvenc -preset p6 -rc vbr -cq 27 -b:v 
 
 ## How it was measured
 
-- Eight clips of 6 s from seven shows (one of them twice), upscaled to 1080p with `span` (the cartoon with `anime`) and kept in FFV1. Codecs on the processor: four of them (three live action, one cartoon).
+- Eight clips of 6 s from seven shows (six live-action, one of them black and white, and a cartoon), upscaled to 1080p with `span` (the cartoon with `anime`) and kept in FFV1. Codecs on the processor: four of them (two live-action in colour, one black and white, the cartoon).
 - VMAF v0.6.1 through FFmpeg's libvmaf. The first runs scored every picture, the others every third. NVENC of an RTX 3080 Ti, FFmpeg 9.1.
 - VMAF says how near a file is to the model's picture, not whether that picture is good. Two numbers of different codecs that match by VMAF may still look different.
 - Sizes are the picture only. The short clips have one full picture each, much as in the finished file.
-- [HandBrake](https://handbrake.fr/docs/en/latest/workflow/adjust-quality.html) works the same way, with one constant quality number per encoder (RF 20 to 24 for 1080p with x265). [Av1an](https://rust-av.github.io/Av1an/Features/TargetQuality.html) and ab-av1 search the number for each scene or file by encoding samples first. That would need the upscaled pictures twice, and is a possible next step for sources that differ as much as a 352x240 show.
+- [HandBrake](https://handbrake.fr/docs/en/latest/workflow/adjust-quality.html) works the same way, with one constant quality number per encoder (RF 20 to 24 for 1080p with x265). [Av1an](https://rust-av.github.io/Av1an/Features/TargetQuality.html) and ab-av1 search the number for each scene or file by encoding samples first. That would need the upscaled pictures twice, and is a possible next step for sources as different as the 352x240 clip.

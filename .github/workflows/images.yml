@@ -1,15 +1,21 @@
 # The two images that a hosted runner has room for are built and started. The model runner and the worker (16 GB each)
-# are built by the images-build hook, at every merge that changes them.
+# are built by the images-build hook, at every merge that changes them, and scanned with scripts/scan_images.sh at release.
+# The scan also runs every week: new vulnerabilities are published for images that have not changed.
 name: images
 
 on:
+  schedule:
+    - cron: "17 4 * * 1"
   push:
+    branches: [main]
     paths: &inputs
       - backend/**
       - frontend/**
       - models/**
       - scripts/**
       - VERSION
+      - docker-compose.yml
+      - .github/actions/**
       - .github/workflows/images.yml
   pull_request:
     paths: *inputs
@@ -31,6 +37,11 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
       - name: Build the images and start each one
-        run: scripts/build_images.sh --check api frontend
+        run: scripts/build_images.sh api frontend
         env:
           BUILD_CACHE: type=gha
+      - uses: ./.github/actions/install-trivy
+      - name: Scan them, and the database and queue images
+        run: |
+          mapfile -t pinned < <(sed -n 's/^ *image: \(.*@sha256:.*\)/\1/p' docker-compose.yml)
+          scripts/scan_images.sh openupscale-api:local openupscale-frontend:local "${pinned[@]}"

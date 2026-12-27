@@ -1,8 +1,8 @@
 # Way ahead
 
 The one plan for this repo, in order. Each stage ends with a gate; do not start the next one until it passes.
-Evidence: [audit](audit-2026-12-24.md) (IDs below), [research index](research/README.md). No GPU work has been done
-on the current code.
+Evidence: [audit](audit-2026-12-24.md) (IDs below), [research index](research/README.md). The runner and every engine
+have run on the cards since ([comparison](comparison.md), [encoding](encoding.md)); stage 3 waits for the owner's eyes.
 
 ## Target
 
