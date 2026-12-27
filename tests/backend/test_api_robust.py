@@ -52,7 +52,7 @@ def test_a_playing_video_holds_no_database_connection(client, context):
 START = "/api/system/smoke"
 
 
-@pytest.mark.parametrize("path", [START, "/api/engines/download"])
+@pytest.mark.parametrize("path", [START, "/api/engines/span/download"])
 def test_without_sign_in_another_site_can_start_nothing(client, queue, path):
     foreign = [
         {"origin": "http://evil.example"},

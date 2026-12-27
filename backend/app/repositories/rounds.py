@@ -85,6 +85,23 @@ def any_rendering(session: Session) -> bool:
     return session.scalar(query) is not None
 
 
+def unscored_part(session: Session, root: str, path: str, start_s: float, end_s: float) -> bool:
+    """Some of this part of the video is in a round that is or will be judged blind. Index: ix_rounds_status_id,
+    then uq_clips_round_id_position."""
+    query = (
+        select(Clip.id)
+        .join(Round, Clip.round_id == Round.id)
+        .where(
+            Round.status.in_(("rendering", "ready")),
+            Clip.root == root,
+            Clip.path == path,
+            Clip.start_s < end_s,
+            Clip.start_s + Clip.seconds > start_s,
+        )
+    )
+    return session.scalar(query.limit(1)) is not None
+
+
 def waiting_ids(session: Session) -> list[UUID]:
     """Rounds to render that nobody works on. Index: ix_rounds_status_id."""
     query = (

@@ -28,6 +28,18 @@ RoundStatus = Literal["rendering", "ready", "scored", "failed", "cancelled"]
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 JobStage = Literal["preparing", "repairing", "upscaling", "writing"]
 JobView = Literal["now", "waiting", "finished"]
+Cost = Literal["light", "medium", "heavy"]
+ModelState = Literal[
+    "built-in",
+    "missing",
+    "waiting",
+    "downloading",
+    "checking",
+    "removing",
+    "ready",
+    "damaged",
+    "failed",
+]
 GradeStatus = Literal["off", "queued", "running", "done", "failed"]
 GradeFlag = Literal["halo", "drift", "invented", "face", "lettering", "flicker"]
 GradeMetric = Literal[
@@ -201,7 +213,7 @@ class System(BaseModel):
 
 
 class Task(BaseModel):
-    """A background action with a log: engine download, GPU smoke test or library index."""
+    """A background action with a log: GPU smoke test or library index."""
 
     status: TaskStatus
     log: str = ""
@@ -210,10 +222,21 @@ class Task(BaseModel):
 class Engine(BaseModel):
     id: str
     name: str
-    description: str
-    licence: str
-    installed: bool
+    scale: int = Field(description="how much larger it makes the picture before the final resize")
     min_lines: int = Field(description="fewest lines of a source it is advised for")
+    cost: Cost = Field(description="next to the others, until it has been measured here")
+    kinds: list[SourceKind] = Field(description="the sources it is advised for")
+    good_for: str
+    weak_at: str
+    page: str
+    licence: str
+    licence_page: str | None
+    state: ModelState
+    installed: bool = Field(description="it can be used now")
+    size_bytes: int = Field(description="of the download; 0 for one that is built in")
+    bytes_done: int
+    note: str | None = Field(description="why it failed, or was not removed")
+    removable: bool = Field(description="its file was downloaded by this app")
 
 
 class MediaEntry(BaseModel):
@@ -469,6 +492,67 @@ class Overrides(BaseModel):
     height: Height | None = None
     motion: Motion | None = None
     output_settings: OutputSettings | None = None
+
+
+class PreviewSetting(BaseModel):
+    preset_id: str
+    overrides: Overrides = Overrides()
+
+
+class JobPreviewRequest(BaseModel):
+    start_s: float | None = Field(default=None, ge=0, description="null: a fifth of the way in")
+    seconds: int = Field(default=8, ge=3, le=15)
+
+
+class PreviewRequest(JobPreviewRequest):
+    root: str
+    path: str
+    settings: list[PreviewSetting] = Field(min_length=1, max_length=3)
+
+
+class Range(BaseModel):
+    """A rough estimate."""
+
+    low: int
+    high: int
+
+
+class PreviewOutput(BaseModel):
+    """What some settings make of the excerpt. Not a blind result: it names its model."""
+
+    id: UUID
+    label: str
+    status: JobStatus
+    video_url: str | None
+    note: str | None
+    engine: str
+    height: Height
+    output_settings: OutputSettings
+    time_s: Range | None = Field(description="for the whole video")
+    size_bytes: Range | None = Field(description="of the whole video")
+    can_queue: bool
+
+
+class Preview(BaseModel):
+    id: UUID
+    source: str
+    start_s: float
+    seconds: int
+    motion: Motion
+    status: JobStatus
+    frame_rate: float
+    waits_for: str | None = Field(description="what goes before it, for people")
+    note: str | None
+    hidden: bool = Field(
+        description="the same part is in a blind round without scores: no video until they are saved"
+    )
+    created_at: datetime
+    original: Original
+    outputs: list[PreviewOutput]
+
+
+class QueuePreview(BaseModel):
+    on_existing: OnExisting = "skip"
 
 
 class JobRequest(BaseModel):

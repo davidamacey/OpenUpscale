@@ -3,7 +3,7 @@ import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { readFilters, withFilter, type Choices, type Filters } from '#lib/filters.js';
 
-type ListPath = '/videos' | '/judge' | '/queue';
+type ListPath = '/videos' | '/judge' | '/queue' | '/models';
 
 /** A list's search and filters. The address holds them, so a reload or a shared link shows the same list. */
 export class UrlFilters<C extends Choices> {

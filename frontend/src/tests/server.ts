@@ -46,14 +46,31 @@ export const page = <T>(items: T[], next_cursor: string | null = null): Page<T> 
   next_cursor,
 });
 
-export const ENGINES: Engine[] = ['lanczos', 'span', 'vsr'].map((id) => ({
+export const engine = (id: string, changed: Partial<Engine> = {}): Engine => ({
   id,
   name: `Engine ${id}`,
-  description: '',
-  licence: 'MIT',
-  installed: id !== 'vsr',
+  scale: 2,
   min_lines: id === 'lanczos' ? 0 : 360,
-}));
+  cost: 'light',
+  kinds: ['film'],
+  good_for: `Good for ${id}`,
+  weak_at: `Weak at ${id}`,
+  page: `https://example.org/${id}`,
+  licence: 'MIT',
+  licence_page: `https://example.org/${id}/licence`,
+  state: 'ready',
+  installed: true,
+  size_bytes: 5_000_000,
+  bytes_done: 0,
+  note: null,
+  removable: false,
+  ...changed,
+});
+export const ENGINES: Engine[] = [
+  engine('lanczos', { state: 'built-in', size_bytes: 0 }),
+  engine('span'),
+  engine('vsr', { state: 'missing', installed: false }),
+];
 
 const choices = <V extends string | number>(...values: V[]): Choice<V>[] =>
   values.map((value, i) => {

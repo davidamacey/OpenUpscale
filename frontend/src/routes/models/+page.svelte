@@ -1,63 +1,131 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import TaskPanel from '#lib/components/TaskPanel.svelte';
+  import ModelCard from '#lib/components/models/ModelCard.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import ErrorState from '#lib/components/ui/ErrorState.svelte';
+  import FilterSelect from '#lib/components/ui/FilterSelect.svelte';
+  import Icon from '#lib/components/ui/Icon.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Skeleton from '#lib/components/ui/Skeleton.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
-  import type { Engine } from '#lib/api/types.js';
+  import { labels } from '#lib/choices.js';
+  import { isMoving } from '#lib/models.js';
+  import { poll } from '#lib/poll.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
+  import { toast } from '#lib/stores/toast.svelte.js';
+  import { UrlFilters } from '#lib/urlFilters.svelte.js';
+  import type { Engine, Preset } from '#lib/api/types.js';
+
+  const kinds = labels(optionsStore.all.source_kinds);
+  const filters = new UrlFilters('/models', { kind: Object.keys(kinds) });
 
   let engines = $state<Engine[] | null>(null);
+  let presets = $state<Preset[]>([]);
   let error = $state('');
+  let busy = $state(false);
+  let stop = () => {};
 
-  async function load() {
-    error = '';
+  const shown = $derived(
+    (engines ?? []).filter(
+      ({ kinds }) => !filters.values.kind || kinds.some((kind) => kind === filters.values.kind)
+    )
+  );
+  const groups = $derived([
+    { name: 'Ready', engines: shown.filter((engine) => engine.installed) },
+    { name: 'Available', engines: shown.filter((engine) => !engine.installed) },
+  ]);
+
+  /** Asks again for as long as a file is being fetched, checked or removed. */
+  function follow() {
+    stop();
+    stop = poll(async () => {
+      try {
+        [engines, presets] = await Promise.all([api.engines(), api.presets()]);
+        error = '';
+      } catch (err) {
+        error = errorText(err);
+        return engines?.some(isMoving) ?? false;
+      }
+      return engines.some(isMoving);
+    }, 2000);
+  }
+
+  async function act(action: () => Promise<Engine | Engine[]>) {
+    busy = true;
     try {
-      engines = await api.engines();
+      const changed = [await action()].flat();
+      engines = (engines ?? []).map((e) => changed.find((c) => c.id === e.id) ?? e);
+      follow();
     } catch (err) {
-      error = errorText(err);
+      toast.error(errorText(err));
+    } finally {
+      busy = false;
     }
   }
 
-  onMount(() => void load());
+  onMount(() => {
+    follow();
+    return () => stop();
+  });
 </script>
 
 <PageShell title="Models">
   <PageHeader
     title="Models"
     description="What can upscale. Pick them for a round on Judge, or for the queue on Videos."
-  />
-  <div class="space-y-4">
-    <TaskPanel
-      title="Model download"
-      description="Fetches every missing model into the model store and checks it."
-      action="Download models"
-      icon="download"
-      load={api.download}
-      start={api.startDownload}
-      ondone={load}
-    />
-    {#if error}
-      <ErrorState message={error} onretry={load} />
-    {:else if !engines}
-      <Skeleton />
-    {:else}
-      <div class="card-grid">
-        {#each engines as engine (engine.id)}
-          <article class="surface space-y-2 p-4">
-            <div class="flex items-start justify-between gap-2">
-              <h2 class="text-title font-semibold">{engine.name}</h2>
-              <span class="chip {engine.installed ? 'chip-success' : 'chip-warn'}">
-                {engine.installed ? 'Installed' : 'Not installed'}
-              </span>
+  >
+    {#snippet actions()}
+      <button
+        type="button"
+        class="btn"
+        disabled={busy || !engines}
+        onclick={() => act(api.downloadSuggested)}
+      >
+        <Icon name="download" /> Download the suggested ones
+      </button>
+    {/snippet}
+  </PageHeader>
+  <div class="space-y-6">
+    <div class="flex flex-wrap items-center gap-3">
+      <FilterSelect
+        label="Kind of source"
+        all="Every kind of source"
+        options={kinds}
+        value={filters.values.kind}
+        onchange={(value) => filters.set('kind', value)}
+      />
+      <p class="text-meta text-fg-3">
+        The suggested ones are those the presets start with, and what the AI grade needs.
+      </p>
+    </div>
+    {#if error}<ErrorState message={error} onretry={follow} />{/if}
+    {#if engines}
+      {#each groups as group (group.name)}
+        {#if group.engines.length}
+          <section class="space-y-3" aria-labelledby="models-{group.name}">
+            <h2 id="models-{group.name}" class="text-title font-semibold">{group.name}</h2>
+            <div class="card-grid">
+              {#each group.engines as engine (engine.id)}
+                <ModelCard
+                  {engine}
+                  {presets}
+                  {busy}
+                  ondownload={() => act(() => api.downloadEngine(engine.id))}
+                  onverify={() => act(() => api.verifyEngine(engine.id))}
+                  onremove={() => act(() => api.removeEngine(engine.id))}
+                />
+              {/each}
             </div>
-            <p class="text-body text-fg-2">{engine.description}</p>
-            <p class="text-meta text-fg-3">Licence: {engine.licence}</p>
-          </article>
-        {/each}
-      </div>
+          </section>
+        {/if}
+      {/each}
+      {#if !shown.length}
+        <EmptyState title="No model for that" description="Choose another kind of source." />
+      {/if}
+    {:else if !error}
+      <Skeleton />
     {/if}
   </div>
 </PageShell>

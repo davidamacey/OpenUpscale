@@ -232,6 +232,52 @@ class Job(Public, Timed, Leased, Base):
     output_bytes: Mapped[int | None] = mapped_column(BigInteger)
 
 
+class Preview(Public, Timed, Leased, Base):
+    """A few seconds of a video with some settings, to look at before the whole is made."""
+
+    __tablename__ = "previews"
+    __table_args__ = (Index(None, "status", "id"),)
+
+    root: Mapped[str] = mapped_column(String(32))
+    path: Mapped[str] = mapped_column(Text)
+    start_s: Mapped[float]
+    seconds: Mapped[int]
+    # Of the whole video, for the estimates.
+    duration_s: Mapped[float]
+    motion: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16))
+    # Of the copies for the browser; 0 until the excerpt is cut.
+    frame_rate: Mapped[float]
+    note: Mapped[str | None] = mapped_column(Text)
+    outputs: Mapped[list[PreviewOutput]] = relationship(
+        order_by="PreviewOutput.position", cascade="all, delete-orphan"
+    )
+
+
+class PreviewOutput(Public, Base):
+    """One of the settings compared. The first is a plain resize."""
+
+    __tablename__ = "preview_outputs"
+    __table_args__ = (UniqueConstraint("preview_id", "position"),)
+
+    preview_id: Mapped[int] = mapped_column(BigKey, ForeignKey("previews.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    label: Mapped[str] = mapped_column(String(160))
+    # As in jobs: what the preset meant when the preview was asked for.
+    preset: Mapped[str] = mapped_column(String(120))
+    engine: Mapped[str] = mapped_column(String(32))
+    height: Mapped[int]
+    output_settings: Mapped[dict] = mapped_column(JSON)
+    # The finished file of a job, below the output folder: it is shown instead of rendering anything.
+    finished: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))
+    note: Mapped[str | None] = mapped_column(Text)
+    # Of the excerpt in the chosen format, and how long and how fast it was made.
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    seconds_taken: Mapped[float | None]
+    fps: Mapped[float | None]
+
+
 class MediaFile(Public, Base):
     """One video of the media folders, as the indexer last saw it. Only for search: a path from the browser is
     always resolved on the disk."""
@@ -292,13 +338,32 @@ class Preset(Public, Base):
 
 
 class TaskRun(Keyed, Leased, Base):
-    """Latest run of a background action: weight download, GPU smoke test or library index."""
+    """Latest run of a background action: GPU smoke test or library index."""
 
     __tablename__ = "task_runs"
 
     kind: Mapped[str] = mapped_column(String(16), unique=True)
     status: Mapped[str] = mapped_column(String(16))
     log: Mapped[str] = mapped_column(Text, default="")
+
+
+class ModelFile(Keyed, Leased, Base):
+    """What is known of one file of models/manifest.tsv in the model store. No row: nobody has looked yet."""
+
+    __tablename__ = "model_files"
+
+    name: Mapped[str] = mapped_column(String(64), unique=True)
+    # absent, queued, running, ready, damaged or failed.
+    status: Mapped[str] = mapped_column(String(16))
+    # What is queued or running: download, check or remove.
+    task: Mapped[str | None] = mapped_column(String(16))
+    bytes_done: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # Of the file when it was checked last. One that differs now is another file.
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    mtime_ns: Mapped[int | None] = mapped_column(BigInteger)
+    # Downloaded by this app, which may therefore remove it: other programs may use the same store.
+    managed: Mapped[bool] = mapped_column(default=False, server_default=false())
+    note: Mapped[str | None] = mapped_column(Text)
 
 
 class WorkerState(Keyed, Base):

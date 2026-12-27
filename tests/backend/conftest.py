@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from app.config import Settings
 from app.db import make_sessions
 from app.main import create_app
-from app.models import Base, Preferences
+from app.models import Base, ModelFile, Preferences
 from app.services import grading, weights
 from app.worker.context import Context
 from fastapi.testclient import TestClient
@@ -37,14 +37,17 @@ class FakeQueue:
     def make_originals(self, round_id) -> None:
         self.sent.append(("make_originals", round_id))
 
+    def previews(self) -> None:
+        self.sent.append(("previews",))
+
     def next_job(self) -> None:
         self.sent.append(("next_job",))
 
     def smoke(self) -> None:
         self.sent.append(("smoke",))
 
-    def download(self) -> None:
-        self.sent.append(("download",))
+    def model_files(self) -> None:
+        self.sent.append(("model_files",))
 
     def index_library(self) -> None:
         self.sent.append(("index_library",))
@@ -77,6 +80,16 @@ class Outage:
 
     def over(self) -> None:
         self.down = False
+
+
+def install(settings, sessions, *names: str) -> None:
+    """Files that count as downloaded and checked."""
+    with sessions.begin() as session:
+        for name in names:
+            item = weights.manifest(settings)[name]
+            (settings.model_store_dir / item.file).write_bytes(b"not a model")
+            size, time = weights.on_disk(settings, item)
+            session.add(ModelFile(name=name, status="ready", size_bytes=size, mtime_ns=time))
 
 
 def job_body(
@@ -132,8 +145,6 @@ def settings(tmp_path, sample) -> Settings:
         (tmp_path / folder).mkdir(parents=True)
     for name in ("one.mkv", "two.mkv"):
         shutil.copy(sample, tmp_path / "media/tv/Show" / name)
-    # Present is all that "installed" means for this engine.
-    (tmp_path / "models/2xLiveActionV1_SPAN_490000.pth").write_bytes(b"not a model")
     return Settings(
         database_url=f"sqlite:///{tmp_path}/app.db",
         broker_url="memory://",
@@ -152,6 +163,7 @@ def context(settings) -> Context:
     with sessions.begin() as session:
         # As the migration does. The disk of the test machine is not under test.
         session.add(Preferences(id=1, min_free_disk_gb=0))
+    install(settings, sessions, "span")
     yield Context(settings, sessions)
     sessions.kw["bind"].dispose()
 
@@ -176,7 +188,7 @@ def fake(context, tmp_path) -> tuple[Context, Path]:
     """A context whose openupscale.sh is FAKE, and the folder where files choose what it does."""
     repo = tmp_path / "fake"
     (repo / "models").mkdir(parents=True)
-    (repo / "models/manifest.tsv").write_text("")
+    (repo / "models/manifest.tsv").write_text("# name\tgroup\tfile\tsha256\turl\tlicence\tbytes\n")
     script = repo / "openupscale.sh"
     script.write_text(FAKE.replace("MODE_DIR", str(repo)))
     script.chmod(0o755)
@@ -190,10 +202,9 @@ def shaky(context) -> Context:
 
 
 @pytest.fixture
-def grading_weights(settings) -> None:
-    """Files that make the AI grade count as installed."""
-    for item in weights.listed(settings, weights.GRADING):
-        (settings.model_store_dir / item.file).write_bytes(b"not a model")
+def grading_weights(context) -> None:
+    items = weights.in_groups(context.settings, weights.GRADING)
+    install(context.settings, context.sessions, *(item.name for item in items))
 
 
 @pytest.fixture

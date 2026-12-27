@@ -27,7 +27,7 @@ MEDIA_ROOT_NAMES = ("tv", "movies", "home", "pictures")
 SECRETS_DIR = Path("/run/secrets")
 MIN_GATE_SECRET = 32
 PLACEHOLDER = "change-me"
-_REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class _SecretFiles(SecretsSettingsSource):
@@ -74,7 +74,7 @@ class Settings(BaseSettings):
     session_redis_url: str = "redis://redis:6379/1"
 
     repo_root: Path = Field(
-        default=_REPO_ROOT, validation_alias=AliasChoices("repo_root", "openupscale_root")
+        default=REPO_ROOT, validation_alias=AliasChoices("repo_root", "openupscale_root")
     )
     media_dir: Path = Path("/media")
     output_dir: Path = Path("/output")

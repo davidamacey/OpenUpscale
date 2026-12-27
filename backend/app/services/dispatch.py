@@ -19,9 +19,10 @@ TASK_QUEUES = {
     "openupscale.render_round": GPU_QUEUE,
     "openupscale.grade_round": GPU_QUEUE,
     "openupscale.make_originals": GPU_QUEUE,
+    "openupscale.previews": GPU_QUEUE,
     "openupscale.next_job": GPU_QUEUE,
     "openupscale.smoke": GPU_QUEUE,
-    "openupscale.download": DOWNLOAD_QUEUE,
+    "openupscale.model_files": DOWNLOAD_QUEUE,
     "openupscale.index_library": DOWNLOAD_QUEUE,
 }
 
@@ -33,13 +34,19 @@ class Dispatcher(Protocol):
 
     def make_originals(self, round_id: UUID) -> None: ...
 
+    def previews(self) -> None:
+        """Call the worker for the previews that wait."""
+        ...
+
     def next_job(self) -> None:
         """Wake the worker for the first job of the queue (services/queue.py)."""
         ...
 
     def smoke(self) -> None: ...
 
-    def download(self) -> None: ...
+    def model_files(self) -> None:
+        """Call the downloader for the model files with something to do."""
+        ...
 
     def index_library(self) -> None: ...
 
@@ -74,14 +81,17 @@ class CeleryDispatcher:
     def make_originals(self, round_id: UUID) -> None:
         self._send("openupscale.make_originals", str(round_id))
 
+    def previews(self) -> None:
+        self._send("openupscale.previews")
+
     def next_job(self) -> None:
         self._send("openupscale.next_job")
 
     def smoke(self) -> None:
         self._send("openupscale.smoke")
 
-    def download(self) -> None:
-        self._send("openupscale.download")
+    def model_files(self) -> None:
+        self._send("openupscale.model_files")
 
     def index_library(self) -> None:
         self._send("openupscale.index_library")

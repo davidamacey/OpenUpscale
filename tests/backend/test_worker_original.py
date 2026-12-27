@@ -12,7 +12,7 @@ import pytest
 from app.models import utcnow
 from app.repositories import rounds as repo
 from app.services.rounds import original_path, review_path
-from app.worker import cleanup, originals, recover, render
+from app.worker import cleanup, excerpts, originals, recover, render
 from test_worker_render import stored_round, streams
 
 
@@ -120,7 +120,7 @@ def test_an_old_round_keeps_the_timing_it_was_judged_with(context, monkeypatch):
     round_id = stored_round(context, "auto", ["lanczos"])
     render.render_round(context, round_id)
     path = make_old(context, round_id)
-    monkeypatch.setattr(render, "detect", lambda *_args: ("bob", "tff"))
+    monkeypatch.setattr(excerpts, "detect", lambda *_args: ("bob", "tff"))
     originals.make_originals(context, round_id)
     video = streams(path)["video"]
     assert (video["nb_read_frames"], video["r_frame_rate"]) == ("50", "25/1")
@@ -128,11 +128,11 @@ def test_an_old_round_keeps_the_timing_it_was_judged_with(context, monkeypatch):
 
 def test_a_failed_original_does_not_fail_the_round(context, monkeypatch, client, queue):
     def failing(*_args):
-        raise render.RenderError("boom")
+        raise excerpts.RenderError("boom")
 
     round_id = stored_round(context, "progressive", ["lanczos"])
     with monkeypatch.context() as patch:
-        patch.setattr(render, "make_original", failing)
+        patch.setattr(excerpts, "make_original", failing)
         render.render_round(context, round_id)
     assert clip_of(context, round_id).original_status == "failed"
     shown = client.get(f"/api/rounds/{round_id}").json()

@@ -2,6 +2,7 @@
 !backend/requirements.txt
 !backend/alembic.ini
 !backend/app
+!models/engines.tsv
 !models/manifest.tsv
 !openupscale.sh
 !scripts

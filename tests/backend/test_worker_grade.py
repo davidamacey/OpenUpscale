@@ -8,8 +8,8 @@ from uuid import UUID
 import pytest
 from app.models import Clip, Output, OutputGrade, Round, utcnow
 from app.repositories import rounds as repo
-from app.services import grading
-from app.worker import grade, maintenance, process, recover, render
+from app.services import grading, weights
+from app.worker import excerpts, grade, process, recover, render
 from conftest import readings
 from sqlalchemy import func, select
 
@@ -104,7 +104,7 @@ def test_a_grader_that_fails_leaves_the_round_usable(
     round_id = stored_round(context, ["lanczos", "span"], status="ready", grade_status="queued")
     round_, _ = load(context, round_id)
     source = context.settings.work_dir / "rounds" / str(round_id) / str(round_.clips[0].public_id)
-    render.cut_excerpt(context, round_.clips[0], "progressive", source)
+    excerpts.cut_excerpt(context, round_.clips[0], "progressive", source)
     failing(monkeypatch, how)
     grade.grade_round(context, round_id)
     round_, found = load(context, round_id)
@@ -195,7 +195,7 @@ def test_faces_are_compared_only_when_asked_for(context, grading_weights, monkey
         return process.Done(1, "")
 
     monkeypatch.setattr(process, "run", run)
-    maintenance.download(context)
+    assert weights.wanted_groups(context.settings) == ["core", "grading"]
     with pytest.raises(grade.GradeError):
         grade.run_grader(context, {"clips": []}, context.settings.work_dir / "g")
     assert "--faces" not in commands[-1]

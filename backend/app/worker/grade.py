@@ -25,7 +25,7 @@ from app.services import grading, probe, weights
 from app.services.dispatch import Dispatcher
 from app.services.errors import ServiceError, Unavailable
 from app.services.rounds import review_path
-from app.worker import process, render
+from app.worker import excerpts, process
 from app.worker.context import Context
 from app.worker.lease import Lease, closed_on_error, stored, tried
 
@@ -63,7 +63,7 @@ def grade_round(context: Context, round_id: UUID) -> None:
         except process.Stopped:
             LOG.info("round %s gives way to a round that waits", round_id)
             _close(context, round_, "queued", [])
-        except (GradeError, render.RenderError, ServiceError, OSError, KeyError, ValueError):
+        except (GradeError, excerpts.RenderError, ServiceError, OSError, KeyError, ValueError):
             LOG.exception("round %s was not graded", round_id)
             _close(context, round_, "failed", [])
         else:
@@ -91,11 +91,11 @@ def _baseline(context: Context, round_: Round, clip: Clip, folder: Path) -> Path
             return review_path(context.settings, round_.public_id, output.public_id)
     target = folder / "baseline.mp4"
     if not target.is_file():
-        excerpt = render.cut_excerpt(context, clip, round_.motion, folder)
-        made = folder / "baseline"
-        master = render.render_engine(context, excerpt, PLAIN_RESIZE, round_.height, made)
-        render.review_copy(context, excerpt, master, target)
-        shutil.rmtree(made, ignore_errors=True)
+        excerpt = excerpts.cut_excerpt(context, clip, round_.motion, folder)
+        own = folder / "baseline"
+        made = excerpts.render_engine(context, excerpt, PLAIN_RESIZE, round_.height, own)
+        excerpts.review_copy(context, excerpt, made.file, target)
+        shutil.rmtree(own, ignore_errors=True)
     return target
 
 
@@ -134,7 +134,7 @@ def run_grader(context: Context, request: dict, folder: Path) -> dict[str, dict]
         sys.executable, "-m", "grader.grade_clips", "--request", str(asked), "--report", str(report),
         "--models", str(context.settings.model_store_dir),
     ]  # fmt: skip
-    if weights.grading(context.settings).faces == "ready":
+    if stored(context, lambda s: weights.grading(s, context.settings)).faces == "ready":
         command.append("--faces")
     done = process.run(
         command,
