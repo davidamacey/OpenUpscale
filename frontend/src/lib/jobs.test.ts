@@ -3,14 +3,14 @@ import type { Batch, JobSummary } from './api/types';
 import { byBatch, queuedNote } from './jobs';
 
 describe('queuedNote', () => {
-  const nothing = { batch: null, already: 0, finished: 0, skipped: 0 };
+  const nothing = { batch: null, already: 0, finished: 0, hd: 0, skipped: 0 };
   const batch = (queued: number) => ({ queued }) as Batch;
 
   it('counts the videos, and says when some were left out', () => {
     expect(queuedNote({ ...nothing, batch: batch(1) })).toBe('Queued 1 video');
-    expect(queuedNote({ batch: batch(2), already: 1, finished: 2, skipped: 3 })).toBe(
+    expect(queuedNote({ batch: batch(2), already: 1, finished: 2, hd: 4, skipped: 3 })).toBe(
       'Queued 2 videos. 1 was in the queue already. Skipped 2 already finished. ' +
-        'Left out 3 with an unreadable file name'
+        'Skipped 4 that are HD already. Left out 3 with an unreadable file name'
     );
     expect(queuedNote({ ...nothing, finished: 1 })).toBe(
       'Queued 0 videos. Skipped 1 already finished'

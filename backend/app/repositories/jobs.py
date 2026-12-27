@@ -39,6 +39,12 @@ def live_by_targets(session: Session, targets: list[str]) -> dict[str, Job]:
     return {job.target: job for job in session.scalars(query)}
 
 
+def live_paths(session: Session, root: str, paths: list[str]) -> set[str]:
+    """Which of these videos have a job that waits or runs, whatever it makes. Index: ix_jobs_status_id."""
+    query = select(Job.path).where(Job.status.in_(LIVE), Job.root == root, Job.path.in_(paths))
+    return set(session.scalars(query))
+
+
 def page_query(
     cursor: UUID | None,
     limit: int,

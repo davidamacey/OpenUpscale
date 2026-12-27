@@ -96,6 +96,7 @@ def searches(session: Session) -> list[tuple[Callable, tuple, dict]]:
     ]
     return [
         *((library.page, (), {**every, **filters, "limit": 61}) for filters in asked),
+        (library.videos_of, ("tv", "Show 17", None, 2001), {}),
         (jobs.page, (None, 26, "4711"), {}),
         (jobs.page, (None, 26, "", "running"), {}),
         (jobs.page, (None, 26, "mkv", "failed"), {}),
@@ -131,6 +132,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
     return {
         jobs.get: (job.public_id,),
         jobs.live_by_targets: ([f"tv/{n}.mkv" for n in range(1, 501)],),
+        jobs.live_paths: ("tv", [f"{n}.mkv" for n in range(1, 501)]),
         jobs.page: (job.public_id, 25),
         jobs.claim_next: ("gpu0", 0, now, ["seedvr2-3b"]),
         jobs.waiting: (),
@@ -181,6 +183,9 @@ def calls(session: Session) -> dict[Callable, tuple]:
         grades.graded: ("v1",),
         library.position: (session.scalars(select(MediaFile.public_id).limit(1)).one(),),
         library.known: ("tv", "Show 1", 1000),
+        library.show_of: ("tv", "Show 1/1.mkv"),
+        library.videos_of: ("tv", "Show 17", 3, 2001),
+        library.states: ("tv", [f"Show {n % 200}/{n}.mkv" for n in range(1, 501)]),
         library.save: ([{**file, "path": "new.mkv"}],),
         library.remove: ([-1],),
         library.set_upscaled: ([-1], True),

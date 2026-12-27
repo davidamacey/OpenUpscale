@@ -24,6 +24,7 @@ const hit = (name: string, changed: Partial<MediaHit> = {}): MediaHit => ({
   summary: null,
   poster: false,
   show: 'Sample Programme',
+  season: 7,
   height: 480,
   upscaled: false,
   ...changed,

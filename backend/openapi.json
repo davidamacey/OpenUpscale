@@ -1400,6 +1400,12 @@
             "description": "the number of a card; null: any",
             "title": "Card"
           },
+          "needed_only": {
+            "default": false,
+            "description": "leave out videos over 576 lines, and those with any upscale or a job in the queue",
+            "title": "Needed Only",
+            "type": "boolean"
+          },
           "on_existing": {
             "default": "skip",
             "description": "what to do when a finished file has the name already",
@@ -1425,6 +1431,17 @@
           },
           "root": {
             "title": "Root",
+            "type": "string"
+          },
+          "scope": {
+            "default": "path",
+            "description": "path: that file or folder; season or show: every video of the season or show that the file at path belongs to, as the index has it",
+            "enum": [
+              "path",
+              "season",
+              "show"
+            ],
+            "title": "Scope",
             "type": "string"
           }
         },
@@ -1892,6 +1909,17 @@
             "title": "Root",
             "type": "string"
           },
+          "season": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
           "show": {
             "anyOf": [
               {
@@ -1965,6 +1993,7 @@
           "id",
           "root",
           "show",
+          "season",
           "height",
           "upscaled"
         ],
@@ -3477,6 +3506,57 @@
         "title": "Queue",
         "type": "object"
       },
+      "QueuePlan": {
+        "description": "What a request for jobs would do now.",
+        "properties": {
+          "already": {
+            "description": "videos that were queued or running already",
+            "title": "Already",
+            "type": "integer"
+          },
+          "finished": {
+            "description": "videos left out because their finished file is there",
+            "title": "Finished",
+            "type": "integer"
+          },
+          "hd": {
+            "description": "videos left out because they have more than 576 lines",
+            "title": "Hd",
+            "type": "integer"
+          },
+          "label": {
+            "description": "the folder, show or season",
+            "title": "Label",
+            "type": "string"
+          },
+          "new": {
+            "description": "videos that would be queued",
+            "title": "New",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "videos left out because their name is not valid UTF-8",
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "unmeasured": {
+            "description": "how many of the new ones may be HD already: the index has not read them. 0 when every video was asked for",
+            "title": "Unmeasured",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "already",
+          "finished",
+          "hd",
+          "skipped",
+          "label",
+          "new",
+          "unmeasured"
+        ],
+        "title": "QueuePlan",
+        "type": "object"
+      },
       "QueuePreview": {
         "properties": {
           "on_existing": {
@@ -3530,6 +3610,11 @@
             "title": "Finished",
             "type": "integer"
           },
+          "hd": {
+            "description": "videos left out because they have more than 576 lines",
+            "title": "Hd",
+            "type": "integer"
+          },
           "skipped": {
             "description": "videos left out because their name is not valid UTF-8",
             "title": "Skipped",
@@ -3537,10 +3622,11 @@
           }
         },
         "required": [
-          "batch",
           "already",
           "finished",
-          "skipped"
+          "hd",
+          "skipped",
+          "batch"
         ],
         "title": "QueuedBatch",
         "type": "object"
@@ -5384,6 +5470,98 @@
           }
         },
         "summary": "Create Jobs",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/jobs/plan": {
+      "post": {
+        "description": "What the same request would queue and leave out. It queues nothing.",
+        "operationId": "plan_jobs_api_jobs_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuePlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Plan Jobs",
         "tags": [
           "jobs"
         ]

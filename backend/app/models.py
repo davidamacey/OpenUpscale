@@ -311,6 +311,8 @@ class MediaFile(Public, Base):
             postgresql_where=text("upscaled"),
             sqlite_where=text("upscaled"),
         ),
+        # A whole show or season.
+        Index(None, "root", "show", "season"),
         _trigrams("media_files", "search"),
     )
 

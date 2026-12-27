@@ -18,12 +18,12 @@ from app.config import Settings
 from app.models import Batch, Job, utcnow
 from app.repositories import batches as batches_repo
 from app.repositories import jobs as repo
-from app.services import batches, cards, engines, media, options, presets, queue
+from app.services import batches, cards, engines, media, options, presets, queue, selection
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, NotFound
+from app.services.selection import Place
 from app.services.wire import aware
 
-LOOKED_UP_AT_ONCE = 500
 # Longer than the worker needs to end a cancelled job, and than two of its heartbeats.
 STOPPING = timedelta(minutes=2)
 # Before that the speed still includes the start of the model.
@@ -41,16 +41,6 @@ class Recipe:
     aspect: str
     cleanup: list[str]
     output_settings: dict
-
-
-@dataclass(frozen=True)
-class Place:
-    """A video or a folder, whether to make another file beside one that is finished, and the only card that may."""
-
-    root: str
-    path: str
-    keep_both: bool
-    card: int | None = None
 
 
 def recipe(session: Session, settings: Settings, preset_id: str, own: schemas.Overrides) -> Recipe:
@@ -99,7 +89,7 @@ def _targets(settings: Settings, root: str, recipe: Recipe, found: list[str]) ->
 
 def _live(session: Session, targets: list[str]) -> dict[str, Job]:
     found = {}
-    for some in batched(targets, LOOKED_UP_AT_ONCE):
+    for some in batched(targets, selection.LOOKED_UP_AT_ONCE):
         found |= repo.live_by_targets(session, list(some))
     return found
 
@@ -132,26 +122,59 @@ def _placed(
         targets = again
 
 
-def create(
-    session: Session, settings: Settings, dispatcher: Dispatcher, request: schemas.JobRequest
-) -> schemas.QueuedBatch:
+def _asked(
+    session: Session, settings: Settings, request: schemas.JobRequest
+) -> tuple[Recipe, Place]:
     wanted = recipe(session, settings, request.preset_id, request.overrides)
     if request.card is not None:
         cards.require(session, request.card)
     cards.require_room(session, [wanted.engine], request.card)
-    place = Place(request.root, request.path, request.on_existing == "keep_both", request.card)
-    return queue_videos(session, settings, dispatcher, wanted, place)
+    return wanted, Place(
+        root=request.root,
+        path=request.path,
+        keep_both=request.on_existing == "keep_both",
+        card=request.card,
+        scope=request.scope,
+        needed_only=request.needed_only,
+    )
+
+
+def create(
+    session: Session, settings: Settings, dispatcher: Dispatcher, request: schemas.JobRequest
+) -> schemas.QueuedBatch:
+    return queue_videos(session, settings, dispatcher, *_asked(session, settings, request))
+
+
+def plan(session: Session, settings: Settings, request: schemas.JobRequest) -> schemas.QueuePlan:
+    """What create would do now."""
+    new, counts = _sorted_out(session, settings, *_asked(session, settings, request))
+    return schemas.QueuePlan(new=len(new), **counts)
+
+
+def _sorted_out(
+    session: Session, settings: Settings, recipe: Recipe, place: Place
+) -> tuple[list[tuple[str, str]], dict]:
+    """(source, output file) of each job to make, and what else there is to say of the videos asked for."""
+    found = selection.select(session, settings, place)
+    targets = _targets(settings, place.root, recipe, found.paths)
+    placed = list(_placed(session, settings, recipe, targets, place.keep_both))
+    new = [(path, target) for path, target, live in placed if live is None]
+    return new, {
+        "label": found.label,
+        "already": found.already + len(placed) - len(new),
+        "finished": found.finished + len(found.paths) - len(placed),
+        "hd": found.hd,
+        "unmeasured": found.unmeasured,
+        "skipped": found.skipped,
+    }
 
 
 def queue_videos(
     session: Session, settings: Settings, dispatcher: Dispatcher, recipe: Recipe, place: Place
 ) -> schemas.QueuedBatch:
     """One job per video. A video already queued or running is counted, not queued twice."""
-    found, skipped = media.videos_in(settings, place.root, place.path)
-    targets = _targets(settings, place.root, recipe, found)
-    placed = list(_placed(session, settings, recipe, targets, place.keep_both))
-    new = [(path, target) for path, target, live in placed if live is None]
-    batch = Batch(label=str(PurePosixPath(place.root, place.path))) if new else None
+    new, counts = _sorted_out(session, settings, recipe, place)
+    batch = Batch(label=counts["label"]) if new else None
     if batch:
         batches_repo.add(session, batch)
     for path, target in new:
@@ -174,9 +197,7 @@ def queue_videos(
     queue.wake(session, dispatcher)
     return schemas.QueuedBatch(
         batch=batches.to_wire(session, [batch])[0] if batch else None,
-        already=len(placed) - len(new),
-        finished=len(found) - len(placed),
-        skipped=skipped,
+        **{name: counts[name] for name in ("already", "finished", "hd", "skipped")},
     )
 
 

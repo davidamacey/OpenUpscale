@@ -21,6 +21,12 @@ def create_jobs(
     return jobs.create(db, settings, queue, request)
 
 
+@router.post("/plan")
+def plan_jobs(request: schemas.JobRequest, db: Db, settings: Config) -> schemas.QueuePlan:
+    """What the same request would queue and leave out. It queues nothing."""
+    return jobs.plan(db, settings, request)
+
+
 @router.get("")
 def list_jobs(
     db: Db, query: Annotated[schemas.JobQuery, Query()]

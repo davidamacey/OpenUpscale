@@ -175,6 +175,7 @@ describe('a preview', () => {
       batch: { queued: 1 },
       already: 0,
       finished: 0,
+      hd: 0,
       skipped: 0,
     }));
     render(PreviewView, { id: 'p1' });

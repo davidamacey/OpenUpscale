@@ -26,6 +26,7 @@ BitDepth = Literal[8, 10]
 Container = Literal["mkv", "mp4"]
 Audio = Literal["copy", "aac"]
 OnExisting = Literal["skip", "keep_both"]
+Scope = Literal["path", "season", "show"]
 TaskStatus = Literal["idle", "queued", "running", "done", "failed"]
 RoundStatus = Literal["rendering", "ready", "scored", "failed", "cancelled"]
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
@@ -328,6 +329,7 @@ class MediaHit(MediaEntry):
     id: UUID
     root: str
     show: str | None
+    season: int | None
     height: int | None = Field(description="lines of the picture; null if it cannot be read")
     upscaled: bool
 
@@ -617,6 +619,15 @@ class QueuePreview(BaseModel):
 class JobRequest(BaseModel):
     root: str
     path: str = Field(description="a video file, or a folder to queue every video in it")
+    scope: Scope = Field(
+        default="path",
+        description="path: that file or folder; season or show: every video of the season or show that the "
+        "file at path belongs to, as the index has it",
+    )
+    needed_only: bool = Field(
+        default=False,
+        description="leave out videos over 576 lines, and those with any upscale or a job in the queue",
+    )
     preset_id: str
     overrides: Overrides = Overrides()
     on_existing: OnExisting = Field(
@@ -677,13 +688,28 @@ class Batch(BatchName):
     cancelled: int
 
 
-class QueuedBatch(BaseModel):
+class LeftOut(BaseModel):
+    already: int = Field(description="videos that were queued or running already")
+    finished: int = Field(description="videos left out because their finished file is there")
+    hd: int = Field(description="videos left out because they have more than 576 lines")
+    skipped: int = Field(description="videos left out because their name is not valid UTF-8")
+
+
+class QueuedBatch(LeftOut):
     """What became of a request for jobs."""
 
     batch: Batch | None = Field(description="null when no job was made")
-    already: int = Field(description="videos that were queued or running already")
-    finished: int = Field(description="videos left out because their finished file is there")
-    skipped: int = Field(description="videos left out because their name is not valid UTF-8")
+
+
+class QueuePlan(LeftOut):
+    """What a request for jobs would do now."""
+
+    label: str = Field(description="the folder, show or season")
+    new: int = Field(description="videos that would be queued")
+    unmeasured: int = Field(
+        description="how many of the new ones may be HD already: the index has not read them. 0 when every "
+        "video was asked for"
+    )
 
 
 class MoveRequest(BaseModel):

@@ -68,6 +68,29 @@ def page(session: Session, **asked: object) -> Sequence[Row]:
     return session.execute(page_query(**asked)).all()
 
 
+def show_of(session: Session, root: str, path: str) -> Row | None:
+    """(show, season) of a file. Index: uq_media_files_root_path."""
+    query = select(MediaFile.show, MediaFile.season)
+    return session.execute(query.where(MediaFile.root == root, MediaFile.path == path)).first()
+
+
+def videos_of(
+    session: Session, root: str, show: str, season: int | None, limit: int
+) -> Sequence[str]:
+    """The paths of a season, or without one of the whole show, in the order of the episodes. Index:
+    ix_media_files_root_show_season."""
+    query = select(MediaFile.path).where(MediaFile.root == root, MediaFile.show == show)
+    if season is not None:
+        query = query.where(MediaFile.season == season)
+    return session.scalars(query.order_by(MediaFile.sort, MediaFile.id).limit(limit)).all()
+
+
+def states(session: Session, root: str, paths: list[str]) -> Sequence[Row]:
+    """(path, height, upscaled) of those in the index. Index: uq_media_files_root_path."""
+    query = select(MediaFile.path, MediaFile.height, MediaFile.upscaled)
+    return session.execute(query.where(MediaFile.root == root, MediaFile.path.in_(paths))).all()
+
+
 def known(session: Session, root: str, after: str, limit: int) -> Sequence[Row]:
     """The indexed files of a root, by path. Index: uq_media_files_root_path."""
     query = (

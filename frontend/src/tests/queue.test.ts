@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import QueueForm from '#lib/components/media/QueueForm.svelte';
-import type { Batch, Job } from '#lib/api/types.js';
+import type { Batch, Job, QueuePlan } from '#lib/api/types.js';
 import QueuePage from '../routes/queue/+page.svelte';
 import { openAt } from './navigation.svelte';
 import { systemStore } from '#lib/stores/system.svelte.js';
@@ -42,18 +42,90 @@ const queued = (number: number) => ({
   batch: batch(number),
   already: 0,
   finished: 0,
+  hd: 0,
   skipped: 0,
 });
-const asked = { root: 'tv', path: 'Show', overrides: {}, on_existing: 'skip', card: null };
+const plan = (changed: Partial<QueuePlan>): QueuePlan => ({
+  label: 'tv/Show',
+  new: 2,
+  already: 0,
+  finished: 0,
+  hd: 0,
+  unmeasured: 0,
+  skipped: 0,
+  ...changed,
+});
+const asked = {
+  root: 'tv',
+  path: 'Show',
+  scope: 'path',
+  needed_only: false,
+  overrides: {},
+  on_existing: 'skip',
+  card: null,
+};
 
 describe('queueing', () => {
   it('queues a whole folder only after a confirmation', async () => {
-    answer('POST /jobs', () => queued(2));
+    answer('POST /jobs/plan', () => plan({ new: 21, finished: 3, hd: 1, unmeasured: 2 }));
+    answer('POST /jobs', () => queued(21));
     form(true);
     await queue();
-    expect(changes).toEqual([]);
-    await userEvent.click(screen.getByRole('button', { name: 'Queue them' }));
-    expect(changes).toEqual([['POST /jobs', { ...asked, preset_id: 'live-action' }]]);
+    const dialog = within(screen.getByRole('dialog', { name: 'Queue tv/Show?' }));
+    expect(await dialog.findByText('21 videos will be queued.')).toBeVisible();
+    expect(dialog.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      '3 have an upscale already',
+      '1 is HD already',
+    ]);
+    expect(dialog.getByText(/^2 of them have not been measured yet/)).toBeVisible();
+    const body = { ...asked, needed_only: true, preset_id: 'live-action' };
+    expect(changes).toEqual([['POST /jobs/plan', body]]);
+    await userEvent.click(dialog.getByRole('button', { name: 'Queue 21 videos' }));
+    expect(changes.slice(1)).toEqual([['POST /jobs', body]]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('queues the season or show of a video', async () => {
+    answer('POST /jobs/plan', () => plan({ label: 'Sample Programme, season 7' }));
+    answer('POST /jobs', () => queued(2));
+    const video = { root: 'tv', path: 'Show/a.mkv', engines: ENGINES, presets: PRESETS };
+    render(QueueForm, { ...video, show: 'Sample Programme', season: 7 });
+    expect(screen.queryByRole('checkbox', { name: /^Only videos/ })).toBeNull();
+    const what = screen.getByLabelText('What to queue');
+    await userEvent.selectOptions(what, 'All of Sample Programme');
+    await userEvent.selectOptions(what, 'Sample Programme, season 7');
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Only videos/ }));
+    await queue();
+    await userEvent.click(await screen.findByRole('button', { name: 'Queue 2 videos' }));
+    const body = { ...asked, path: 'Show/a.mkv', preset_id: 'live-action' };
+    const whole = { ...body, scope: 'season' };
+    expect(changes).toEqual([
+      ['POST /jobs/plan', whole],
+      ['POST /jobs', whole],
+    ]);
+  });
+
+  it('offers no season where none is known', () => {
+    const video = { root: 'tv', path: 'Show/a.mkv', engines: ENGINES, presets: PRESETS };
+    render(QueueForm, { ...video, show: 'Sample Programme', season: null });
+    const choices = screen.getByLabelText<HTMLSelectElement>('What to queue').options;
+    expect([...choices].map((choice) => choice.text)).toEqual([
+      'This video',
+      'All of Sample Programme',
+    ]);
+  });
+
+  it('queues nothing when no video needs it, or when the counts do not come', async () => {
+    answer('POST /jobs/plan', () => refuse(400, 'more than 2000 videos'));
+    form(true);
+    await queue();
+    expect(await screen.findByRole('alert')).toHaveTextContent('more than 2000 videos');
+    expect(screen.queryByRole('button', { name: /^Queue \d/ })).toBeNull();
+    answer('POST /jobs/plan', () => plan({ new: 0, already: 2 }));
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No video is left to queue.')).toBeVisible();
+    expect(screen.getByText('2 are in the queue already')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Queue \d/ })).toBeNull();
   });
 
   it('says what will happen and on what ground, and remembers the preset per folder', async () => {

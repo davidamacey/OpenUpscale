@@ -178,6 +178,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Jobs
+         * @description What the same request would queue and leave out. It queues nothing.
+         */
+        post: operations["plan_jobs_api_jobs_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -1473,6 +1493,12 @@ export interface components {
              */
             card?: number | null;
             /**
+             * Needed Only
+             * @description leave out videos over 576 lines, and those with any upscale or a job in the queue
+             * @default false
+             */
+            needed_only: boolean;
+            /**
              * On Existing
              * @description what to do when a finished file has the name already
              * @default skip
@@ -1490,6 +1516,13 @@ export interface components {
             preset_id: string;
             /** Root */
             root: string;
+            /**
+             * Scope
+             * @description path: that file or folder; season or show: every video of the season or show that the file at path belongs to, as the index has it
+             * @default path
+             * @enum {string}
+             */
+            scope: "path" | "season" | "show";
         };
         /** JobStageChoice */
         JobStageChoice: {
@@ -1679,6 +1712,8 @@ export interface components {
             poster: boolean;
             /** Root */
             root: string;
+            /** Season */
+            season: number | null;
             /** Show */
             show: string | null;
             /** Size Bytes */
@@ -2291,6 +2326,47 @@ export interface components {
              */
             waiting_s: number | null;
         };
+        /**
+         * QueuePlan
+         * @description What a request for jobs would do now.
+         */
+        QueuePlan: {
+            /**
+             * Already
+             * @description videos that were queued or running already
+             */
+            already: number;
+            /**
+             * Finished
+             * @description videos left out because their finished file is there
+             */
+            finished: number;
+            /**
+             * Hd
+             * @description videos left out because they have more than 576 lines
+             */
+            hd: number;
+            /**
+             * Label
+             * @description the folder, show or season
+             */
+            label: string;
+            /**
+             * New
+             * @description videos that would be queued
+             */
+            new: number;
+            /**
+             * Skipped
+             * @description videos left out because their name is not valid UTF-8
+             */
+            skipped: number;
+            /**
+             * Unmeasured
+             * @description how many of the new ones may be HD already: the index has not read them. 0 when every video was asked for
+             */
+            unmeasured: number;
+        };
         /** QueuePreview */
         QueuePreview: {
             /**
@@ -2325,6 +2401,11 @@ export interface components {
              * @description videos left out because their finished file is there
              */
             finished: number;
+            /**
+             * Hd
+             * @description videos left out because they have more than 576 lines
+             */
+            hd: number;
             /**
              * Skipped
              * @description videos left out because their name is not valid UTF-8
@@ -3477,6 +3558,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueuedBatch"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    plan_jobs_api_jobs_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueuePlan"];
                 };
             };
             /** @description Bad Request */

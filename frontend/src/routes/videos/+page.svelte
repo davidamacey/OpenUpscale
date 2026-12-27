@@ -98,13 +98,15 @@
   onMount(() => void load());
 </script>
 
-{#snippet details({ root, entry }: { root: string; entry: MediaEntry })}
+{#snippet details({ root, entry }: { root: string; entry: MediaEntry | MediaHit })}
   {#key `${root}/${entry.path}`}
     <FileDetails {root} {entry}>
       {#snippet children(info)}
         <QueueForm
           {root}
           path={entry.path}
+          show={'show' in entry ? entry.show : null}
+          season={'season' in entry ? entry.season : null}
           lines={info.height}
           duration={info.duration_s}
           {engines}
