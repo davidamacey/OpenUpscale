@@ -11,7 +11,15 @@ from typing import TYPE_CHECKING, Any, Protocol
 import torch
 from checked import Checked
 
-from weights import FULL_STAGES, SPANDREL_WEIGHTS, flat_stages, load_model, lower_precision
+from weights import (
+    ALL,
+    FULL_STAGES,
+    SPANDREL_WEIGHTS,
+    first_stages,
+    load_model,
+    lower_precision,
+    replace_first_stages,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -67,7 +75,7 @@ class Shared(Torch):
 
     def __init__(self, module: Any, full: int, first: Any) -> None:
         """module: the whole model, already lowered. first: the engine for its first `full` stages."""
-        module.body = torch.nn.ModuleList([Stage(first), *module.body[full:]])
+        replace_first_stages(module, full, Stage(first))
         super().__init__(module, f"fp16-after-{first.route}")
         self.plan = first.plan
 
@@ -112,9 +120,11 @@ def spandrel_engine(name: str, options: EngineOptions, width: int, height: int) 
         return lower_precision(load_model(weights), full[runtime]).to("cuda")
 
     def precision(runtime: str) -> str:
+        if full[runtime] is ALL:
+            return "fp32"
         return f"fp16-first{full[runtime]}in32" if full[runtime] else "fp16"
 
-    def tensorrt(kind: str, module: Callable[[], Any]) -> Engine:
+    def tensorrt(kind: str, module: Callable[[], tuple[Any, int, int]]) -> Engine:
         from tensorrt_engine import LARGEST, SMALLEST, TensorRt
 
         if not TensorRt.takes(height, width):
@@ -126,14 +136,17 @@ def spandrel_engine(name: str, options: EngineOptions, width: int, height: int) 
     def shared() -> Engine:
         count = full["shared"]
         first = tensorrt(
-            f"fp32-first{count}", lambda: flat_stages(load_model(weights), count).to("cuda")
+            f"fp32-first{count}", lambda: first_stages(load_model(weights).to("cuda"), count)
         )
         return Shared(lowered("shared"), count, first)
 
     choices: list[tuple[str, Callable[[], Engine]]] = []
     if options.tensorrt and "tensorrt" in full:
         choices.append(
-            ("tensorrt", lambda: tensorrt(precision("tensorrt"), lambda: lowered("tensorrt")))
+            (
+                "tensorrt",
+                lambda: tensorrt(precision("tensorrt"), lambda: (lowered("tensorrt"), 3, 1)),
+            )
         )
     if options.tensorrt and "shared" in full:
         choices.append(("shared", shared))

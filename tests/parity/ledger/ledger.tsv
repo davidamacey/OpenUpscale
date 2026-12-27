@@ -27,3 +27,4 @@ tests/test_fetch_models.py::test_the_environment_goes_before_config_local	tests/
 tests/backend/test_queue.py::test_a_job_waits_for_space_and_for_memory_of_the_card	tests/backend/test_queue.py::test_a_job_waits_for_space and tests/backend/test_cards.py::test_a_full_card_takes_nothing_and_says_why
 tests/test_runner_decode.py::test_a_repair_or_a_wish_keeps_decoding_on_the_cpu	tests/test_runner_decode.py::test_the_card_decodes_only_when_asked_and_never_for_a_repair
 tests/test_cleanup.py::test_a_model_that_fails_ends_the_encoder_too	the runner adds the grain, so there is no second encoder; what a failure leaves: tests/test_run_control.py::test_failed_engine_publishes_nothing
+tests/gpu/test_on_card.py::test_general_passes_on_hard_edges_with_two_runtimes_sharing_it	tests/gpu/test_on_card.py::test_the_fastest_engine_passes_on_hard_edges

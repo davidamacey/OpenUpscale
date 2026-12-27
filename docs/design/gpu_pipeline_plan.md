@@ -2,7 +2,7 @@
 
 Written 2026-12-26/27. Replaces the order in [pipeline_speed_plan.md](pipeline_speed_plan.md) (section 10 says what
 of it still holds) and carries out [fast_pipeline_brief.md](fast_pipeline_brief.md). Packages 0 to 3 are built;
-sections 16 and 17 say what building them showed, and where they differ from the text below they win.
+sections 16 to 18 say what building them showed, and where they differ from the text below they win.
 
 **How to read the numbers.** "Measured" means run on card 0 (RTX A6000) for this plan, in throwaway containers from
 `openupscale-runner:local`, on the 787-frame 640x480 XviD clip `results/speed/clip.avi`. The host load was 170 to
@@ -480,7 +480,7 @@ stages in FP32 the generated clips stayed at 4 to 6 of 255. Any 10 stages in FP1
 | both, 28 stages in FP32 (now) | 39 fps | 78.8 dB, 1 | 73.2 dB, 2 |
 
 It has a name and a record of its own, so the refused engine stays refused and the limits are as they were. The same
-split may help `x2plus`, whose first 4 stages are FP32 in PyTorch: not tried.
+split also helps `x2plus` (section 18).
 
 ### Decoding on the card: built, and off unless asked for
 
@@ -526,3 +526,65 @@ pictures to 1,800, `lanczos`) the lossless file and its pass are gone: 20.3 s in
 - If the card fails in the middle of a file, the whole file is done again with the CPU decoding, so no file is half one
   decoder's.
 - Not measured: the 3080 Ti, a host under full load, and 4K sources. There the card may be worth its risk.
+
+## 18. Start-up, `x2plus` and `x4plus`
+
+Measured on card 0 (RTX A6000) on 27 December, 640x480. The picture limits are as they were.
+
+### `x2plus` and `x4plus` with TensorRT
+
+Model alone, against PyTorch in strict FP32, on 16 pictures of the clip and 4 generated ones (`x4plus`: 6 in all):
+
+| Model | Engine | Per picture | Worst | |
+| --- | --- | --- | --- | --- |
+| `x2plus` | PyTorch, 4 stages in FP32 (before) | 113 ms | 73.3 dB, 2 | |
+| | TensorRT, all in FP16 (as trtvideo builds it) | 66 ms | 58.7 dB, 12 | refused |
+| | TensorRT, 4 or 8 stages in FP32 | 73, 89 ms | 62 dB, 6 and 5 | refused |
+| | TensorRT for 4 stages in FP32, PyTorch, TensorRT for the last 7 blocks | 84 ms | 63.2 dB, 5 | refused |
+| | **TensorRT for 4 stages in FP32, PyTorch for the rest in FP16** | 91 ms | 73.3 dB, 2 | runs now |
+| | TensorRT, all in FP32 (the TF32 flag changes nothing) | 143 ms | 130.7 dB, 1 | right, slower |
+| `x4plus` | PyTorch FP32 (before) | 952 ms | the reference | |
+| | **TensorRT, all in FP32** | 600 ms | 127.3 dB, 1 | runs now |
+
+- trtvideo has no secret: it exports in FP32, converts with `onnxconverter_common.float16` and builds with the defaults.
+  Its engine is off for the reason in section 17, half-precision sums. PyTorch's FP16 blocks are nearly as fast as
+  TensorRT's, so what is left of its lead is 91 against 66 ms.
+- Every picture of whole runs: `x2plus` 787 pictures, 73.3 dB, 2 of 255; `x4plus` 200 pictures, 133.1 dB, 1.
+- The folding of four pixels into one stays in PyTorch, so the engine takes any size, and the export cannot scramble it.
+- **Memory.** While its engine is checked, `x4plus` takes 12.9 GB of the card (7.6 before), since the model in PyTorch is
+  there too. Where that does not fit, the engine gives way for the run and PyTorch does it as before. `x2plus`: 2.5 GB.
+- **Fixed: odd sizes.** Before an engine, pictures of odd size got a copied row or column. That changed the pixels at the
+  edge by up to 131 of 255, so the check refused the engine, for every later video too. An engine refused for this
+  stays refused until its record is deleted.
+- **Open: `anime` is close to its limit.** Its engine is off by 4 on two generated patterns (`testsrc`, `mandelbrot`,
+  321x243), so one such video would switch it off for good as well. The split of `general` is the likely cure.
+
+### Start-up
+
+One `span` run of 60 pictures inside a running container: **8.5 s before, 5.2 s now**.
+
+| Part | Before | Now |
+| --- | --- | --- |
+| Start of a container, any image, on this machine | about 3.3 s | the same; the web worker does not pay it |
+| Import of PyTorch | 2.1 s | the same |
+| Import of Spandrel | 2.3 s | 0.1 s: two of its architectures, which we do not use, drew in torchvision and PyTorch's compiler |
+| CV-CUDA, model, engine | 0.5 s | the same |
+| Check of 8 pictures | 1.1 s for `span`, 3.8 s for `x2plus` | the same |
+| End of Python | about 1 s | 0.5 s (`gc.freeze`) |
+
+Finding out how motion was stored takes 0.3 to 5.0 s instead of 0.7 to 16.4 s (six episodes, the same answers): the
+five parts of a file are read side by side.
+
+**No warm runner yet.** It would save the web app about 4 s for each further clip of a round. But the runner is a
+child of `openupscale.sh`, which is stopped as one process group; a process that outlives a job would hold memory on a
+shared card, and NVIDIA VSR takes one picture size per process. It belongs with one process per engine and round
+(package 4), when rounds are changed anyway.
+
+Whole runs of 200 pictures at the model's own size, `docker run` to its end, one run each, idle card, load 15 to 25:
+
+| Model | Before | Now |
+| --- | --- | --- |
+| `span` | 11.6 s | 8.3 s |
+| `anime` | 13.0 s | 10.7 s |
+| `x2plus` | 39.0 s | 30.0 s |
+| `x4plus`, 60 pictures | 97.4 s | 70.9 s |

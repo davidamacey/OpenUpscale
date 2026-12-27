@@ -79,7 +79,15 @@ class Checked:
             out = self._engine(rgb)
             if self._engine is self._reference or rgb.std() < FLAT:
                 return out
-            self.comparison.add(*compare(out, self._reference(rgb)))
+            try:
+                self.comparison.add(*compare(out, self._reference(rgb)))
+            except torch.OutOfMemoryError:
+                self._refuse(self.route, "no room on the card to check it")
+                # Nothing is recorded: with more memory free it may pass.
+                self._engine = out = None
+                torch.cuda.empty_cache()
+                self._next()
+                continue
             if self.comparison.passed:
                 break
             self._record()

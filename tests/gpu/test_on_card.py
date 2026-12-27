@@ -1,6 +1,11 @@
 """The route through the graphics card. Runs inside the runner image: scripts/gpu_tests.sh"""
 
+import os
+import subprocess
+import sys
+import weakref
 from fractions import Fraction
+from itertools import islice
 from pathlib import Path
 
 import av
@@ -11,6 +16,7 @@ import on_card
 import pytest
 import torch
 import upscale_frames as runner
+from checked import Checked
 from job import EngineOptions, Job
 
 import weights
@@ -214,23 +220,91 @@ def test_an_engine_with_wrong_pictures_gives_way_to_the_model(
         assert len(pictures(tmp_path / "out.mkv")) == FRAMES
 
 
-def test_general_passes_on_hard_edges_with_two_runtimes_sharing_it(tmp_path: Path) -> None:
-    # TensorRT alone failed on this picture of ffmpeg's: saturated bars, digits and thin lines.
-    source = tmp_path / "in.avi"
-    pattern = "testsrc=size=320x240:rate=25:duration=2"
-    with av.open(pattern, format="lavfi") as made, av.open(str(source), "w") as writer:
-        stream = writer.add_stream("mpeg4", rate=25, options={"qmin": "3", "qmax": "3"})
-        stream.width, stream.height, stream.pix_fmt = 320, 240, "yuv420p"
-        for number, frame in enumerate(made.decode(video=0)):
-            picture = frame.reformat(format="yuv420p")
+def drawn(path: Path, pattern: str, size: tuple[int, int], count: int) -> Path:
+    """One of ffmpeg's own pictures, in every detail."""
+    spec = f"{pattern}=size={size[0]}x{size[1]}:rate=25"
+    with av.open(spec, format="lavfi") as made, av.open(str(path), "w") as writer:
+        stream = writer.add_stream("ffv1", rate=25)
+        stream.width, stream.height, stream.pix_fmt = *size, "yuv444p"
+        for number, frame in enumerate(islice(made.decode(video=0), count)):
+            picture = frame.reformat(format="yuv444p")
             picture.pts, picture.time_base = number, Fraction(1, 25)
             writer.mux(stream.encode(picture))
         writer.mux(stream.encode(None))
+    return path
+
+
+# TensorRT alone failed on this picture of ffmpeg's: saturated bars, digits and thin lines. The odd size is one that
+# x2plus, which folds four pixels into one, has to fill up.
+@pytest.mark.parametrize(
+    ("name", "size", "count", "route"),
+    [
+        ("general", (320, 240), 50, "torch-fp16-after-tensorrt-fp32-first28"),
+        ("x2plus", (640, 480), 20, "torch-fp16-after-tensorrt-fp32-first4"),
+        ("x2plus", (321, 243), 20, "torch-fp16-after-tensorrt-fp32-first4"),
+        ("x4plus", (320, 240), 10, "tensorrt-fp32"),
+    ],
+)
+def test_the_fastest_engine_passes_on_hard_edges(
+    tmp_path: Path, name: str, size: tuple[int, int], count: int, route: str
+) -> None:
+    source = drawn(tmp_path / "in.mkv", "testsrc", size, count)
     options = EngineOptions(Path("/models"), Path("/engines"), check=0)
-    report = run(Job(source, tmp_path / "out.mkv", "general", width=960, height=720), options)
-    assert report["route"]["model"] == "torch-fp16-after-tensorrt-fp32-first28", report
+    report = run(Job(source, tmp_path / "out.mkv", name, width=960, height=720), options)
+    assert report["route"]["model"] == route, report["model_fell_back"]
     assert report["check"]["passed"]
-    assert report["check"]["pictures"] == 50
+    assert report["check"]["pictures"] == count
+
+
+def test_an_engine_makes_room_when_it_cannot_be_checked() -> None:
+    """x4plus takes 13 GB while its engine is checked, and 7.6 without the engine: cards of 8 to 12 GB still work."""
+
+    class Double:
+        route = "double"
+
+        def __call__(self, rgb: torch.Tensor) -> torch.Tensor:
+            return rgb * 2
+
+    engine = Double()
+    alive = weakref.ref(engine)
+    engines = [engine]
+    del engine
+
+    class Reference(Double):
+        route = "reference"
+
+        def __call__(self, rgb: torch.Tensor) -> torch.Tensor:
+            if alive():
+                raise torch.OutOfMemoryError("no room")
+            return super().__call__(rgb)
+
+    checked = Checked([("double", engines.pop)], Reference, 8)
+    picture = torch.rand((1, 3, 16, 16), device="cuda")
+    assert torch.equal(checked(picture), picture * 2)
+    assert checked.route == "reference"
+    assert checked.reasons == ["double: no room on the card to check it"]
+
+
+def test_an_odd_size_is_no_reason_to_refuse_an_engine(tmp_path: Path) -> None:
+    """It was: a row added for the engine changed the pixels at the edge by up to 131."""
+    source = drawn(tmp_path / "in.mkv", "testsrc", (321, 243), 10)
+    options = EngineOptions(Path("/models"), tmp_path / "engines", check=0)
+    report = run(Job(source, tmp_path / "out.mkv", "span", width=642, height=486), options)
+    assert report["route"]["model"] == "tensorrt-fp16", report["model_fell_back"]
+    assert report["check"]["pictures"] == 10
+
+
+def test_loading_a_model_does_not_load_torchvision() -> None:
+    """Which takes 2 seconds, for architectures that no model here has. Whoever needs it still gets the real one."""
+    file = OPTIONS.models / weights.SPANDREL_WEIGHTS["anime"]
+    code = (
+        "import sys; from pathlib import Path; import weights; weights.load_model(Path(sys.argv[1]));"
+        "assert not {'torchvision', 'torch._dynamo'} & sys.modules.keys();"
+        "from torchvision.transforms.functional import rotate; assert callable(rotate)"
+    )
+    done = subprocess.run([sys.executable, "-c", code, str(file)], capture_output=True, text=True,
+                          check=False, env={**os.environ, "PYTHONPATH": str(Path(weights.__file__).parent)})  # fmt: skip
+    assert done.returncode == 0, done.stderr
 
 
 def test_the_models_also_run_without_tensorrt(tmp_path: Path) -> None:

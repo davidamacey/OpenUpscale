@@ -35,7 +35,7 @@ Docker, the NVIDIA driver, the [NVIDIA Container Toolkit](https://docs.nvidia.co
 ## What to expect
 
 - Preview before a long run. The default model was made for animation: on live action it sharpens edges and removes noise, but can make skin, wood and fabric look smooth or painted and can distort small text.
-- Speed depends on the model. From 640x480 to 1080p an RTX A6000 makes about 95 pictures a second with `anime`, 105 with `span`, 40 with `general`, 9 with `x2plus` and 1 with `x4plus`. The first run of a model on a card takes up to two minutes longer, once.
+- Speed depends on the model. From 640x480 to 1080p an RTX A6000 makes about 95 pictures a second with `anime`, 105 with `span`, 40 with `general`, 11 with `x2plus` and 1.5 with `x4plus`. The first run of a model on a card takes up to two minutes longer, once.
 - `seedvr2-3b` and `seedvr2-7b` are for short, badly damaged scenes. They are very slow, about 0.9 and 0.8 pictures a second at 1440x1080 on an RTX A6000, and with less than 24 GB free nearer 0.6: a 20-minute episode takes eight to ten hours. They need a card with 22 GB (3B) or 26 GB (7B) of memory free, so a 12 GB card such as an RTX 3080 Ti cannot run them: the command line stops with a message, and the web app leaves them to a larger card. They redraw the picture and can invent detail, so try a preview first. Get their weights on the **Models** page or with `scripts/fetch_models.sh seedvr2` (24 GB for both).
 - Some files have the wrong shape in them, so that people look too wide or too narrow: `--aspect 4:3` or `--aspect 16:9` corrects it.
 - Motion detection is automatic but not infallible. Check `info` and a preview; override with `--motion`.

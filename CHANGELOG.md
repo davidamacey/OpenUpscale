@@ -44,7 +44,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
   because the card does not notice damaged files.
 - Motion repair and turning phone video happen inside the model runner, and it reads the source where it lies: no copy
   and no lossless file, except for a sample, joined recordings and mirrored video.
-- `general` runs over a quarter faster: TensorRT does its first stages, PyTorch the rest.
+- `general` runs over a quarter faster: TensorRT does its first stages, PyTorch the rest. `x2plus` now does the same
+  (a fifth faster), and `x4plus` runs whole in TensorRT, still in full precision (over a third less time per picture).
+- Every run starts about 3 seconds sooner, and motion is found up to three times faster in long files.
+- Fixed: one video with an odd width or height switched the TensorRT engine of its model off for good.
 - The picture stays on the graphics card from colour conversion to NVENC and is encoded once. Colours are 1.2 of 255
   brighter than before, which is the correct value: do not compare with older blind rounds.
 - Removed: the video2x engine and `--no-runner`. `realesr-animevideov3` and `realesrgan-plus` now mean `anime` and
