@@ -8,6 +8,7 @@ same way for every engine. Prints one line of JSON per file.
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import logging
 import signal
@@ -310,4 +311,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    CODE = main()
+    # Python otherwise looks through all of PyTorch's objects again before it ends: half a second.
+    gc.freeze()
+    sys.exit(CODE)

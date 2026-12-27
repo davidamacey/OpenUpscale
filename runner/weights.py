@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import sys
+from contextlib import contextmanager
+from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
 SPANDREL_WEIGHTS = {
@@ -30,9 +34,28 @@ def fuse_span(module: Any) -> int:
     return fused
 
 
+@contextmanager
+def _without_torchvision() -> Iterator[None]:
+    """Spandrel imports every architecture it knows. Two of them, for filling holes and for faces, take three names
+    from torchvision, which brings PyTorch's compiler along: 2 of the 6 seconds before the first picture. They get
+    empty names instead, and cannot run; none of our models needs them."""
+    name = "torchvision.transforms.functional"
+    if name in sys.modules:
+        yield
+        return
+    stand_in = ModuleType(name)
+    stand_in.__dict__.update(InterpolationMode=None, rotate=None, normalize=None)
+    sys.modules[name] = stand_in
+    try:
+        yield
+    finally:
+        del sys.modules[name]
+
+
 def load_model(weights: Path) -> Any:
     """Any image model that Spandrel can load (SPAN, Real-ESRGAN), in full precision on the CPU."""
-    from spandrel import ImageModelDescriptor, ModelLoader
+    with _without_torchvision():
+        from spandrel import ImageModelDescriptor, ModelLoader
 
     model = ModelLoader().load_from_file(weights)
     if not isinstance(model, ImageModelDescriptor):
@@ -42,32 +65,42 @@ def load_model(weights: Path) -> Any:
     return module
 
 
+# Every stage in full precision.
+ALL = None
 # How many stages at the start of a model stay in full precision when the rest runs in half, per runtime.
 # Measured on an RTX A6000 against the model in full precision, on 113 to 787 pictures of a real clip: these
 # models enlarge a rounding error made in their first layers until it shows. TensorRT needs more stages than
 # PyTorch because it also adds up a convolution's products in half precision, and it has no fast way to add them up
 # in full. Without a number the runtime is not used.
-# "shared": TensorRT runs the stages in full precision, which it does nearly twice as fast as PyTorch, and PyTorch
+# "shared": TensorRT runs the stages in full precision, which it does up to twice as fast as PyTorch, and PyTorch
 # the rest. For "general" 24 stages would do and be 7% faster, but come closer to the limit. TensorRT alone fails
 # there on generated pictures with hard edges, with 28, 36 and 44 of the 67 stages in full precision; with more it
-# is no faster than PyTorch.
-# No split of the two RRDBNet models brought TensorRT within the limits and was faster than PyTorch, and x4plus
-# passes nowhere but in full precision.
-FULL_STAGES: dict[str, dict[str, int]] = {
+# is no faster than PyTorch. x2plus alone in TensorRT is off by 5 or more with 0, 4 and 8 of its 25 stages in full
+# precision, and also when only its last 7 blocks run there in half.
+# x4plus passes nowhere but in full precision.
+FULL_STAGES: dict[str, dict[str, int | None]] = {
     "span": {"tensorrt": 0, "torch": 0},
     "anime": {"tensorrt": 2, "torch": 2},
     "general": {"shared": 28, "torch": 24},
-    "x2plus": {"torch": 4},
-    "x4plus": {},
+    "x2plus": {"shared": 4, "torch": 4},
+    "x4plus": {"tensorrt": ALL},
 }
 
 
-def flat_stages(module: Any, full: int) -> Any:
-    """The first stages of an SRVGGNetCompact, whose stages are one flat list, on their own. Their result is in half
-    precision, as the rest wants it."""
+def _parts(module: Any, full: int) -> tuple[Any, Any, Any]:
+    """An RRDBNet: its first convolution and `full` - 1 dense blocks, the other blocks, the enlarging layers."""
+    trunk = module.model[1].sub
+    return [module.model[0], *trunk[: full - 1]], trunk[full - 1 :], module.model[2:]
+
+
+def first_stages(module: Any, full: int) -> tuple[Any, int, int]:
+    """The first `full` stages on their own, for an engine; how many channels they take; and how many pixels, each
+    way, the model has folded into one before them."""
     import torch
 
-    class First(torch.nn.Module):
+    class Compact(torch.nn.Module):
+        """SRVGGNetCompact is one flat list. The result is in half precision, as the rest wants it."""
+
         def __init__(self) -> None:
             super().__init__()
             self.stages = module.body[:full]
@@ -77,18 +110,57 @@ def flat_stages(module: Any, full: int) -> Any:
                 rgb = stage(rgb)
             return rgb.half()
 
-    return First()
+    class Rrdb(torch.nn.Module):
+        """RRDBNet adds the result of its first convolution again after the last block, so both are handed on."""
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.stages = torch.nn.ModuleList(_parts(module, full)[0])
+
+        def forward(self, pixels: Any) -> Any:
+            start = made = self.stages[0](pixels)
+            for block in self.stages[1:]:
+                made = block(made)
+            return torch.cat((start, made), 1)
+
+    if hasattr(module, "body"):
+        return Compact(), 3, 1
+    return Rrdb(), module.model[0].in_channels, module.shuffle_factor or 1
+
+
+def replace_first_stages(module: Any, full: int, first: Any) -> None:
+    """Put `first`, which does what first_stages() does, in their place. module: already lowered."""
+    import torch
+
+    class Trunk(torch.nn.Module):
+        def __init__(self, blocks: Any) -> None:
+            super().__init__()
+            self.blocks = blocks
+
+        def forward(self, both: Any) -> Any:
+            start, made = both.chunk(2, 1)
+            for block in self.blocks:
+                made = block(made)
+            return start + made
+
+    if hasattr(module, "body"):
+        module.body = torch.nn.ModuleList([first, *module.body[full:]])
+    else:
+        _, blocks, enlarge = _parts(module, full)
+        module.model = torch.nn.Sequential(first, Trunk(blocks), *enlarge)
 
 
 def _to_half(_module: Any, inputs: tuple) -> tuple:
     return tuple(value.half() for value in inputs)
 
 
-def lower_precision(module: Any, full: int) -> Any:
+def lower_precision(module: Any, full: int | None) -> Any:
     """Half precision, except for the first `full` stages. Takes a model in full precision.
 
     A weight that was ever in half precision has lost its digits, so the first stages must never go there.
     """
+    if full is ALL:
+        return module
     if not full:
         module.half()
         module.register_forward_pre_hook(_to_half)
@@ -98,10 +170,9 @@ def lower_precision(module: Any, full: int) -> Any:
         rest = [module.body[full:]]
         starts = [module.body[full]]
     else:
-        # RRDBNet: a first convolution, the dense blocks inside a shortcut, then the enlarging layers.
-        trunk, enlarge = module.model[1].sub, module.model[2:]
-        rest = [trunk[full - 1 :], enlarge]
-        starts = [trunk[full - 1], enlarge[0]]
+        _, blocks, enlarge = _parts(module, full)
+        rest = [blocks, enlarge]
+        starts = [blocks[0], enlarge[0]]
     for stages in rest:
         stages.half()
     for stage in starts:

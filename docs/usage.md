@@ -35,7 +35,7 @@ Docker, the NVIDIA driver, the [NVIDIA Container Toolkit](https://docs.nvidia.co
 ## What to expect
 
 - Preview before a long run. The default model was made for animation: on live action it sharpens edges and removes noise, but can make skin, wood and fabric look smooth or painted and can distort small text.
-- Speed depends on the model. From 640x480 to 1080p an RTX A6000 makes about 95 pictures a second with `anime`, 105 with `span`, 40 with `general`, 9 with `x2plus` and 1 with `x4plus`. The first run of a model on a card takes up to two minutes longer, once.
+- Speed depends on the model. From 640x480 to 1080p an RTX A6000 makes about 95 pictures a second with `anime`, 105 with `span`, 40 with `general`, 11 with `x2plus` and 1.5 with `x4plus`. The first run of a model on a card takes up to two minutes longer, once.
 - Some files have the wrong shape in them, so that people look too wide or too narrow: `--aspect 4:3` or `--aspect 16:9` corrects it.
 - Motion detection is automatic but not infallible. Check `info` and a preview; override with `--motion`.
 

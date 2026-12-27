@@ -11,6 +11,9 @@ It writes `report.json` and same-frame crops to `results/compare/` (not in git).
 [trtvideo](https://github.com/egor-fedorov/trtvideo) 0.7.0 (TensorRT; 0.8.0 was not published), both as their published
 images, without network. Clip: 640x480 live action, 29.97 fps.
 
+**Since then**, on the same day: `x2plus` and `x4plus` became faster and every run starts sooner
+([plan, section 18](design/gpu_pipeline_plan.md)). The tables below are from before; trtvideo was not timed again.
+
 ## Speed
 
 Pictures per second of the whole run, `docker run` to its end; both runs given. Output at the model's own size.
