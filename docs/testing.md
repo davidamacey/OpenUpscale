@@ -17,9 +17,8 @@ A 10 s clip with six engines at 1080p took about six minutes on an A6000 with th
 Read [roadmap.md](roadmap.md) first. Check `nvidia-smi` and that other projects have finished.
 
 ```bash
-scripts/fetch_models.sh            # verify the weights (downloads any that are missing)
-scripts/build_runner.sh            # build the model runner image (once)
-./openupscale.sh setup             # pull the video2x engine
+./openupscale.sh setup             # pull the engine, fetch weights, build the model runner
+./openupscale.sh doctor            # check it all
 scripts/gpu_smoke.sh 0             # every engine on a 2 s generated clip; add names to run only some
 ./openupscale.sh compare "<video>" --models lanczos,span,x2plus,vsr,general --seconds 20
 ```

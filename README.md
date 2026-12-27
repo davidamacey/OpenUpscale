@@ -5,56 +5,48 @@ nothing leaves your machine. Built on [video2x](https://github.com/k4yt3x/video2
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
-## Quick start
+## Requirements
 
-You need Linux, Docker with the
+Linux, an NVIDIA GPU with its driver, Docker with the
 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html),
-and `ffmpeg`.
+`ffmpeg`, and about 12 GB of free disk (7 GB download).
+
+## Install
 
 ```bash
-./openupscale.sh setup                              # checks the machine, pulls the engine
-./openupscale.sh preview "episode.avi"              # 30 s sample and a side-by-side picture
-./openupscale.sh compare "episode.avi"              # blind test of the engines
-./openupscale.sh upscale "episode.avi"              # one file, 1080p
-./openupscale.sh upscale "My Show/" -o /path/out    # a whole folder; rerun to resume
+git clone https://github.com/davidamacey/OpenUpscale.git && cd OpenUpscale
+./setup-openupscale.sh          # add --web for the web app, --yes to ask nothing
 ```
 
-Run `./openupscale.sh help` for all options (`--height`, `--gpu`, `--motion`, `--quality`, `--model`).
+The repository is not published yet: until it is, use your own copy. Setup says what it will download before it does, and is safe to run again.
+
+## First upscale
+
+```bash
+./openupscale.sh preview "episode.avi"    # 30 s sample and a side-by-side picture, in output/previews/
+./openupscale.sh upscale "episode.avi"    # the whole file at 1080p, in output/
+./openupscale.sh upscale "My Show/"       # a folder; run again to resume
+```
+
+`compare` makes a blind test of the models; `help <command>` lists the options.
 
 ## Web app
 
-Browse your media, compare models blind and queue upscales from the browser.
+Browse your media, compare models blind and queue upscales.
 
 ```bash
-./setup-openupscale.sh   # first run writes .env: set the MEDIA_ folders, then run it again
-./openupscale.sh start   # then open http://127.0.0.1:5480
-./openupscale.sh stop
+./setup-openupscale.sh --web    # finds or asks for your media folders
+./openupscale.sh start          # then open http://127.0.0.1:5480
 ```
 
-There is no sign-in: the page listens on this machine only unless `APP_BIND` in `.env` says otherwise. To have
-[OpenSuite](https://github.com/davidamacey/OpenSuite) check it, add `docker-compose.suite.yaml` to `COMPOSE_FILE`.
-Set `PLEX_URL` and `PLEX_TOKEN` in `.env` for titles and artwork from Plex; without them the browser uses pictures
-beside the videos or a still frame.
-
-## What it does
-
-- Keeps the picture's shape (4:3 becomes 1440x1080, with no black bars baked in).
-- Restores how frames were stored: inverse telecine for film, field-rate deinterlacing for interlaced video.
-- Copies audio and subtitles unchanged.
-- Never modifies source files, and refuses to write inside the source folder.
-- Writes each file completely before giving it its name, and skips finished files.
-
-## What to expect
-
-- Preview before a long run. The default model was made for animation: on live action it sharpens edges and
-  removes noise, but can make skin, wood and fabric look smooth or painted and can distort small text.
-- It is not quick: a 30 s 640x480 sample took about 3 minutes on an RTX A6000 that other jobs were also using.
-- Motion detection is automatic but not infallible. Check `info` and a preview; override with `--motion`.
+Something not working? `./openupscale.sh doctor` says what is wrong and how to fix it.
+Behaviour, limits and settings: [docs/usage.md](docs/usage.md).
 
 ## Documentation
 
 | Doc | What |
 | --- | --- |
+| [docs/usage.md](docs/usage.md) | install options, what it does, what to expect, web app |
 | [docs/library.md](docs/library.md) | what is in the library and what is worth upscaling |
 | [docs/models.md](docs/models.md) | models, containers and scripts on hand |
 | [docs/roadmap.md](docs/roadmap.md) | what is next, in order |

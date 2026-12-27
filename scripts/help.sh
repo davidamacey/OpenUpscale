@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Help texts of openupscale.sh, one per command. Sourced by openupscale.sh.
+
+usage() {
+    cat << 'EOF'
+OpenUpscale: make old SD video sharper and bigger.
+
+  ./openupscale.sh setup [options]           install what is needed (same as ./setup-openupscale.sh)
+  ./openupscale.sh doctor                    check this machine and say how to fix what is wrong
+  ./openupscale.sh info    <file>            show size, shape and interlacing
+  ./openupscale.sh preview <file> [options]  30 s sample plus a side-by-side picture
+  ./openupscale.sh upscale <file|folder> [options]
+  ./openupscale.sh compare <file> [options]  blind test of several engines on one excerpt
+  ./openupscale.sh start|stop|status|logs    the web app
+  ./openupscale.sh help <command>            options and examples of one command
+
+Options
+  -o DIR             output folder (default: ./output)
+  --height N         480, 720, 1080 (default) or 2160
+  --gpu N            GPU number (default 0, or OPENUPSCALE_GPU)
+  --model NAME       lanczos (plain resize, no model: the control)
+                     realesr-animevideov3 (default), realesrgan-plus (very slow): video2x
+                     span, x2plus, anime, general, vsr, vsr-ultra: our runner (docs/testing.md)
+  --models A,B       engines for compare (default: all three)
+  --seconds N        length of each compare excerpt (default 10)
+  --motion M         auto (default), progressive, ivtc, match or bob
+  --parity P         auto (default), tff or bff
+  --quality N        encoder quality, lower is better (default 20)
+  --start SEC        where a preview or compare begins (default 300)
+  --dry-run          print what would happen, change nothing
+
+Audio and subtitles are copied (converted only if mkv cannot hold them). Source files are never modified, and
+finished outputs are skipped, so a stopped folder run can simply be started again.
+EOF
+}
+
+# The options that preview, upscale and compare share.
+render_help() {
+    cat << 'EOF'
+  -o DIR       output folder (default: ./output; never inside the source folder)
+  --height N   480, 720, 1080 (default) or 2160
+  --gpu N      GPU number (default 0, or OPENUPSCALE_GPU)
+  --motion M   auto (default), progressive, ivtc, match or bob
+  --parity P   auto (default), tff or bff
+  --quality N  encoder quality, lower is better (default 20)
+  --dry-run    print what would happen, change nothing
+EOF
+}
+
+# command_help <command>
+command_help() {
+    case $1 in
+        setup) "$ROOT/setup-openupscale.sh" --help ;;
+        doctor)
+            cat << 'EOF'
+./openupscale.sh doctor [--gpu N] [-o DIR]
+
+Checks ffmpeg and NVENC, Docker and its NVIDIA runtime, GPUs and free memory, images, model weights, disk space
+and the web app. Every problem comes with a fix. Changes nothing, prints no secrets. Exits 1 if anything fails.
+EOF
+            ;;
+        info)
+            cat << 'EOF'
+./openupscale.sh info <file>
+
+Shows codecs, size, shape, frame rate, duration and how the frames were stored (progressive or interlaced).
+EOF
+            ;;
+        preview)
+            printf '%s\n\n' "./openupscale.sh preview <file> [options]" \
+                "Upscales 30 seconds and writes a side-by-side picture: plain resize left, the model right." \
+                | head -c -1
+            render_help
+            printf '%s\n' "  --model NAME engine (see ./openupscale.sh help)" \
+                "  --start SEC  where the sample begins (default 300)" "" \
+                "Example: ./openupscale.sh preview episode.avi --start 60"
+            ;;
+        upscale)
+            printf '%s\n\n' "./openupscale.sh upscale <file|folder> [options]" \
+                "Upscales one file, or every video below a folder. Finished files are skipped on a rerun." \
+                | head -c -1
+            render_help
+            printf '%s\n' "  --model NAME engine (see ./openupscale.sh help)" "" \
+                'Example: ./openupscale.sh upscale "My Show/" -o /path/out'
+            ;;
+        compare)
+            printf '%s\n\n' "./openupscale.sh compare <file> [options]" \
+                "Runs several engines on one excerpt, names them A, B, C at random; key.csv says which is which." \
+                | head -c -1
+            render_help
+            printf '%s\n' "  --models A,B engines, 2 to 6 (default: lanczos,realesr-animevideov3,realesrgan-plus)" \
+                "  --seconds N  length of each excerpt (default 10)" "  --start SEC  where it begins (default 300)" \
+                "" "Example: ./openupscale.sh compare episode.avi --models lanczos,span,x2plus"
+            ;;
+        start | stop | status | logs)
+            cat << 'EOF'
+./openupscale.sh start|stop|status|logs [service]
+
+The web app, after ./setup-openupscale.sh --web. start runs it in the background, stop keeps its data,
+status lists the services, logs shows the last 200 lines. Services: postgres, redis, api, worker, downloader,
+frontend. Then open http://127.0.0.1:5480 (APP_PORT in .env).
+EOF
+            ;;
+        *) die "no help for $1 (try ./openupscale.sh help)" ;;
+    esac
+}

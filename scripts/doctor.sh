@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# `openupscale.sh doctor`: say what is missing and how to fix it. Sourced by openupscale.sh, after
+# scripts/checks.sh. Changes nothing and prints no secrets.
+
+check_app() {
+    if [[ ! -f $ROOT/.env ]]; then
+        ok "web app is not set up (optional: ./setup-openupscale.sh --web)"
+        return 0
+    fi
+    local name folder image port bind running service stopped=()
+    for name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES OUTPUT_DIR WORK_DIR MODEL_STORE_DIR; do
+        folder=$(env_value "$name")
+        # Relative folders are relative to the repository, as Compose reads them.
+        [[ $folder == /* ]] || folder="$ROOT/${folder#./}"
+        [[ -d $folder ]] \
+            || bad "web app: the $name folder does not exist: $folder" "./setup-openupscale.sh --web (see --help)"
+    done
+    command -v docker > /dev/null && docker compose version > /dev/null 2>&1 || return 0
+    for image in openupscale-api:local openupscale-worker:local openupscale-frontend:local; do
+        has_image "$image" || bad "web app image is missing: $image" "./setup-openupscale.sh --web"
+    done
+    # Compose's own messages can quote settings, so they are dropped.
+    running=$(cd "$ROOT" && docker compose ps --status running --services 2> /dev/null) || running=""
+    if [[ -z $running ]]; then
+        warn "web app is not running" "./openupscale.sh start"
+        return 0
+    fi
+    for service in postgres redis api worker downloader frontend; do
+        grep -qx "$service" <<< "$running" || stopped+=("$service")
+    done
+    ((${#stopped[@]} == 0)) \
+        || bad "web app services are not running: ${stopped[*]}" "./openupscale.sh logs ${stopped[0]}"
+    port=$(env_value APP_PORT)
+    bind=$(env_value APP_BIND)
+    [[ -n $bind && $bind != 0.0.0.0 ]] || bind=127.0.0.1
+    if curl -fsS --max-time 5 -o /dev/null "http://$bind:${port:-5480}/health" 2> /dev/null; then
+        ok "web app answers at http://$bind:${port:-5480}"
+    else
+        bad "web app does not answer at http://$bind:${port:-5480}" "./openupscale.sh logs api"
+    fi
+}
+
+cmd_doctor() {
+    # Set by scripts/checks.sh.
+    : "${model_store:?}" "${problems:?}" "${warnings:?}"
+    check_tools
+    check_nvenc
+    check_docker "$([[ -f $ROOT/.env ]] && echo web)"
+    # The web app has its own card, saved in .env; check that one unless another was asked for.
+    local card=${gpu:?} saved=""
+    [[ ! -f $ROOT/.env ]] || saved=$(env_value WORKER_GPU)
+    [[ -n ${gpu_given:-} || -n ${OPENUPSCALE_GPU:-} || ! $saved =~ ^[0-9]+$ ]] || card=$saved
+    check_gpu "$card"
+    check_images
+    check_weights
+    check_disk "the output folder" "${out_dir:?}"
+    check_disk "the model store" "$model_store"
+    local docker_root
+    docker_root=$(docker info --format '{{.DockerRootDir}}' 2> /dev/null) && [[ -d $docker_root ]] \
+        && check_disk "Docker's storage" "$docker_root"
+    check_app
+    echo
+    if ((problems)); then
+        echo "$problems problem(s), $warnings warning(s). Fix the FAIL lines, then run doctor again."
+        return 1
+    fi
+    echo "Ready. $warnings warning(s)."
+}
