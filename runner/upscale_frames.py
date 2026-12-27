@@ -60,6 +60,8 @@ class Job:
     profile: bool = False
     # Write FFV1 with the pictures the encoder would get, to compare two runs exactly.
     lossless: bool = False
+    # Pictures per call of the model. Larger is not always faster: measure first.
+    batch: int = 1
 
 
 @dataclass(frozen=True)
@@ -262,14 +264,31 @@ def read_batches(job: Job, watch: Stopwatch) -> Generator[Batch]:
         # Decode several frames at once as well as several slices. The frames themselves do not change.
         video.codec_context.thread_type = "AUTO"
         rate = video.average_rate or Fraction(30000, 1001)
+        pictures: list[np.ndarray] = []
+        times: list[int] = []
+
+        def batch() -> Batch:
+            whole = Batch(np.stack(pictures), times.copy(), rate, video.time_base)
+            pictures.clear()
+            times.clear()
+            watch.lap("colour_in")
+            return whole
+
         for frame, pts in in_order(reader.decode(video)):
             watch.lap("decode")
             rgb = to_rgb.reformat(frame, format="rgb24", src_colorspace=MATRICES[job.matrix])
-            batch = Batch(rgb.to_ndarray()[None], [pts], rate, frame.time_base)
+            picture = rgb.to_ndarray()
             watch.lap("colour_in")
-            yield batch
-            watch.lap("wait")
+            # Pictures of one batch have one size; a file may change size part way.
+            if pictures and (len(pictures) == job.batch or pictures[0].shape != picture.shape):
+                yield batch()
+                watch.lap("wait")
             watch.start(1)
+            pictures.append(picture)
+            times.append(pts)
+        watch.lap("decode")
+        if pictures:
+            yield batch()
 
 
 def write_batches(job: Job, watch: Stopwatch, finished: Iterator[Finished]) -> None:
@@ -357,6 +376,9 @@ def main() -> int:
     )
     parser.add_argument("--device", default="cuda", help="cpu works for Spandrel engines, slowly")
     parser.add_argument(
+        "--batch", type=int, choices=range(1, 17), default=1, help="pictures per call of the model"
+    )
+    parser.add_argument(
         "--profile", action="store_true", help="time each GPU stage on its own (slower)"
     )
     parser.add_argument(
@@ -378,6 +400,7 @@ def main() -> int:
                 device=args.device,
                 profile=args.profile,
                 lossless=args.lossless,
+                batch=args.batch,
             )
         )
     except (OSError, RuntimeError, TypeError, av.FFmpegError):

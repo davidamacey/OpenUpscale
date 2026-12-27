@@ -43,6 +43,11 @@ def probe(path: Path, entries: str, stream: str = "v:0") -> list[str]:
     return subprocess.run(command, check=True, capture_output=True, text=True).stdout.split()
 
 
+def packets(path: Path) -> list[tuple[int | None, bytes]]:
+    with av.open(str(path)) as reader:
+        return [(packet.pts, bytes(packet)) for packet in reader.demux(video=0)]
+
+
 def upscale(tmp_path: Path, source: Path) -> Path:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
@@ -104,6 +109,23 @@ def test_lossless_keeps_the_exact_pictures(tmp_path: Path) -> None:
         written = [frame.to_ndarray() for frame in reader.decode(video=0)]
     assert len(written) == 25
     np.testing.assert_array_equal(written, expected)
+
+
+def test_batches_give_the_same_file_and_keep_the_last_frames(tmp_path: Path, monkeypatch) -> None:
+    sizes = []
+
+    class Recorder(runner.Copy):
+        def __call__(self, rgb, lap):
+            sizes.append(len(rgb))
+            return super().__call__(rgb, lap)
+
+    monkeypatch.setattr(runner, "make_engine", lambda *_: Recorder())
+    source = source_clip(tmp_path / "a.mkv", "-c:v", "ffv1")
+    one, four = tmp_path / "one.mkv", tmp_path / "four.mkv"
+    run_copy(source, one, lossless=True)
+    run_copy(source, four, lossless=True, batch=4)
+    assert sizes == [1] * 25 + [4] * 6 + [1]
+    assert packets(four) == packets(one)
 
 
 def test_stage_times_add_up_to_the_whole_run(tmp_path: Path) -> None:
