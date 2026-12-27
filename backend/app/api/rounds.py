@@ -79,6 +79,6 @@ def profile_list(db: Db) -> list[schemas.Profile]:
 
 @router.put("/profiles/{source_kind}")
 def put_profile(
-    source_kind: schemas.SourceKind, request: schemas.ProfileRequest, db: Db
+    source_kind: schemas.SourceKind, request: schemas.ProfileRequest, db: Db, settings: Config
 ) -> schemas.Profile:
-    return results.set_profile(db, source_kind, request)
+    return results.set_profile(db, settings, source_kind, request)

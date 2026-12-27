@@ -8,6 +8,7 @@ from statistics import median
 from sqlalchemy.orm import Session
 
 from app import schemas
+from app.config import Settings
 from app.repositories import grades, rounds, state
 from app.services import engines, grading
 from app.services.errors import Invalid, NotFound
@@ -56,9 +57,9 @@ def profiles(session: Session) -> list[schemas.Profile]:
 
 
 def set_profile(
-    session: Session, source_kind: str, request: schemas.ProfileRequest
+    session: Session, settings: Settings, source_kind: str, request: schemas.ProfileRequest
 ) -> schemas.Profile:
-    engines.require_known(request.engine)
+    engines.require_known(settings, request.engine)
     round_key = None
     if request.round_id:
         found = rounds.key_of(session, request.round_id)

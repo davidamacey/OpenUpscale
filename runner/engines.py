@@ -14,15 +14,19 @@ from checked import Checked
 from weights import (
     ALL,
     FULL_STAGES,
+    OWN,
     SPANDREL_WEIGHTS,
     first_stages,
+    load_described,
     load_model,
     lower_precision,
+    own_file,
     replace_first_stages,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from pathlib import Path
 
     from job import EngineOptions
 
@@ -109,6 +113,24 @@ class NvidiaVsr:
         return torch.from_dlpack(made.image).clone()[None]
 
 
+class Own:
+    """A model that the owner added: in full precision, since nobody has measured what less does to it."""
+
+    route = "torch-fp32"
+
+    def __init__(self, weights: Path) -> None:
+        torch.backends.cudnn.allow_tf32 = False
+        model = load_described(weights)
+        if (model.input_channels, model.output_channels) != (3, 3):
+            raise TypeError("it does not turn a colour picture into a colour picture")
+        self.model = model.to("cuda")
+        self.scale: int = model.scale
+        self.architecture: str = model.architecture.name
+
+    def __call__(self, rgb: Any) -> Any:
+        return self.model(rgb.contiguous())
+
+
 def spandrel_engine(name: str, options: EngineOptions, width: int, height: int) -> Engine:
     """The model in the fastest runtime whose pictures match those of the model in full precision."""
     # Full precision has to mean that: by default cuDNN shortens its inputs to 10 bits on these cards.
@@ -160,4 +182,6 @@ def make_engine(name: str, options: EngineOptions, width: int, height: int) -> E
         return Plain()
     if name in VSR_QUALITY:
         return NvidiaVsr(VSR_QUALITY[name], width, height)
+    if OWN.fullmatch(name):
+        return Own(own_file(options.models, name))
     return spandrel_engine(name, options, width, height)

@@ -74,7 +74,9 @@ def _wire(
     else:
         engine, basis = _suggested(row.source_kind), "suggested"
     written = schemas.OutputSettings.model_validate(row.output_settings)
-    name = offered[engine].name
+    # An own model can be deleted from the store.
+    used = offered.get(engine)
+    name = used.name if used else "A model that is gone"
     codec = options.CODECS[written.codec][0]
     container = options.CONTAINERS[written.container][0]
     shape = "" if row.aspect == "source" else f" in {row.aspect}"
@@ -93,7 +95,7 @@ def _wire(
         uses=engine,
         basis=basis,
         basis_label=BASIS[basis],
-        installed=offered[engine].installed,
+        installed=used is not None and used.installed,
         summary=f"{name} to {row.height}p{shape}{cleaned}, {codec} in {container}",
         roots=[] if own else list(row.roots),
     )
@@ -129,7 +131,7 @@ def get(session: Session, settings: Settings, preset_id: str) -> schemas.Preset:
 
 def _save(session: Session, settings: Settings, row: Preset) -> schemas.Preset:
     if row.engine:
-        engines.require_known(row.engine)
+        engines.require_known(settings, row.engine)
     try:
         session.commit()
     except IntegrityError as error:

@@ -29,7 +29,7 @@ from measure import Progress, Stopwatch
 from on_cpu import OnCpu
 from overlap import run_overlapped
 
-from weights import SEEDVR_WEIGHTS
+from weights import OWN, SEEDVR_WEIGHTS
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterator
@@ -260,6 +260,12 @@ def even(text: str) -> int:
     return value
 
 
+def engine(text: str) -> str:
+    if text not in (*ENGINES, *ALIASES) and not OWN.fullmatch(text):
+        raise argparse.ArgumentTypeError(f"unknown engine: {text}")
+    return text
+
+
 def quality(text: str) -> str:
     if text not in QUALITY["hevc_nvenc"] and not text.isdecimal():
         raise argparse.ArgumentTypeError(f"{text} is not smaller, balanced, best or a number")
@@ -283,7 +289,8 @@ def read_jobs(args: argparse.Namespace) -> list[Job]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--engine", choices=(*ENGINES, *ALIASES), required=True)
+    parser.add_argument("--engine", type=engine, required=True,
+                        help=f"{', '.join(ENGINES)}, or the id of an own model")  # fmt: skip
     parser.add_argument("--input", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--width", type=even, help="of the finished picture")
