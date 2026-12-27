@@ -38,6 +38,8 @@ SPANDREL_WEIGHTS = {
     "general": "realesr-general-x4v3.pth",
 }
 VSR_QUALITY = {"vsr": "HIGH", "vsr-ultra": "ULTRA"}
+ENCODER = ("libx264", {"crf": "10", "preset": "veryfast"})
+LOSSLESS = ("ffv1", {})
 ENGINES = ("copy", *SPANDREL_WEIGHTS, *VSR_QUALITY)
 
 
@@ -51,6 +53,8 @@ class Job:
     device: str = "cuda"
     # Wait for the GPU after every stage, so that each stage's time is its own. Slower.
     profile: bool = False
+    # Write FFV1 with the pictures the encoder would get, to compare two runs exactly.
+    lossless: bool = False
 
 
 class Engine(Protocol):
@@ -180,9 +184,8 @@ def upscale(job: Job) -> dict:
     with av.open(str(job.source)) as reader, av.open(str(job.target), "w") as writer:
         video = reader.streams.video[0]
         rate = video.average_rate or Fraction(30000, 1001)
-        stream = writer.add_stream(
-            "libx264", rate=rate, options={"crf": "10", "preset": "veryfast"}
-        )
+        codec, options = LOSSLESS if job.lossless else ENCODER
+        stream = writer.add_stream(codec, rate=rate, options=options)
         stream.codec_context.pix_fmt = "yuv420p"
         stream.codec_context.time_base = video.time_base
         # 1 is BT.709, 6 is BT.601 (SMPTE 170M), as numbered by the video standards.
@@ -238,6 +241,9 @@ def main() -> int:
     parser.add_argument(
         "--profile", action="store_true", help="time each GPU stage on its own (slower)"
     )
+    parser.add_argument(
+        "--lossless", action="store_true", help="write FFV1, to compare pictures exactly"
+    )
     args = parser.parse_args()
     logging.basicConfig(format="%(levelname)s: %(message)s", level=logging.INFO)
     try:
@@ -250,6 +256,7 @@ def main() -> int:
                 matrix=args.matrix,
                 device=args.device,
                 profile=args.profile,
+                lossless=args.lossless,
             )
         )
     except (OSError, RuntimeError, TypeError, av.FFmpegError):

@@ -7,6 +7,7 @@ import sys
 import time
 from pathlib import Path
 
+import av
 import numpy as np
 import pytest
 
@@ -85,6 +86,24 @@ def test_avi_with_b_frames_plays_in_order(tmp_path: Path) -> None:
     assert len(times) == report["frames"] > 20
     gaps = [b - a for a, b in itertools.pairwise(times)]
     assert gaps == pytest.approx([0.04] * len(gaps), abs=0.002)
+
+
+def test_lossless_keeps_the_exact_pictures(tmp_path: Path) -> None:
+    source = source_clip(tmp_path / "a.mkv", "-pix_fmt", "yuv420p", "-c:v", "ffv1")
+    target = tmp_path / "out.mkv"
+    run_copy(source, target, lossless=True)
+    assert probe(target, "stream=codec_name,pix_fmt") == ["ffv1", "yuv420p"]
+    # What the runner should do to each picture, done here directly: to RGB and back.
+    expected = []
+    with av.open(str(source)) as reader:
+        for frame in reader.decode(video=0):
+            rgb = frame.reformat(format="rgb24", src_colorspace="itu601").to_ndarray()
+            back = av.VideoFrame.from_ndarray(rgb, format="rgb24")
+            expected.append(back.reformat(format="yuv420p", dst_colorspace="itu601").to_ndarray())
+    with av.open(str(target)) as reader:
+        written = [frame.to_ndarray() for frame in reader.decode(video=0)]
+    assert len(written) == 25
+    np.testing.assert_array_equal(written, expected)
 
 
 def test_stage_times_add_up_to_the_whole_run(tmp_path: Path) -> None:
