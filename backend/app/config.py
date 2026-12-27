@@ -1,32 +1,101 @@
-"""Settings read from the environment. Defaults are the paths inside the containers."""
+"""Settings from the environment, and secrets from the files that Compose mounts in /run/secrets.
+
+A secret's file has the name of its field. Values are checked when a process starts, and a refused
+one is named without its value.
+https://docs.pydantic.dev/latest/concepts/pydantic_settings/#secrets
+"""
 
 from __future__ import annotations
 
-import os
-from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Self
 
+from pydantic import AliasChoices, Field, SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
 MEDIA_ROOT_NAMES = ("tv", "movies", "home", "pictures")
+SECRETS_DIR = Path("/run/secrets")
+MIN_GATE_SECRET = 32
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-@dataclass(frozen=True)
-class Settings:
-    database_url: str
-    broker_url: str
-    repo_root: Path
-    media_dir: Path
-    output_dir: Path
-    work_dir: Path
-    model_store_dir: Path
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        frozen=True,
+        env_ignore_empty=True,
+        extra="ignore",
+        hide_input_in_errors=True,
+        populate_by_name=True,
+    )
+
+    # Set for a run without Compose; otherwise the address is made of the parts below.
+    database_url: str = Field(default="", repr=False)
+    postgres_host: str = "postgres"
+    postgres_port: int = Field(default=5432, ge=1, le=65535)
+    postgres_db: str = "openupscale"
+    postgres_user: str = "openupscale"
+    db_password: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("db_password", "postgres_password")
+    )
+    # Connections each process may hold, and how long a request waits for one.
+    db_pool_size: int = Field(default=5, ge=1, le=50)
+    db_pool_timeout_s: float = Field(default=5, gt=0, le=30)
+    db_statement_timeout_ms: int = Field(default=10_000, ge=100, le=600_000)
+
+    broker_url: str = Field(
+        default="redis://redis:6379/0",
+        validation_alias=AliasChoices("broker_url", "celery_broker_url"),
+    )
+    # Sessions and sign-in attempts: a database of their own beside the queue.
+    session_redis_url: str = "redis://redis:6379/1"
+
+    repo_root: Path = Field(
+        default=_REPO_ROOT, validation_alias=AliasChoices("repo_root", "openupscale_root")
+    )
+    media_dir: Path = Path("/media")
+    output_dir: Path = Path("/output")
+    work_dir: Path = Path("/work")
+    model_store_dir: Path = Path("/models")
+
     plex_url: str = ""
-    # Never in a repr, so it cannot reach a log with the settings.
-    plex_token: str = field(default="", repr=False)
+    plex_token: SecretStr = SecretStr("")
     ai_grade: bool = True
     # Compares faces on this machine; off until the owner turns it on.
     ai_grade_faces: bool = False
+
+    # Sign-in is on while this secret exists (scripts/set_passphrase.sh).
+    household_passphrase_argon2: SecretStr | None = Field(default=None, min_length=1)
+    session_max_age_s: int = Field(default=2_592_000, ge=60)
+    # Set by docker-compose.gate.yaml only: a gate in front signs people in.
+    gate_secret_file: Path | None = None
+    sign_out_url: str = ""
+
+    @model_validator(mode="after")
+    def _gate_secret_is_usable(self) -> Self:
+        if self.gate_secret_file and len(self.gate_secret() or "") < MIN_GATE_SECRET:
+            raise ValueError(f"the gate secret needs at least {MIN_GATE_SECRET} characters")
+        return self
+
+    def gate_secret(self) -> str | None:
+        if self.gate_secret_file is None:
+            return None
+        try:
+            return self.gate_secret_file.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError) as error:
+            raise ValueError(f"cannot read the gate secret ({type(error).__name__})") from None
+
+    def sqlalchemy_url(self) -> str:
+        if self.database_url:
+            return self.database_url
+        return URL.create(
+            "postgresql+psycopg",
+            username=self.postgres_user,
+            password=self.db_password.get_secret_value() if self.db_password else None,
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        ).render_as_string(hide_password=False)
 
     @property
     def openupscale(self) -> Path:
@@ -38,36 +107,5 @@ class Settings:
         return {name: path for name, path in found.items() if path.is_dir()}
 
 
-def _switch(name: str, default: bool) -> bool:
-    value = os.environ.get(name, "").strip().lower()
-    return value in ("on", "true", "yes", "1") if value else default
-
-
-def _database_url() -> str:
-    if url := os.environ.get("DATABASE_URL"):
-        return url
-    return URL.create(
-        "postgresql+psycopg",
-        username=os.environ.get("POSTGRES_USER", "openupscale"),
-        password=os.environ.get("POSTGRES_PASSWORD"),
-        host=os.environ.get("POSTGRES_HOST", "postgres"),
-        port=int(os.environ.get("POSTGRES_PORT", "5432")),
-        database=os.environ.get("POSTGRES_DB", "openupscale"),
-    ).render_as_string(hide_password=False)
-
-
-def load_settings() -> Settings:
-    env = os.environ
-    return Settings(
-        database_url=_database_url(),
-        broker_url=env.get("CELERY_BROKER_URL", "redis://redis:6379/0"),
-        repo_root=Path(env.get("OPENUPSCALE_ROOT", _REPO_ROOT)),
-        media_dir=Path(env.get("MEDIA_DIR", "/media")),
-        output_dir=Path(env.get("OUTPUT_DIR", "/output")),
-        work_dir=Path(env.get("WORK_DIR", "/work")),
-        model_store_dir=Path(env.get("MODEL_STORE_DIR", "/models")),
-        plex_url=env.get("PLEX_URL", ""),
-        plex_token=env.get("PLEX_TOKEN", ""),
-        ai_grade=_switch("AI_GRADE", True),
-        ai_grade_faces=_switch("AI_GRADE_FACES", False),
-    )
+def load_settings(secrets_dir: Path = SECRETS_DIR) -> Settings:
+    return Settings(_secrets_dir=secrets_dir if secrets_dir.is_dir() else None)

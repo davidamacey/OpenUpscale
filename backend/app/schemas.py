@@ -6,7 +6,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
+
+MAX_PASSPHRASE_CHARS = 200
 
 SourceKind = Literal[
     "live-action", "film", "interlaced", "black-and-white", "animation", "home-video"
@@ -35,6 +37,18 @@ GradeMetric = Literal[
 class Page[T](BaseModel):
     items: list[T]
     next_cursor: str | None = None
+
+
+class Session(BaseModel):
+    """How this machine is protected, and whether this browser may use it."""
+
+    mode: Literal["open", "passphrase", "gate"]
+    signed_in: bool
+    sign_out_url: str | None = None
+
+
+class SignInRequest(BaseModel):
+    passphrase: SecretStr = Field(max_length=MAX_PASSPHRASE_CHARS)
 
 
 class Gpu(BaseModel):
