@@ -35,7 +35,10 @@ def _household(request: Request) -> Household | None:
     return request.app.state.household
 
 
-Db = Annotated[Session, Depends(_session)]
+# "function": closed when the handler returns. By default it stays open until the answer has been sent, so
+# every playing video would hold a connection.
+# https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/#early-exit-and-scope
+Db = Annotated[Session, Depends(_session, scope="function")]
 Config = Annotated[Settings, Depends(_settings)]
 Queue = Annotated[Dispatcher, Depends(_dispatcher)]
 Plex = Annotated[PlexLibrary, Depends(_plex)]

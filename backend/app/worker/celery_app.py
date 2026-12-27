@@ -13,7 +13,7 @@ def make_celery(broker_url: str) -> Celery:
         task_routes={name: {"queue": queue} for name, queue in TASK_QUEUES.items()},
         task_ignore_result=True,
         # Acknowledge on start: hours-long tasks would otherwise be redelivered while running.
-        # A killed worker's work is found in the database and queued again when it starts.
+        # A killed worker's work is found in the database and queued again (recover.py).
         task_acks_late=False,
         worker_prefetch_multiplier=1,
         broker_connection_retry_on_startup=True,

@@ -27,7 +27,7 @@ def passes(held_out_clips: int, held_out_wins: int, severe: int) -> bool:
 
 def listing(session: Session) -> list[schemas.Result]:
     graded = defaultdict(list)
-    for row in grades.judged(session, grading.CURRENT_VERSION):
+    for row in grades.graded(session, grading.CURRENT_VERSION):
         if row.grade is not None:
             graded[row.source_kind, row.engine].append(row)
     return [

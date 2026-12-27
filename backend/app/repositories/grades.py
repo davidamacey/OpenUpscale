@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, select, update
+from sqlalchemy import Select, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Clip, Output, OutputGrade, Round
@@ -13,20 +14,35 @@ from app.models import Clip, Output, OutputGrade, Round
 MAX_JUDGED = 20_000
 
 
-def claim(session: Session, public_id: UUID) -> bool:
+def claim(session: Session, public_id: UUID, now: datetime) -> bool:
     """Compare-and-set, so a task delivered twice grades once. Index: uq_rounds_public_id."""
     result = session.execute(
         update(Round)
         .where(Round.public_id == public_id, Round.grade_status == "queued")
-        .values(grade_status="running")
+        .values(grade_status="running", heartbeat_at=now)
+    )
+    return result.rowcount == 1
+
+
+def renew(session: Session, round_key: int, now: datetime) -> bool:
+    """Say that the round is still being graded. Index: pk_rounds."""
+    result = session.execute(
+        update(Round)
+        .where(Round.id == round_key, Round.grade_status == "running")
+        .values(heartbeat_at=now)
     )
     return result.rowcount == 1
 
 
 def finish(session: Session, round_key: int, status: str, grades: list[OutputGrade]) -> None:
-    """Index: pk_rounds."""
-    session.add_all(grades)
-    session.execute(update(Round).where(Round.id == round_key).values(grade_status=status))
+    """Does nothing when it is already finished, so it can be repeated. Index: pk_rounds."""
+    result = session.execute(
+        update(Round)
+        .where(Round.id == round_key, Round.grade_status == "running")
+        .values(grade_status=status, heartbeat_at=None)
+    )
+    if result.rowcount == 1:
+        session.add_all(grades)
 
 
 def waiting_ids(session: Session) -> list[UUID]:
@@ -35,11 +51,19 @@ def waiting_ids(session: Session) -> list[UUID]:
     return list(session.scalars(query))
 
 
-def requeue_running(session: Session) -> None:
-    """Index: ix_rounds_grade_status_id."""
-    session.execute(
-        update(Round).where(Round.grade_status == "running").values(grade_status="queued")
+def requeue_stale(session: Session, stale_before: datetime) -> list[UUID]:
+    """Queue again what nobody works on any more. Index: ix_rounds_grade_status_id."""
+    query = (
+        update(Round)
+        .where(
+            Round.grade_status == "running",
+            or_(Round.heartbeat_at.is_(None), Round.heartbeat_at < stale_before),
+        )
+        .values(grade_status="queued", heartbeat_at=None)
+        .returning(Round.public_id)
+        .execution_options(synchronize_session=False)
     )
+    return list(session.scalars(query))
 
 
 def of_round_query(round_key: int) -> Select:
@@ -89,3 +113,15 @@ def judged_query(version: str) -> Select:
 
 def judged(session: Session, version: str) -> list:
     return list(session.execute(judged_query(version)))
+
+
+def graded_query(version: str) -> Select:
+    """Grades and flags only, of the same outputs as judged_query and by the same indexes: the
+    measurements are most of a row and the results do not show them."""
+    return judged_query(version).with_only_columns(
+        Round.source_kind, Output.engine, OutputGrade.grade, OutputGrade.flags
+    )
+
+
+def graded(session: Session, version: str) -> list:
+    return list(session.execute(graded_query(version)))

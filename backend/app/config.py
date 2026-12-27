@@ -86,6 +86,10 @@ class Settings(BaseSettings):
     # Compares faces on this machine; off until the owner turns it on.
     ai_grade_faces: bool = False
 
+    # Empty: the page opens under any name. Otherwise only under these (upscale.example.org,*.example.net) and
+    # under addresses and names of a home network.
+    allowed_hosts: str = ""
+
     # Sign-in is on while this secret exists (scripts/set_passphrase.sh).
     household_passphrase_argon2: SecretStr | None = Field(default=None, min_length=1)
     session_max_age_s: int = Field(default=2_592_000, ge=60)
@@ -130,6 +134,9 @@ class Settings(BaseSettings):
             port=self.postgres_port,
             database=self.postgres_db,
         ).render_as_string(hide_password=False)
+
+    def allowed_host_names(self) -> list[str]:
+        return [name.strip() for name in self.allowed_hosts.split(",") if name.strip()]
 
     @property
     def openupscale(self) -> Path:

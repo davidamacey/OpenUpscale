@@ -12,7 +12,15 @@ router = APIRouter(tags=["system"])
 
 
 @router.get("/health")
-def health() -> dict[str, str]:
+async def health() -> dict[str, str]:
+    """The process answers. Not in a thread, so it does when every thread is busy."""
+    return {"status": "ok"}
+
+
+@router.get("/ready")
+def ready(db: Db) -> dict[str, str]:
+    """The database answers too; 503 when it does not."""
+    system.check_database(db)
     return {"status": "ok"}
 
 

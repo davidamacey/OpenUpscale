@@ -23,6 +23,10 @@ GPU_WORKER = "gpu"
 ONLINE_WITHIN = timedelta(seconds=60)
 
 
+def check_database(session: Session) -> None:
+    state.ping(session)
+
+
 def report(session: Session, settings: Settings, plex: Status) -> schemas.System:
     worker = state.worker(session, GPU_WORKER)
     online = worker is not None and utcnow() - aware(worker.seen_at) < ONLINE_WITHIN

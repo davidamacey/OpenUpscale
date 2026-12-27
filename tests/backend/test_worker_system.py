@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from app.models import utcnow
 from app.repositories import jobs as jobs_repo
+from app.repositories import state
 from app.worker import heartbeat, maintenance, recover
 
 
@@ -57,12 +59,13 @@ def test_a_background_action_is_queued_once_and_reports(client, context, queue, 
 def test_restart_queues_interrupted_work_again(client, context, queue):
     job = client.post(
         "/api/jobs", json={"root": "tv", "path": "Show/one.mkv", "engine": "lanczos"}
-    ).json()[0]
+    ).json()["jobs"][0]
     client.post("/api/system/smoke")
     with context.sessions.begin() as session:
-        assert jobs_repo.claim(session, UUID(job["id"]))
+        assert jobs_repo.claim(session, UUID(job["id"]), utcnow())
+        assert state.claim_task(session, "smoke", utcnow())
     queue.sent.clear()
-    recover.gpu(context, queue)
+    recover.gpu(context, queue, utcnow())
     assert queue.sent == [("upscale_job", UUID(job["id"]))]
     assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "queued"
     assert client.get("/api/system/smoke").json()["status"] == "failed"

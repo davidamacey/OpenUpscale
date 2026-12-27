@@ -8,41 +8,14 @@ import time
 from pathlib import Path
 from uuid import UUID
 
-import pytest
-from app.worker import process, upscale
-from app.worker.context import Context
-
-# Stands in for openupscale.sh: writes into -o like the real one, then does what MODE says.
-FAKE = """#!/bin/bash
-set -e
-while (($#)); do [[ $1 == -o ]] && out=$2; [[ $1 == upscale ]] && src=$2; shift; done
-name=$(basename "$src")
-echo half > "$out/${name%.*}.1080p.mkv"
-if [[ -f MODE_DIR/hang ]]; then
-    sleep 60 &
-    echo $! > MODE_DIR/child
-    wait
-fi
-[[ ! -f MODE_DIR/fail ]] || exit 3
-"""
+from app.worker import lease, process, upscale
 
 
-@pytest.fixture
-def fake(context, tmp_path) -> tuple[Context, Path]:
-    repo = tmp_path / "fake"
-    (repo / "models").mkdir(parents=True)
-    (repo / "models/manifest.tsv").write_text("")
-    script = repo / "openupscale.sh"
-    script.write_text(FAKE.replace("MODE_DIR", str(repo)))
-    script.chmod(0o755)
-    return Context(context.settings.model_copy(update={"repo_root": repo}), context.sessions), repo
-
-
-def submit(client, path: str = "Show/one.mkv") -> dict:
-    body = {"root": "tv", "path": path, "engine": "lanczos"}
+def submit(client, path: str = "Show/one.mkv", **choices) -> dict:
+    body = {"root": "tv", "path": path, "engine": "lanczos", **choices}
     answer = client.post("/api/jobs", json=body)
     assert answer.status_code == 200, answer.text
-    return answer.json()[0]
+    return answer.json()["jobs"][0]
 
 
 def published(context) -> list[Path]:
@@ -78,7 +51,7 @@ def test_failed_job_publishes_nothing(client, fake):
 
 def test_cancelling_a_running_job_stops_it_and_publishes_nothing(client, fake, monkeypatch):
     context, repo = fake
-    monkeypatch.setattr(upscale, "CHECK_EVERY_S", 0.1)
+    monkeypatch.setattr(lease, "RENEW_EVERY_S", 0.1)
     monkeypatch.setattr(process, "KILL_GRACE_S", 2)
     (repo / "hang").touch()
     job = submit(client)
@@ -130,14 +103,32 @@ def test_the_same_video_is_not_queued_twice_and_stems_do_not_collide(client, que
     assert submit(client)["id"] == first["id"]
     assert len(queue.sent) == 1
     both = client.post("/api/jobs", json={"root": "tv", "path": "Show", "engine": "lanczos"})
-    assert len({job["id"] for job in both.json()}) == 3
+    assert len({job["id"] for job in both.json()["jobs"]}) == 3
     with client.app.state.sessions() as session:
         from app.repositories import jobs as repo
 
-        targets = {repo.get(session, UUID(job["id"])).target for job in both.json()}
+        targets = {repo.get(session, UUID(job["id"])).target for job in both.json()["jobs"]}
     assert "tv/Show/one.mkv.1080p.lanczos.mkv" in targets
     assert "tv/Show/one.mp4.1080p.lanczos.mkv" in targets
     assert "tv/Show/two.1080p.lanczos.mkv" in targets
+
+
+def test_another_motion_setting_is_another_file(client, fake):
+    context, _ = fake
+    first = submit(client)
+    upscale.run_job(context, UUID(first["id"]))
+    second = submit(client, motion="bob")
+    assert (second["id"] != first["id"], second["motion"]) == (True, "bob")
+    upscale.run_job(context, UUID(second["id"]))
+    done = client.get(f"/api/jobs/{second['id']}").json()
+    assert (done["status"], done["output"]) == ("done", "tv/Show/one.1080p.lanczos.bob.mkv")
+    assert "skip" not in done["log"]
+    assert len(published(context)) == 2
+
+
+def test_an_engine_that_prints_nul_leaves_a_log_that_can_be_stored(tmp_path):
+    done = process.run(["printf", r"before\0after"], timeout_s=10)
+    assert (done.ok, done.log) == (True, "beforeafter")
 
 
 def test_job_pages_go_newest_first(client):

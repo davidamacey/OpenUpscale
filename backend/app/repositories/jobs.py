@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, select, update
+from sqlalchemy import Select, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Job
@@ -22,11 +23,6 @@ def get(session: Session, public_id: UUID, *, lock: bool = False) -> Job | None:
     if lock:
         query = query.with_for_update()
     return session.scalar(query.execution_options(populate_existing=True))
-
-
-def status(session: Session, public_id: UUID) -> str | None:
-    """Index: uq_jobs_public_id."""
-    return session.scalar(select(Job.status).where(Job.public_id == public_id))
 
 
 def live_by_targets(session: Session, targets: list[str]) -> dict[str, Job]:
@@ -49,12 +45,22 @@ def page(session: Session, cursor: UUID | None, limit: int) -> list[Job]:
     return list(session.scalars(page_query(cursor, limit)))
 
 
-def claim(session: Session, public_id: UUID) -> bool:
+def claim(session: Session, public_id: UUID, now: datetime) -> bool:
     """Compare-and-set, so a cancelled or repeated task does nothing. Index: uq_jobs_public_id."""
     result = session.execute(
         update(Job)
         .where(Job.public_id == public_id, Job.status == "queued")
-        .values(status="running")
+        .values(status="running", heartbeat_at=now)
+    )
+    return result.rowcount == 1
+
+
+def renew(session: Session, public_id: UUID, now: datetime) -> bool:
+    """Say that the job is still being worked on. False when it was cancelled. Index: uq_jobs_public_id."""
+    result = session.execute(
+        update(Job)
+        .where(Job.public_id == public_id, Job.status == "running")
+        .values(heartbeat_at=now)
     )
     return result.rowcount == 1
 
@@ -63,9 +69,19 @@ def set_log(session: Session, public_id: UUID, log: str) -> None:
     session.execute(update(Job).where(Job.public_id == public_id).values(log=log))
 
 
-def requeue_running(session: Session) -> None:
-    """Index: ix_jobs_status_id."""
-    session.execute(update(Job).where(Job.status == "running").values(status="queued"))
+def requeue_stale(session: Session, stale_before: datetime) -> list[UUID]:
+    """Queue again what nobody works on any more. Index: ix_jobs_status_id."""
+    query = (
+        update(Job)
+        .where(
+            Job.status == "running",
+            or_(Job.heartbeat_at.is_(None), Job.heartbeat_at < stale_before),
+        )
+        .values(status="queued", heartbeat_at=None)
+        .returning(Job.public_id)
+        .execution_options(synchronize_session=False)
+    )
+    return list(session.scalars(query))
 
 
 def queued_ids(session: Session) -> list[UUID]:

@@ -35,6 +35,11 @@ def get_round(round_id: UUID, db: Db) -> schemas.Round:
     return rounds.get(db, round_id)
 
 
+@router.post("/rounds/{round_id}/cancel")
+def cancel_round(round_id: UUID, db: Db) -> schemas.Round:
+    return rounds.cancel(db, round_id)
+
+
 @router.put("/rounds/{round_id}/scores")
 def put_scores(round_id: UUID, scores: schemas.Scores, db: Db) -> schemas.Round:
     return rounds.score(db, round_id, scores)

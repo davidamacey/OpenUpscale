@@ -54,8 +54,9 @@ def download() -> None:
 
 @worker_ready.connect
 def on_ready(**_: object) -> None:
+    # Celery only logs an error raised here, so whatever can fail runs in a thread that tries again.
     if os.environ.get("WORKER_ROLE") == "download":
-        recover.downloader(context())
+        recover.start(context(), CeleryDispatcher(app), recover.downloader)
         return
     heartbeat.start(context())
-    recover.gpu(context(), CeleryDispatcher(app))
+    recover.start(context(), CeleryDispatcher(app), recover.gpu)
