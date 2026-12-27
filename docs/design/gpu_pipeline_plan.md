@@ -1,7 +1,8 @@
 # GPU pipeline plan: fast and accurate, for every model
 
 Written 2026-12-26/27. Replaces the order in [pipeline_speed_plan.md](pipeline_speed_plan.md) (section 10 says what
-of it still holds) and carries out [fast_pipeline_brief.md](fast_pipeline_brief.md). Nothing here is built yet.
+of it still holds) and carries out [fast_pipeline_brief.md](fast_pipeline_brief.md). Packages 0, 1 and 2 are built;
+section 16 says what building them showed, and where it differs from the text below it wins.
 
 **How to read the numbers.** "Measured" means run on card 0 (RTX A6000) for this plan, in throwaway containers from
 `openupscale-runner:local`, on the 787-frame 640x480 XviD clip `results/speed/clip.avi`. The host load was 170 to
@@ -394,3 +395,41 @@ The factors overlap; do not multiply them.
 - The lean TensorRT runtime; NVDEC's own deinterlacer; `bwdif` and `fieldmatch` cost against a 150 fps model.
 - Rust: no measurement of Python's share exists yet; the verdict rests on the probe, trtvideo's log and the state
   of the crates.
+
+## 16. What building packages 0 to 2 showed
+
+Measured on card 0 (RTX A6000) on the clip of section 2, with `scripts/bench.py`, load 25 to 50.
+
+**The check itself was loose.** cuDNN and TensorRT both shorten "FP32" inputs to 10 bits (TF32) unless told not to.
+The reference now runs with `allow_tf32 = False`, and engines are built without `BuilderFlag.TF32`. All numbers in
+section 2 were taken against a reference that was itself rounded, some on generated pictures.
+
+**Why TensorRT was wrong.** It was not a fault in the export: TensorRT in strict FP32 matches PyTorch (`general`
+139 dB, largest difference 1). It is rounding. The compact and RRDBNet models enlarge an error made in their first
+layers until single pixels are off by 5 or more; the same error in the last half of `general` never exceeds 0.4.
+PyTorch in FP16 fails the check for the same reason; TensorRT is worse because it also adds up each convolution's
+products in FP16. The largest difference of 150 for `x2plus` in section 2 did not come back on real pictures at the
+default build level (4 to 6).
+
+| Model | Cure | Route | Fails when |
+| --- | --- | --- | --- |
+| `span` | none needed | TensorRT FP16 | - |
+| `anime` | first 2 stages in FP32 | TensorRT | all in FP16: 5 of 255 |
+| `general` | first 28 of 67 stages in FP32 | TensorRT | 20 stages: 5; all in FP16 in PyTorch also fails |
+| `x2plus` | first convolution and first block in FP32 | PyTorch, `channels_last` | TensorRT with 2, 3 or 4 stages: 5 to 6, and at best a third faster |
+| `x4plus` | first convolution and 11 blocks in FP32 | PyTorch, `channels_last` | TensorRT with 14 stages: 12 of 255; with all 24 it passes at PyTorch's FP32 speed |
+
+- **Order matters when lowering precision.** `module.half()` followed by `.float()` on the first layers leaves them
+  with rounded weights, and the cure seems not to work. Lower only the rest.
+- **Casting every convolution's inputs to FP32** while keeping FP16 between them (the survey's proposal) passed for
+  `x2plus`, but TensorRT then finds no fast kernel: slower than PyTorch.
+- **NVENC wants one block of memory.** With Y and UV in two allocations pictures were torn (19 to 24 dB) without an
+  error. Row 8 of section 2 said "works" because it did not compare pictures. Rows are on steps of 256 bytes, and a
+  picture is kept until its packet is out.
+- **Python's lock** cost the fast engines half their speed: three threads each waited up to 5 ms for it.
+  `sys.setswitchinterval(0.0005)` took SPAN from 74 to 107 fps in the loop.
+- **Start of the container** takes 6 to 8 s on the development machine, whose Docker data is on network storage. That
+  is the main part of a short clip's time from the command line. The web worker runs the runner in its own container
+  and does not pay it.
+- Not measured: the 3080 Ti, and any clip other than this one. The check on the first 8 pictures of every run guards
+  against a clip that behaves differently, but not after those 8.
