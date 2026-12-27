@@ -5,6 +5,7 @@ import Cpu from '@lucide/svelte/icons/cpu';
 import Download from '@lucide/svelte/icons/download';
 import Film from '@lucide/svelte/icons/film';
 import Folder from '@lucide/svelte/icons/folder';
+import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 import List from '@lucide/svelte/icons/list';
 import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 import Pause from '@lucide/svelte/icons/pause';
@@ -29,6 +30,7 @@ export const ICONS = {
   download: Download,
   film: Film,
   folder: Folder,
+  'layout-grid': LayoutGrid,
   list: List,
   'loader-circle': LoaderCircle,
   pause: Pause,

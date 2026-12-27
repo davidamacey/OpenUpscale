@@ -5,10 +5,11 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Query
+from fastapi.responses import FileResponse
 
 from app import schemas
-from app.api.deps import Config
-from app.services import media, probe
+from app.api.deps import Config, Plex
+from app.services import gallery, media, probe
 
 router = APIRouter(prefix="/media", tags=["media"])
 PathText = Annotated[str, Query(max_length=4096)]
@@ -22,14 +23,32 @@ def media_roots(settings: Config) -> list[str]:
 @router.get("/browse")
 def browse(
     settings: Config,
+    plex: Plex,
     root: str,
     path: PathText = "",
     cursor: Annotated[str | None, Query(max_length=2048)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
 ) -> schemas.Page[schemas.MediaEntry]:
-    return media.browse(settings, root, path, cursor, limit)
+    return gallery.browse(settings, plex, root, path, cursor, limit)
 
 
 @router.get("/info")
 def info(settings: Config, root: str, path: PathText) -> schemas.MediaInfo:
     return probe.media_info(media.resolve_video(settings, root, path))
+
+
+@router.get(
+    "/thumb",
+    response_class=FileResponse,
+    responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}},
+)
+def thumb(settings: Config, plex: Plex, root: str, path: PathText) -> FileResponse:
+    image = gallery.thumbnail(settings, plex, root, path)
+    return FileResponse(
+        image.path,
+        media_type=image.media_type,
+        headers={
+            "Cache-Control": f"private, max-age={image.max_age_s}",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

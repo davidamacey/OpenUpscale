@@ -113,7 +113,13 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    environment: *env
+    environment:
+      <<: *env
+      # Optional: titles and artwork in the browser. Only the api talks to Plex.
+      PLEX_URL: ${PLEX_URL:-}
+      PLEX_TOKEN: ${PLEX_TOKEN:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes: [*media-tv, *media-movies, *media-home, *media-pictures, *output, *work, *models-ro]
     healthcheck:
       test:

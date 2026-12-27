@@ -41,6 +41,7 @@ class System(BaseModel):
     gpus: list[Gpu]
     folders: list[Folder]
     worker_online: bool
+    plex: Literal["off", "connected", "error"]
 
 
 class Task(BaseModel):
@@ -63,6 +64,11 @@ class MediaEntry(BaseModel):
     path: str
     is_dir: bool
     size_bytes: int
+    thumb_url: str | None = None
+    title: str | None = None
+    subtitle: str | None = Field(default=None, description="for example S7 E3, or the year")
+    summary: str | None = None
+    poster: bool = Field(default=False, description="upright picture (2:3) instead of 16:9")
 
 
 class MediaInfo(BaseModel):

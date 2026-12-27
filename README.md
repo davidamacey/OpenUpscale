@@ -33,6 +33,8 @@ Browse your media, compare models blind and queue upscales from the browser.
 
 There is no sign-in: the page listens on this machine only unless `APP_BIND` in `.env` says otherwise. To have
 [OpenSuite](https://github.com/davidamacey/OpenSuite) check it, add `docker-compose.suite.yaml` to `COMPOSE_FILE`.
+Set `PLEX_URL` and `PLEX_TOKEN` in `.env` for titles and artwork from Plex; without them the browser uses pictures
+beside the videos or a still frame.
 
 ## What it does
 

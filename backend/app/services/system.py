@@ -15,13 +15,14 @@ from app.models import TaskRun, utcnow
 from app.repositories import state
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, Unavailable
+from app.services.plex import Status
 from app.services.wire import aware
 
 GPU_WORKER = "gpu"
 ONLINE_WITHIN = timedelta(seconds=60)
 
 
-def report(session: Session, settings: Settings) -> schemas.System:
+def report(session: Session, settings: Settings, plex: Status) -> schemas.System:
     worker = state.worker(session, GPU_WORKER)
     online = worker is not None and utcnow() - aware(worker.seen_at) < ONLINE_WITHIN
     paths = {
@@ -41,7 +42,7 @@ def report(session: Session, settings: Settings) -> schemas.System:
         if path.is_dir()
     ]
     gpus = [schemas.Gpu(**gpu) for gpu in worker.gpus] if online else []
-    return schemas.System(gpus=gpus, folders=folders, worker_online=online)
+    return schemas.System(gpus=gpus, folders=folders, worker_online=online, plex=plex)
 
 
 def task(session: Session, kind: str) -> schemas.Task:
