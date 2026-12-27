@@ -66,7 +66,7 @@ def test_every_picture_reaches_the_encoder_whole_and_in_order(
     exact, coded = tmp_path / "exact.mkv", tmp_path / "coded.mkv"
     size = {"width": width, "height": height}
     run(Job(source, exact, "lanczos", lossless=True, **size))
-    report = run(Job(source, coded, "lanczos", quality=8, **size))
+    report = run(Job(source, coded, "lanczos", quality="8", **size))
     assert report["route"]["encode"] == "nvenc-gpu", report["encode_fell_back"]
     want, got = pictures(exact), pictures(coded)
     assert [number_of(p) for p in got] == list(range(FRAMES))
@@ -76,19 +76,22 @@ def test_every_picture_reaches_the_encoder_whole_and_in_order(
 
 @pytest.mark.parametrize(
     ("codec", "bits", "route"),
-    [("hevc", 10, "nvenc-gpu"), ("h264", 8, "nvenc-gpu"), ("av1", 10, "svtav1")],
-)
+    [("hevc", 10, "nvenc-gpu"), ("h264", 8, "nvenc-gpu"), ("av1", 10, "nvenc-gpu"),
+     ("av1-cpu", 10, "svtav1")],
+)  # fmt: skip
 def test_other_codecs_and_depths_hold_the_same_pictures(
     tmp_path: Path, codec: str, bits: int, route: str
 ) -> None:
     source = clip(tmp_path / "in.mkv")
     size = {"width": 482, "height": 362, "bits": bits}
     run(Job(source, tmp_path / "exact.mkv", "lanczos", lossless=True, **size))
-    report = run(Job(source, tmp_path / "a.mkv", "lanczos", codec=codec, quality=8, **size))
+    report = run(Job(source, tmp_path / "a.mkv", "lanczos", codec=codec, quality="8", **size))
     assert report["route"]["encode"] == route, report["encode_fell_back"]
     with av.open(str(tmp_path / "a.mkv")) as reader:
         video = reader.streams.video[0]
-        assert video.codec_context.name.removeprefix("lib").startswith((codec, "dav1d"))
+        kind = video.codec_context.codec.canonical_name
+        # A card without AV1 writes HEVC.
+        assert kind in {codec.removesuffix("-cpu"), "hevc" if codec == "av1" else codec}
         assert video.codec_context.pix_fmt == ("yuv420p" if bits == 8 else "yuv420p10le")
         assert video.codec_context.colorspace == 1
     want, got = pictures(tmp_path / "exact.mkv"), pictures(tmp_path / "a.mkv")

@@ -254,6 +254,7 @@ export const gpu = (index: number, changed: Partial<Gpu> = {}): Gpu => ({
   enabled: true,
   busy: false,
   hold: null,
+  encodes: ['hevc', 'h264'],
   ...changed,
 });
 

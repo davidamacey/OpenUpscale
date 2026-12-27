@@ -20,7 +20,7 @@ Aspect = Literal["source", "4:3", "16:9"]
 CleanupStep = Literal["deblock", "denoise", "dehalo", "grain"]
 Height = Literal[480, 720, 1080, 2160]
 Resolution = Literal["sd", "hd", "uhd"]
-Codec = Literal["hevc", "h264", "av1"]
+Codec = Literal["hevc", "h264", "av1", "av1-cpu"]
 Quality = Literal["smaller", "balanced", "best"]
 BitDepth = Literal[8, 10]
 Container = Literal["mkv", "mp4"]
@@ -210,6 +210,9 @@ class Gpu(BaseModel):
     enabled: bool = Field(description="off: it finishes its file and takes nothing new")
     busy: bool
     hold: str | None = Field(description="why it takes nothing new now")
+    encodes: list[Codec] = Field(
+        description="with its own encoder, found by trying; empty until then"
+    )
 
 
 class GpuRequest(BaseModel):

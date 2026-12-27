@@ -22,6 +22,7 @@ export function diagnosis(
     ...system.gpus.map(
       (gpu) =>
         `Card ${gpu.index}: ${gpu.name}, ${gpu.memory_used_mb} of ${gpu.memory_total_mb} MB in use` +
+        (gpu.encodes.length ? `, encodes ${gpu.encodes.join(' and ')}` : '') +
         (gpu.online ? (gpu.hold ? `, ${gpu.hold}` : '') : ', not running')
     ),
     `Encoders: ${codecs.join(', ')}`,

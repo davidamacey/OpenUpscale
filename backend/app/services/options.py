@@ -8,9 +8,11 @@ from sqlalchemy.orm import Session
 
 from app import schemas
 from app.repositories import state
+from app.services import cards
 from app.services.errors import Invalid
 
 CANNOT = "the worker cannot encode it"
+NO_AV1 = "no card here encodes it: that takes an RTX 40 or newer"
 
 # value: (label, help)
 SOURCE_KINDS = {
@@ -40,18 +42,31 @@ CLEANUPS = {
     "grain": ("Grain", "For faces and walls that look too smooth. Makes the file much larger."),
 }
 CODECS = {
-    "hevc": ("HEVC (H.265)", "Small files. Plays on most devices from 2016 on."),
-    "h264": ("H.264", "Plays everywhere. Larger files."),
-    "av1": ("AV1", "Smallest files. Slow: encoded on the processor."),
+    "hevc": (
+        "HEVC (H.265)",
+        "Small files, encoded by the card. Plays on most devices from 2016 on.",
+    ),
+    "h264": ("H.264", "Plays everywhere, encoded by the card. Files are about a third larger."),
+    "av1": ("AV1", "Encoded by the card, an RTX 40 or newer. Plays on devices from about 2021 on."),
+    "av1-cpu": (
+        "AV1 on the processor",
+        "About a tenth smaller than HEVC, and several times slower to encode.",
+    ),
 }
 QUALITIES = {
-    "smaller": ("Smaller", "Fine for most old video."),
-    "balanced": ("Balanced", "Hard to tell from the best."),
-    "best": ("Best", "Keeps every detail. The largest files."),
+    "smaller": (
+        "Smaller",
+        "Two fifths smaller than Balanced. A little softer, most of all in fast scenes.",
+    ),
+    "balanced": ("Balanced", "Hard to tell from Best, and two fifths smaller."),
+    "best": ("Best", "Closest to what the model made. The largest files."),
 }
 BIT_DEPTHS = {
-    8: ("8-bit", "Like the source and the model."),
-    10: ("10-bit", "Can reduce banding in skies and shadows. Adds no detail."),
+    8: ("8-bit", "Plays on every device that plays the codec."),
+    10: (
+        "10-bit",
+        "Much less banding in skies and shadows, in files of the same size. For players from about 2017 on.",
+    ),
 }
 CONTAINERS = {
     "mkv": ("MKV", "Keeps every audio track and subtitle."),
@@ -94,14 +109,24 @@ def _statuses(kind: type[schemas.Choice], values: tuple[str, ...]) -> list:
 
 
 def usable(session: Session) -> dict[str, list[int]] | None:
-    """The bit depths that passed their trial on every card, by codec: any of them may get the job. None while no
-    worker has said."""
+    """The bit depths that passed their trial on every card, by codec: any of them may get the job. For AV1 one card
+    is enough, since the others write HEVC. None while no worker has said."""
     tried = [row.encoders for row in state.workers(session) if row.encoders is not None]
     if not tried:
         return None
     works = [{(e["codec"], e["bits"]) for e in found if e["works"]} for found in tried]
-    both = set.intersection(*works)
-    return {codec: [bits for bits in BIT_DEPTHS if (codec, bits) in both] for codec in CODECS}
+    every, some = set.intersection(*works), set.union(*works)
+    return {
+        codec: [bits for bits in BIT_DEPTHS if (codec, bits) in (some if codec == "av1" else every)]
+        for codec in CODECS
+    }
+
+
+def _writes_hevc(session: Session) -> str:
+    """Which of the running cards cannot encode AV1, in words."""
+    without = [str(card.index) for card in cards.listing(session)
+               if card.online and card.encodes and "av1" not in card.encodes]  # fmt: skip
+    return f" Card {' and '.join(without)} cannot, and writes HEVC instead." if without else ""
 
 
 def _codecs(session: Session) -> list[schemas.CodecChoice]:
@@ -111,7 +136,9 @@ def _codecs(session: Session) -> list[schemas.CodecChoice]:
         known = [8] if codec.value == "h264" else list(BIT_DEPTHS)
         codec.bit_depths = known if tried is None else tried[codec.value]
         if not codec.bit_depths:
-            codec.supported, codec.reason = False, CANNOT
+            codec.supported, codec.reason = False, NO_AV1 if codec.value == "av1" else CANNOT
+        elif codec.value == "av1":
+            codec.help += _writes_hevc(session)
     return found
 
 

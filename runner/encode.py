@@ -27,6 +27,7 @@ class Picture(Protocol):
 
 @dataclass(frozen=True)
 class Encoder:
+    # The way there, as reports name it.
     name: str
     codec: str
     pixel_format: str
@@ -36,31 +37,72 @@ class Encoder:
     def on_card(self) -> bool:
         return self.pixel_format == "cuda"
 
+    @property
+    def makes(self) -> str:
+        """The kind of video that comes out."""
+        return next((kind for kind, codec in NVENC.items() if codec == self.codec), self.codec)
 
+
+NVENC = {"hevc": "hevc_nvenc", "h264": "h264_nvenc", "av1": "av1_nvenc"}
 # The name in reports, the encoder that needs no card, and its options besides the quality.
 ON_CPU: dict[str, tuple[str, str, dict[str, str]]] = {
     "hevc": ("x265", "libx265", {"preset": "medium", "x265-params": "log-level=error"}),
     "h264": ("x264", "libx264", {"preset": "medium"}),
     "av1": ("svtav1", "libsvtav1", {"preset": "6"}),
 }
-# Only recent cards encode AV1, so the CPU does. The same choice as in scripts/output.sh.
-NVENC = {"hevc": "hevc_nvenc", "h264": "h264_nvenc"}
+CODECS = (*NVENC, "av1-cpu")
+# The words as each encoder's own number, which do not compare. Measured: docs/encoding.md.
+QUALITY: dict[str, dict[str, int]] = {
+    "hevc_nvenc": {"smaller": 31, "balanced": 27, "best": 23},
+    "h264_nvenc": {"smaller": 30, "balanced": 26, "best": 22},
+    # Not measured, for want of a card: HEVC's numbers on AV1's longer scale (63 steps, not 51).
+    "av1_nvenc": {"smaller": 38, "balanced": 33, "best": 28},
+    "libx265": {"smaller": 24, "balanced": 20, "best": 17},
+    "libx264": {"smaller": 23, "balanced": 19, "best": 16},
+    "libsvtav1": {"smaller": 34, "balanced": 25, "best": 19},
+}
+# From here on one encoder of the card is slower than the fast models, so cards with several share each picture
+# out. It costs a little quality; with one encoder it does nothing.
+SPLIT_FROM_LINES = 2112
+
+
+def number(codec: str, quality: str) -> str:
+    """The encoder's own number for smaller, balanced or best; a number stays what it is."""
+    return str(QUALITY[codec].get(quality, quality))
+
+
+def nvenc_options(codec: str, job: Job) -> list[dict[str, str]]:
+    """What to ask NVENC for, best first. Lookahead, a second pass, adaptive quantization, more B-frames and the UHQ
+    tuning gave no smaller file at the same quality on upscaled video: docs/encoding.md."""
+    options = {"preset": "p6", "rc": "vbr", "cq": number(codec, job.quality), "b": "0"}
+    if codec != "h264_nvenc" and job.height >= SPLIT_FROM_LINES:
+        return [{**options, "split_encode_mode": "1"}, options]
+    return [options]
 
 
 def encoders(job: Job, on_card: bool) -> list[Encoder]:
-    """What to try, best first."""
+    """What to try, best first. Only trying tells what a card can do."""
     planar, semiplanar = ("yuv420p", "nv12") if job.bits == 8 else ("yuv420p10le", "p010le")
     if job.lossless:
         return [Encoder("ffv1", "ffv1", planar, {})]
-    quality = str(job.quality)
-    name, codec, options = ON_CPU[job.codec]
-    choices = [Encoder(name, codec, planar, {**options, "crf": quality})]
+    choices = []
     if job.nvenc and job.codec in NVENC:
-        nvenc = {"preset": "p6", "rc": "vbr", "cq": quality, "b": "0"}
-        choices.insert(0, Encoder("nvenc-cpu", NVENC[job.codec], semiplanar, nvenc))
-        if on_card:
-            choices.insert(0, Encoder("nvenc-gpu", NVENC[job.codec], "cuda", nvenc))
-    return choices
+        # Only recent cards encode AV1. HEVC on the card is next best: far faster than AV1 on the CPU.
+        for kind in ("av1", "hevc") if job.codec == "av1" else (job.codec,):
+            codec = NVENC[kind]
+            ways = [("nvenc-cpu", semiplanar)]
+            if on_card:
+                ways.insert(0, ("nvenc-gpu", "cuda"))
+            choices += [
+                Encoder(way, codec, pixels, options)
+                for way, pixels in ways
+                for options in nvenc_options(codec, job)
+            ]
+    name, codec, options = ON_CPU[job.codec.removesuffix("-cpu")]
+    return [
+        *choices,
+        Encoder(name, codec, planar, {**options, "crf": number(codec, job.quality)}),
+    ]
 
 
 class VideoFile:
@@ -124,6 +166,8 @@ class VideoFile:
                 LOG.warning("cannot encode with %s", self.reasons[-1])
                 continue
             self.used = encoder
+            if encoder.codec in NVENC.values() and encoder.makes != self.job.codec:
+                LOG.warning("this card cannot encode %s: writing %s", self.job.codec, encoder.makes)
             return
         raise RuntimeError(f"no encoder works: {'; '.join(self.reasons)}")
 

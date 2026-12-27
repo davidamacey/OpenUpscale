@@ -70,7 +70,7 @@ def streams(file: Path) -> dict[str, dict]:
          ("h264", "yuv420p", "vorbis", "subrip")),
         (["--bits", "10", "--audio", "aac"], "a.480p.mkv",
          ("hevc", "yuv420p10le", "aac", "subrip")),
-        (["--codec", "av1", "--bits", "10"], "a.480p.mkv",
+        (["--codec", "av1-cpu", "--bits", "10"], "a.480p.mkv",
          ("av1", "yuv420p10le", "vorbis", "subrip")),
         (["--container", "mp4", "--quality", "best"], "a.480p.mp4",
          ("hevc", "yuv420p", "aac", "mov_text")),
@@ -166,12 +166,40 @@ def test_encoders_are_tried_and_not_only_listed(tmp_path: Path) -> None:
     assert result.stdout.splitlines() == [
         "hevc 8 libx265 yes", "hevc 10 libx265 yes", "h264 8 libx264 yes",
         "av1 8 libsvtav1 yes", "av1 10 libsvtav1 yes",
+        "av1-cpu 8 libsvtav1 yes", "av1-cpu 10 libsvtav1 yes",
     ]  # fmt: skip
-    broken = tmp_path / "ffmpeg"
-    broken.write_text('#!/bin/sh\ncase "$*" in *-encoders*) echo hevc_nvenc ;; *) exit 1 ;; esac\n')
-    broken.chmod(0o755)
+
+
+@pytest.mark.parametrize(
+    ("fails", "expected"),
+    [
+        ("*nvenc*", ["no", "no", "no", "no", "no", "yes", "yes"]),
+        ("*av1_nvenc*", ["yes", "yes", "yes", "no", "no", "yes", "yes"]),
+        ("nothing", ["yes", "yes", "yes", "yes", "yes", "yes", "yes"]),
+    ],
+    ids=["no card", "a card without AV1", "a card with AV1"],
+)
+def test_what_the_card_encodes_is_found_out_by_trying(
+    tmp_path: Path, fails: str, expected: list[str]
+) -> None:
+    fake = tmp_path / "ffmpeg"
+    fake.write_text(
+        f'#!/bin/sh\ncase "$*" in *-encoders*) echo hevc_nvenc av1_nvenc ;; {fails}) exit 1 ;; esac\n'
+    )
+    fake.chmod(0o755)
     done = subprocess.run(
         [str(SCRIPT), "encoders"], capture_output=True, text=True, check=True,
         env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "OPENUPSCALE_ENCODER": ""},
     )  # fmt: skip
-    assert done.stdout.splitlines()[0] == "hevc 8 hevc_nvenc no"
+    names = [
+        "hevc_nvenc",
+        "hevc_nvenc",
+        "h264_nvenc",
+        "av1_nvenc",
+        "av1_nvenc",
+        "libsvtav1",
+        "libsvtav1",
+    ]
+    lines = [line.split() for line in done.stdout.splitlines()]
+    assert [line[2] for line in lines] == names
+    assert [line[3] for line in lines] == expected

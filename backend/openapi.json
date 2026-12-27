@@ -501,7 +501,8 @@
             "enum": [
               "hevc",
               "h264",
-              "av1"
+              "av1",
+              "av1-cpu"
             ],
             "title": "Value",
             "type": "string"
@@ -764,6 +765,20 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "encodes": {
+            "description": "with its own encoder, found by trying; empty until then",
+            "items": {
+              "enum": [
+                "hevc",
+                "h264",
+                "av1",
+                "av1-cpu"
+              ],
+              "type": "string"
+            },
+            "title": "Encodes",
+            "type": "array"
+          },
           "hold": {
             "anyOf": [
               {
@@ -821,7 +836,8 @@
           "online",
           "enabled",
           "busy",
-          "hold"
+          "hold",
+          "encodes"
         ],
         "title": "Gpu",
         "type": "object"
@@ -2434,7 +2450,8 @@
             "enum": [
               "hevc",
               "h264",
-              "av1"
+              "av1",
+              "av1-cpu"
             ],
             "title": "Codec",
             "type": "string"

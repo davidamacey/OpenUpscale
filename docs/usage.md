@@ -45,15 +45,15 @@ The default is HEVC, 8-bit, balanced quality, in MKV with the original sound and
 
 | Option | Values | Good to know |
 | --- | --- | --- |
-| `--codec` | `hevc`, `h264`, `av1` | H.264 plays anywhere; AV1 is the smallest and slow, on the processor |
+| `--codec` | `hevc`, `h264`, `av1`, `av1-cpu` | HEVC, on the card: small. H.264 plays anywhere and is a third larger. AV1 needs an RTX 40 or newer card; others write HEVC and say so. `av1-cpu` makes AV1 on the processor: about a tenth smaller than HEVC, and slow |
 | `--quality` | `smaller`, `balanced`, `best`, or a number | the number is the encoder's own, lower is better, and differs per codec |
-| `--bits` | `8`, `10` | 10 can reduce banding, not add detail; not with H.264 |
+| `--bits` | `8`, `10` | 10 has much less banding at the same size, for players from about 2017 on; not with H.264 |
 | `--container` | `mkv`, `mp4` | MP4 turns text subtitles into its own kind and cannot hold those of DVD and Blu-ray |
 | `--audio` | `copy`, `aac` | copied sound is converted only when the file type cannot hold it |
 
 `./openupscale.sh encoders` tries what this machine can encode. HDR video is refused for now: its colours would come out wrong.
 
-The three quality words are starting values, not yet compared by eye for H.264 and AV1.
+The three quality words were measured: Balanced makes files of 40% of the size it made before 27 December 2026. What each codec costs, and why these settings: [encoding.md](encoding.md).
 
 ## Cleaning up
 

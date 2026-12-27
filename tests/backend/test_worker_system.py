@@ -20,6 +20,7 @@ def test_gpus_come_from_the_worker(client, context, monkeypatch):
     assert after["gpus"][1] == {
         "index": 2, "uuid": "GPU-7", "name": "NVIDIA RTX A6000", "memory_used_mb": 12,
         "memory_total_mb": 49140, "online": True, "enabled": True, "busy": False, "hold": None,
+            "encodes": [],
     }  # fmt: skip
     assert {f["name"] for f in after["folders"]} == {
         "tv",

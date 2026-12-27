@@ -1102,7 +1102,7 @@ export interface components {
              * Value
              * @enum {string}
              */
-            value: "hevc" | "h264" | "av1";
+            value: "hevc" | "h264" | "av1" | "av1-cpu";
         };
         /** ContainerChoice */
         ContainerChoice: {
@@ -1226,6 +1226,11 @@ export interface components {
              * @description off: it finishes its file and takes nothing new
              */
             enabled: boolean;
+            /**
+             * Encodes
+             * @description with its own encoder, found by trying; empty until then
+             */
+            encodes: ("hevc" | "h264" | "av1" | "av1-cpu")[];
             /**
              * Hold
              * @description why it takes nothing new now
@@ -1881,7 +1886,7 @@ export interface components {
              * @default hevc
              * @enum {string}
              */
-            codec: "hevc" | "h264" | "av1";
+            codec: "hevc" | "h264" | "av1" | "av1-cpu";
             /**
              * Container
              * @default mkv

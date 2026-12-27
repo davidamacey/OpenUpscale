@@ -52,6 +52,12 @@ def _reason(log: str) -> str:
     return next(said, lines[-1] if lines else "no reason was given")
 
 
+def _fell_back(log: str) -> str | None:
+    """The script's word that the file has another codec than was asked for (note_codec in scripts/output.sh)."""
+    said = (line.removeprefix("note: ") for line in log.splitlines())
+    return next((line for line in said if line.startswith("this card has no AV1 encoder")), None)
+
+
 def _close(
     context: Context,
     job: Job,
@@ -142,7 +148,9 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
     made = staging / f"{Path(source).stem}.{job.height}p.{written.container}"
     if done.ok and made.is_file():
         final.parent.mkdir(parents=True, exist_ok=True)
-        _close(context, job, "done", done.log, made, final, _loss(done.log))
+        notes = [_loss(done.log), _fell_back(done.log)]
+        said = "; ".join(note for note in notes if note)
+        _close(context, job, "done", done.log, made, final, said or None)
     else:
         big = done.ok and "lines already" in done.log
         _close(context, job, "failed", done.log, note=BIG_ALREADY if big else None)
