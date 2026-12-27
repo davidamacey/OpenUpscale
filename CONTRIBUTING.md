@@ -14,7 +14,20 @@ The frontend's checks run at commit and merge, its build at merge. A merge that 
 also builds and starts them (`scripts/build_images.sh --check`), without touching those of the running app. After a change to `backend/openapi.json` run
 `npm --prefix frontend run types` in the same commit.
 
-Until the repository has a remote, nothing is pushed and no CI runs: a merge into `main` counts as done only after
-`.venv/bin/pytest` and `.venv/bin/pre-commit run --all-files --hook-stage pre-push` pass on the merged tree.
+A merge into `main` counts as done only after `.venv/bin/pre-commit run --all-files`, and the same with
+`--hook-stage pre-push` (it runs every test), pass on the merged tree. CI runs both again on a push.
+
+This is meant to be a public repository: leave LAN addresses, host names, personal names, credentials, your own media
+and timings of NVIDIA VSR (its licence keeps them private) out of code, docs, issues and logs. A contribution is
+offered under the [AGPL v3](LICENSE).
+
+## Release
+
+1. Set `VERSION`, move the changelog's Unreleased entries under it, and commit.
+2. `scripts/build_images.sh runner api worker frontend`, then `scripts/scan_images.sh`: every image, the local ones too.
+3. `scripts/release/build_push.sh` builds, scans and tags the two images that are published; add `--push` to upload.
+4. `git tag -a vX.Y.Z`, push the tag, then `gh release create`.
+
+## Commits
 
 Conventional commits, merge commits (no squash), never `--no-verify`.

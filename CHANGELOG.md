@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- For a public repository: issue and pull request templates, a hook against private addresses, e-mails and credentials,
+  Dependabot, and a weekly vulnerability scan in CI. `scripts/release/build_push.sh` builds, scans and (with `--push`)
+  uploads the api and frontend images, which `docker-compose.prod.yml` uses; the workers are always built locally.
 - Your own upscaling model: `./openupscale.sh add-model file.safetensors --name ... --licence ... --source ...` tries a
   model that Spandrel can read on a test picture and keeps it if that works. It can then be used on the command line, in
   blind rounds, previews and the queue. Only `.safetensors` up to 1 GB; it runs in PyTorch in full precision.

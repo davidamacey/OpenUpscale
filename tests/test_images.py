@@ -153,3 +153,55 @@ def test_the_check_fails_when_an_image_cannot_be_built_or_started(repo: Repo, br
     (repo.root / "backend/app/main.py").write_text("# changed")
     assert repo.build("--check", "api", **broken).returncode != 0
     assert "openupscale-api:check" not in repo.images()
+
+
+def committed(repo: Repo) -> None:
+    (repo.root / ".gitignore").write_text("weights/\n")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-C", str(repo.root)]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-qm", "test: all"], check=True)
+
+
+def uploads(repo: Repo) -> list[str]:
+    log = (repo.fake / "docker.log").read_text().splitlines()
+    return [line.removeprefix("push ") for line in log if line.startswith("push ")]
+
+
+def test_a_release_uploads_the_two_images_that_hold_nothing_of_nvidia(repo: Repo) -> None:
+    committed(repo)
+    done = repo.run("release/build_push.sh", "--push", "--version=1.2.3")
+    assert done.returncode == 0, done.stderr
+    assert uploads(repo) == [
+        f"davidamacey/openupscale-{name}:{tag}"
+        for name in ("api", "frontend")
+        for tag in ("1.2.3", "latest")
+    ]
+
+
+def test_a_release_uploads_nothing_unless_asked(repo: Repo) -> None:
+    done = repo.run("release/build_push.sh")
+    assert done.returncode == 0, done.stderr
+    assert (
+        "tag openupscale-api:local davidamacey/openupscale-api:"
+        in (repo.fake / "docker.log").read_text()
+    )
+    assert uploads(repo) == []
+
+
+def test_a_release_uploads_nothing_with_a_vulnerable_image(repo: Repo) -> None:
+    committed(repo)
+    (repo.fake / "bin/trivy").write_text('#!/bin/sh\ncase "$*" in *frontend*) exit 1 ;; esac\n')
+    assert repo.run("release/build_push.sh", "--push").returncode != 0
+    assert uploads(repo) == []
+
+
+def test_a_release_uploads_nothing_that_no_commit_has(repo: Repo) -> None:
+    not_a_repository = {"GIT_CEILING_DIRECTORIES": str(repo.root.parent)}
+    assert repo.run("release/build_push.sh", "--push", **not_a_repository).returncode != 0
+    committed(repo)
+    (repo.root / "backend/app/main.py").write_text("# changed")
+    done = repo.run("release/build_push.sh", "--push")
+    assert done.returncode == 1
+    assert "not committed" in done.stderr
+    assert uploads(repo) == []
