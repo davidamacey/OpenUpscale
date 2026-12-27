@@ -101,11 +101,11 @@ def spandrel_engine(name: str, options: EngineOptions, width: int, height: int) 
             weights, options.engines, precision("tensorrt"), lambda: lowered("tensorrt")
         )
 
-    choices: list[tuple[str, Callable[[], Engine]]] = [
-        ("torch", lambda: Torch(lowered("torch"), precision("torch"))),
-    ]
+    choices: list[tuple[str, Callable[[], Engine]]] = []
     if options.tensorrt and "tensorrt" in full:
-        choices.insert(0, ("tensorrt", tensorrt))
+        choices.append(("tensorrt", tensorrt))
+    if "torch" in full:
+        choices.append(("torch", lambda: Torch(lowered("torch"), precision("torch"))))
     return Checked(choices, lambda: Torch(load_model(weights), "fp32"), options.check)
 
 

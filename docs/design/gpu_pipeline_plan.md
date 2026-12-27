@@ -416,8 +416,8 @@ default build level (4 to 6).
 | `span` | none needed | TensorRT FP16 | - |
 | `anime` | first 2 stages in FP32 | TensorRT | all in FP16: 5 of 255 |
 | `general` | first 28 of 67 stages in FP32 | TensorRT | 20 stages: 5; all in FP16 in PyTorch also fails |
-| `x2plus` | first convolution and first block in FP32 | PyTorch, `channels_last` | TensorRT with 2, 3 or 4 stages: 5 to 6, and at best a third faster |
-| `x4plus` | first convolution and 11 blocks in FP32 | PyTorch, `channels_last` | TensorRT with 14 stages: 12 of 255; with all 24 it passes at PyTorch's FP32 speed |
+| `x2plus` | first convolution and 3 of 23 blocks in FP32 | PyTorch, `channels_last` | TensorRT with 2, 3 or 4 stages: 4 to 6. PyTorch with 2 stages: 4 on one frame of 787, a fifth faster |
+| `x4plus` | none short of FP32 everywhere | PyTorch FP32 | all in FP16: 8 (12 in TensorRT), three times as fast; 16 of 24 stages in FP32: still 7; TF32: 3, a fifth faster |
 
 - **Order matters when lowering precision.** `module.half()` followed by `.float()` on the first layers leaves them
   with rounded weights, and the cure seems not to work. Lower only the rest.
@@ -431,5 +431,7 @@ default build level (4 to 6).
 - **Start of the container** takes 6 to 8 s on the development machine, whose Docker data is on network storage. That
   is the main part of a short clip's time from the command line. The web worker runs the runner in its own container
   and does not pay it.
+- **Pick on whole clips.** A setting that passed on 42 pictures of `x2plus` failed on frame 767. `bench.py` compares
+  every frame.
 - Not measured: the 3080 Ti, and any clip other than this one. The check on the first 8 pictures of every run guards
   against a clip that behaves differently, but not after those 8.

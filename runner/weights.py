@@ -43,16 +43,17 @@ def load_model(weights: Path) -> Any:
 
 
 # How many stages at the start of a model stay in full precision when the rest runs in half, per runtime.
-# Measured on an RTX A6000 against the model in full precision, on 16 to 113 pictures of a real clip: these
+# Measured on an RTX A6000 against the model in full precision, on 113 to 787 pictures of a real clip: these
 # models enlarge a rounding error made in their first layers until it shows. TensorRT needs more stages than
 # PyTorch because it also adds up a convolution's products in half precision. Without a number the runtime is not
-# used: no split of the two RRDBNet models brought TensorRT within the limits and was faster than PyTorch.
+# used. No split of the two RRDBNet models brought TensorRT within the limits and was faster than PyTorch, and
+# x4plus passes nowhere but in full precision.
 FULL_STAGES: dict[str, dict[str, int]] = {
     "span": {"tensorrt": 0, "torch": 0},
     "anime": {"tensorrt": 2, "torch": 2},
     "general": {"tensorrt": 28, "torch": 24},
-    "x2plus": {"torch": 2},
-    "x4plus": {"torch": 12},
+    "x2plus": {"torch": 4},
+    "x4plus": {},
 }
 
 

@@ -155,6 +155,9 @@ def picture_line(row: dict | None) -> str | None:
     if not row["ok"] or not check:
         return f"{'':<12}pictures: {'none to compare with' if row['ok'] else 'the check FAILED to run'}"
     changed = report.get("model_fell_back")
+    if not check["pictures"]:
+        # The model in full precision made them itself: by choice, or because every faster way was refused.
+        return f"{'':<12}pictures: {'FAIL: ' + '; '.join(changed) if changed else 'the reference itself'}"
     return (
         f"{'':<12}pictures: {'pass' if check['passed'] else 'FAIL'}, worst of {check['pictures']} is "
         f"{check['min_psnr']} dB, largest difference {check['max_difference']} of 255"

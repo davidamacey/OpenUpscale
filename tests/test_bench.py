@@ -67,6 +67,17 @@ def test_the_picture_check_names_the_worst_picture_and_what_was_not_used() -> No
         "no",
         "memory",
     ]
+    last_resort = {**check, "pictures": 0}
+    refused = {"ok": True, "report": {"check": last_resort, "model_fell_back": ["torch: too far"]}}
+    assert str(bench.picture_line(refused)).split() == [
+        "pictures:",
+        "FAIL:",
+        "torch:",
+        "too",
+        "far",
+    ]
+    chosen = {"ok": True, "report": {"check": last_resort, "model_fell_back": []}}
+    assert "the reference itself" in str(bench.picture_line(chosen))
     done["report"]["check"]["passed"] = False
     assert "FAIL" in str(bench.picture_line(done))
     assert "FAILED" in str(bench.picture_line({"ok": False, "report": {}}))
