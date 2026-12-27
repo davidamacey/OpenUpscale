@@ -110,6 +110,14 @@ runs on the first 8 pictures of every normal run, and an engine that fails it is
 then PyTorch, then PyTorch in full precision. `--engines span,anime` runs some, `--no-check` skips the comparison.
 NVIDIA's licence keeps timings of its VSR private: do not publish those rows.
 
+Three more scripts go wider, on clips of your own:
+
+- `scripts/media_matrix.py clip.avi --gpu 0` runs every model, codec and option, and with `--also` other files, and checks each result in full: pictures, size, length, colour tags, sound, subtitles, chapters. It ends with an error when one is wrong.
+- `scripts/quality.py good.mkv --gpu 0` shrinks and damages a good clip, and says how near each model comes to it again. Results and what they mean: [quality.md](quality.md).
+- `scripts/codec_quality.py clip.avi --gpu 0` gives size, loss and speed for each codec and quality word. Results: [encoding.md](encoding.md#every-codec-and-word).
+
+What they found is in [models.md](models.md#what-was-checked).
+
 The start of the route says who decoded. That is the CPU, unless `OPENUPSCALE_DECODE=card` is in the environment: then it
 is `nvdec` where the card gives the same pictures, or `cpu` with the reason in the report (`decode_fell_back`). The card
 is no faster and does not notice damaged files; it only spares the CPU a little.

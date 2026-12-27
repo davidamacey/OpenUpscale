@@ -1,10 +1,61 @@
-# Models, containers and scripts (checked 2026-12-24)
+# Models, containers and scripts (checked 2026-12-27)
+
+## Speed and size
+
+Measured on 27 December 2026 on one RTX A6000: live action of 640x480 to 1440x1080, HEVC on the card, Balanced. Each figure is the middle of three whole runs of `./openupscale.sh upscale`.
+
+| Model | Whole run, pictures a second | Loop, pictures a second (range) | Start | Graphics memory | File, an hour |
+| --- | --- | --- | --- | --- | --- |
+| `lanczos` (plain resize) | 102.6 | **186.1** (175.2 to 191.5) | 3 s | 0.4 GB | 1.7 GB |
+| `span` | 60.5 | **92.9** (90.3 to 95.4) | 4 s | 2.1 GB | 2.0 GB |
+| `anime` | 56.0 | **79.6** (46.4 to 84.4) | 4 s | 1.6 GB | 1.6 GB |
+| `general` | 30.6 | **36.0** (35.6 to 36.0) | 4 s | 1.6 GB | 2.0 GB |
+| `x2plus` | 9.3 | **10.0** (6.1 to 10.2) | 6 s | 2.6 GB | 1.9 GB |
+| `x4plus` | 1.4 | **1.6** (1.6 to 1.6) | 9 s | 12.5 GB | 2.4 GB |
+| `seedvr2-3b` | 0.8 | **0.9** (0.7 to 0.9) | 89 s | 20.7 GB | 2.3 GB |
+| `seedvr2-7b` | 0.7 | **0.9** (0.7 to 0.9) | 110 s | 28.6 GB | 2.0 GB |
+
+- **Whole run** is what you wait for: starting, copying the sound, and the checks at the end. Most of the difference is the same few seconds for a long video, which therefore comes near the speed of the loop. The very first run of a model on a card also builds its engine, once.
+- **The loop** is reading, enlarging and encoding at once, after the first pictures.
+- `x4plus` and SeedVR2 were timed on a clip of 277 pictures (10 s), the others on 2010. So the start weighs much more in their whole runs, and their sizes are from another clip.
+- The size is that of the finished file with its sound. It follows the picture: more detail and noise take more room.
+- The machine was shared: other programs used its processors (load 25 to 58 on 48 threads), and now and then the card: the slowest runs of `anime` and `x2plus` were disturbed. The fast models gain most from a quiet machine. Earlier runs on a quieter one gave [these speeds](usage.md#what-to-expect).
+- The two NVIDIA models (`vsr`, `vsr-ultra`) have no row here. They work and passed the same checks. NVIDIA's licence does not let their timings be passed on: measure your own with `scripts/bench.py`.
+- A model of your own runs in PyTorch in full precision. SPAN added that way made 32 pictures a second in the loop, a third of the built-in `span`, with the same picture.
+- 720p and 2160p with `span`: 103 and 54 pictures a second in the loop, from one run each.
+
+## What was checked
+
+`scripts/media_matrix.py` made each of these from real videos and looked at the whole file: every picture decoded, the number of pictures, size, shape, colour tags, length, sound against picture, tracks with their languages, and chapters. Every picture was also compared with a plain resize of the same moment, to find black, torn or misplaced ones. A picture of each was looked at by eye.
+
+| What | Cases | Result |
+| --- | --- | --- |
+| Models | all ten, and one added with `add-model` | pass |
+| Codecs | `hevc`, `h264`, `av1`, `av1-cpu` at Best, Balanced and Smaller; 8 and 10-bit; MKV and MP4 | pass; `av1` writes HEVC on this card, and says so |
+| Clean-up | each of the four filters, all four together, grain with 10-bit AV1 | pass |
+| Shape and size | 720, 1080 and 2160 lines; `--aspect` 4:3 and 16:9; pixels that are not square (DVD, PAL and NTSC, MPEG-1) | pass |
+| Interlaced | PAL DVD, and an MPEG-2 recording at 480x480 | pass after a fix: four of six episodes of one drawn DVD series were taken for progressive |
+| Telecined film | MPEG-4 AVI, H.264 MP4, NTSC DVD | pass |
+| Files | AVI, MKV, MP4, MPG; uneven frame times; two sound tracks; two DVD subtitle tracks with chapters | pass |
+| Trimmed MP4 | cut without encoding, as phones do | pass after a fix: such a file was refused at the end |
+| Web app | a job per codec, a preview with four versions, a blind round of six models, pause, move, cancel, try again, a season and a show counted before queueing | pass; the app refuses `av1` when no card can encode it |
+
+### Not tested
+
+- AV1 on a card that has it, any card but the RTX A6000 for the figures above, and more than one card at once.
+- Whole episodes: the longest clip here was 200 seconds.
+- Whether the pictures are good. That takes eyes: [how to compare](testing.md). What instruments say: [quality.md](quality.md).
+- A file whose field order changes half way is still taken for progressive (one was found). Set `--motion` by hand for it.
 
 ## On this machine
 
 | What | Where | Made for | Wired into `openupscale.sh` |
 | --- | --- | --- | --- |
 | `realesr-animevideov3.pth` (4x) | model store | animation, fast | yes, `anime` (default) |
+| `2xLiveActionV1_SPAN_490000.pth` (2x) | model store | live action with compression damage, fast | yes, `span` |
+| `realesr-general-x4v3.pth` (4x) | model store | noisy sources | yes, `general` |
+| `RealESRGAN_x2plus.pth` (2x) | model store | general pictures, slow | yes, `x2plus` |
+| NVIDIA Video Super Resolution | runner image | compressed video of at least 360 lines | yes, `vsr` and `vsr-ultra` ([notes](research/nvidia.md)) |
 | `RealESRGAN_x4plus.pth` (4x) | model store | general pictures, very slow | yes, `x4plus` |
 | `seedvr2_3b_fp16.safetensors`, `seedvr2_7b_fp16.safetensors` | model store | short, badly damaged scenes; very slow, 22 or 26 GB of graphics memory | yes, `seedvr2-3b` and `seedvr2-7b`, in ComfyUI's code |
 | `realesrgan-plus-anime` (4x) | video2x image | anime stills | no |
@@ -22,13 +73,10 @@ several FFmpeg images are also present.
 
 | Candidate | Best for | How it would run | Catch |
 | --- | --- | --- | --- |
-| [2xLiveActionV1_SPAN](https://openmodeldb.info/models/2x-LiveActionV1-SPAN) | live-action SD with compression damage | [Spandrel](https://github.com/chaiNNer-org/spandrel) (trtvideo later: one engine per frame size) | Apache-2.0 since 2026-07-31; not for VHS; does not denoise |
-| [RealESRGAN_x2plus](https://github.com/xinntao/Real-ESRGAN) | general 2x control | Spandrel | heavy |
 | [Where On Earth](https://openmodeldb.info/models/2x-Where-On-Earth-Upscale-Small) | mixed DVD footage | Spandrel | no ncnn build found |
 | [FlashVSR](https://github.com/OpenImagingLab/FlashVSR) | faster temporal restoration | own code | tested by its authors on other cards |
 | [LTX-2.3 Pixel Spatial Upscaler](https://huggingface.co/Lightricks/LTX-2.3-22b-IC-LoRA-Pixel-Spatial-Upscaler) | one favourite scene, creative version | ComfyUI with the 22B base model | invents detail; gated download; LTX-2 licence; base model is on the NAS, this adapter is not |
 | [HunyuanVideo 1.5 SR](https://github.com/Tencent-Hunyuan/HunyuanVideo-1.5) | research only | its own pipeline, from latents | needs a round trip through its encoder |
-| NVIDIA Video Super Resolution | fast bulk | `nvidia-vfx` | unverified on these cards; 360 lines recommended minimum ([notes](research/nvidia.md)) |
 
 Integration order, routes, weight links and licences: [research/models-2026-12.md](research/models-2026-12.md).
 
@@ -41,4 +89,8 @@ Integration order, routes, weight links and licences: [research/models-2026-12.m
 | `openupscale.sh compare` | blind comparison of engines on one excerpt | yes, `lanczos` for resizing and encoding only |
 | `openupscale.sh preview` / `upscale` | one sample / files and folders | yes |
 | `scripts/gpu_smoke.sh` | each wired GPU engine on a generated clip | yes |
+| `scripts/media_matrix.py` | every model, codec, option and kind of source on real clips, each file checked in full | yes |
+| `scripts/bench.py` | speed of the models side by side | yes |
+| `scripts/quality.py` | how near each model comes to a good picture that was made small and damaged | yes |
+| `scripts/codec_quality.py` | size, speed and loss of every codec and quality word | yes |
 | `third_party/tv-restoration-lab/` | scan, timed bench, blind-review sheets | partly |

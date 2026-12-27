@@ -132,6 +132,21 @@ def test_interlaced_video_idet_cannot_judge_is_not_mistaken_for_film(tmp_path: P
     assert motion("detect_motion", source) == "bob tff"
 
 
+# A drawn film on a DVD: true interlaced video in which most pictures move as film does.
+@pytest.mark.parametrize(("said", "expected"), [("tff", "bob tff"), ("prog", "progressive tff")])
+def test_partly_interlaced_video_is_interlaced_where_the_file_says_so(
+    tmp_path: Path, said: str, expected: str
+) -> None:
+    source = tmp_path / "a.mkv"
+    # Nine tenths of it move once a picture, as film does, and the last part once a field.
+    moving = TEXTURE.format(rate=50, speed=1).replace("n*1", "if(lt(n,540),floor(n/2)*2,n)")
+    ffmpeg(
+        "-f", "lavfi", "-i", f"{moving},{INTERLEAVE},setfield={said}", "-frames:v", 300,
+        *CODINGS["dvd_6m"][:4], *(["-flags", "+ilme+ildct"] if said == "tff" else []), source,
+    )  # fmt: skip
+    assert motion("detect_motion", source) == expected
+
+
 def test_an_ffmpeg_that_crashes_while_matching_is_no_sign_of_clean_fields(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

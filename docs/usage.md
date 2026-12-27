@@ -54,7 +54,7 @@ The default is HEVC, 8-bit, balanced quality, in MKV with the original sound and
 
 | Option | Values | Good to know |
 | --- | --- | --- |
-| `--codec` | `hevc`, `h264`, `av1`, `av1-cpu` | HEVC, on the card: small. H.264 plays anywhere and is a third larger. AV1 needs an RTX 40 or newer card; others write HEVC and say so. `av1-cpu` makes AV1 on the processor: about a tenth smaller than HEVC, and slow |
+| `--codec` | `hevc`, `h264`, `av1`, `av1-cpu` | HEVC, on the card: small. H.264 plays anywhere and is a third larger. AV1 needs an RTX 40 or newer card; others write HEVC and say so, and the web app does not offer it without such a card. `av1-cpu` makes AV1 on the processor: slow, and often no smaller than HEVC |
 | `--quality` | `smaller`, `balanced`, `best`, or a number | the number is the encoder's own, lower is better, and differs per codec |
 | `--bits` | `8`, `10` | 10 has much less banding at the same size, for players from about 2017 on; not with H.264 |
 | `--container` | `mkv`, `mp4` | MP4 turns text subtitles into its own kind and cannot hold those of DVD and Blu-ray |

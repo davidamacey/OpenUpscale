@@ -26,7 +26,7 @@ Faster forms of a model (TensorRT, half precision) round differently. The first 
 
 VMAF compares the encoded file with the lossless pictures that the model made. It was used to set the three quality words, and does not run on your files. CAMBI, part of VMAF, measures banding: 0 is none, and from about 5 it annoys.
 
-**Limits.** VMAF says how near the file is to the model's picture, not whether that picture is good. It must not be used to compare models: there is no perfect original to compare with, and sharpening can raise it. The same number from two codecs can still look different.
+**Limits.** VMAF says how near the file is to the model's picture, not whether that picture is good. It must not be used alone to compare models: an old video has no perfect original to compare with, and sharpening can raise it. The figures per model below come from good pictures that were made bad for the test. The same number from two codecs can still look different.
 
 ## The AI grade
 

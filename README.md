@@ -51,7 +51,8 @@ Behaviour, limits and settings: [docs/usage.md](docs/usage.md).
 | [docs/usage.md](docs/usage.md) | install options, what it does, what to expect, web app |
 | [docs/encoding.md](docs/encoding.md) | how the finished file is encoded, what each codec costs |
 | [docs/library.md](docs/library.md) | what is in the library and what is worth upscaling |
-| [docs/models.md](docs/models.md) | models, containers and scripts on hand |
+| [docs/models.md](docs/models.md) | models on hand, how fast each is, what was checked |
+| [docs/quality.md](docs/quality.md) | picture quality of each model, measured, and what the measures cannot say |
 | [docs/roadmap.md](docs/roadmap.md) | what is next, in order |
 | [docs/personal-media.md](docs/personal-media.md) | home videos that could be upscaled |
 | [docs/testing.md](docs/testing.md) | tests, GPU check and engine comparison |
