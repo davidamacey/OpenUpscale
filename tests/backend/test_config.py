@@ -7,7 +7,10 @@ from pathlib import Path
 import pytest
 from app.config import load_settings
 from app.db import make_sessions
+from app.main import create_app
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from pydantic_settings import SettingsError
 
 
 @pytest.fixture
@@ -65,6 +68,44 @@ def test_an_empty_passphrase_file_is_an_error_not_an_open_door(secrets):
     (secrets / "household_passphrase_argon2").write_text("")
     with pytest.raises(ValidationError):
         load_settings(secrets)
+
+
+def test_a_passphrase_that_is_no_plain_file_is_not_ignored(secrets):
+    (secrets / "household_passphrase_argon2").symlink_to("/nonexistent/elsewhere")
+    with pytest.warns(UserWarning, match="could not be resolved"), pytest.raises(ValueError):
+        load_settings(secrets)
+
+
+def test_an_unreadable_database_password_stops_the_start(secrets):
+    (secrets / "db_password").chmod(0)
+    with pytest.raises((OSError, SettingsError)):
+        load_settings(secrets)
+
+
+@pytest.mark.parametrize("token", ["missing", "empty", "unreadable"])
+def test_without_a_plex_token_every_page_still_works(
+    settings, context, queue, secrets, monkeypatch, token
+):
+    """Settings as Compose gives them to somebody who has no Plex server."""
+    path = secrets / "plex_token"
+    if token == "missing":
+        path.unlink()
+    elif token == "empty":
+        path.write_text("")
+    else:
+        path.chmod(0)
+    monkeypatch.setenv("PLEX_URL", "")
+    for name in ("media_dir", "output_dir", "work_dir", "model_store_dir"):
+        monkeypatch.setenv(name.upper(), str(getattr(settings, name)))
+    with TestClient(create_app(load_settings(secrets), context.sessions, queue)) as client:
+        assert client.get("/api/system").json()["plex"] == "off"
+        listed = client.get("/api/media/browse", params={"root": "tv", "path": "Show"})
+        assert [item["name"] for item in listed.json()["items"]] == ["one.mkv", "two.mkv"]
+        still = client.get("/api/media/thumb", params={"root": "tv", "path": "Show/one.mkv"})
+        assert still.status_code == 200
+        assert still.headers["content-type"] == "image/jpeg"
+        for page in ("engines", "rounds", "jobs", "results", "profiles", "session"):
+            assert client.get(f"/api/{page}").status_code == 200, page
 
 
 @pytest.mark.parametrize("content", [None, "", "too-short-to-use"])

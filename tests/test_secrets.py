@@ -1,9 +1,10 @@
 """Secret files, sign-in switch and database copy, with a stand-in for Docker."""
 
+import re
 from pathlib import Path
 
 import pytest
-from test_setup import Machine, edit_env, install_web
+from test_setup import ROOT, Machine, edit_env, install_web
 
 OLD, NEW = "openupscale_postgres_data", "openupscale_postgres18_data"
 
@@ -65,6 +66,30 @@ def test_values_in_env_are_moved_and_never_printed(machine: Machine) -> None:
     again = machine.run("scripts/make_secrets.sh")
     assert again.returncode == 0, again.stderr
     assert machine.secret("plex_token") == "tok-123"
+
+
+@pytest.mark.parametrize("token", ["missing", "empty", "unreadable"])
+def test_setup_doctor_and_start_work_without_plex(machine: Machine, token: str) -> None:
+    edit_env(machine, "PLEX_URL", "PLEX_URL=")
+    path = machine.repo / "secrets/plex_token"
+    if token != "missing":
+        path.write_text("")
+        path.chmod(0 if token == "unreadable" else 0o600)
+    services = "postgres redis api worker downloader frontend"
+    for result in (
+        machine.setup("--yes"),
+        machine.doctor(FAKE_SERVICES=services),
+        machine.run("openupscale.sh", "start"),
+    ):
+        assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_compose_needs_no_file_for_an_optional_secret() -> None:
+    """A `secrets:` entry whose file is missing would stop `docker compose up`."""
+    compose = (ROOT / "docker-compose.yml").read_text()
+    declared = compose.split("\nsecrets:\n")[1]
+    assert re.findall(r"^  (\w+):", declared, re.MULTILINE) == ["db_password"]
+    assert "target: /run/secrets\n" in compose
 
 
 def test_two_different_passwords_are_not_guessed_between(machine: Machine) -> None:

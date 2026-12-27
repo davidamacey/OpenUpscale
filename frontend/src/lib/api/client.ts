@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { type AxiosInstance } from 'axios';
 
 export const http = axios.create({ baseURL: '/api', timeout: 30_000 });
 
@@ -8,6 +8,14 @@ function errorMessage(data: unknown, fallback: string): string {
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail)) return detail.map((v: { msg?: string }) => v.msg).join('; ');
   return fallback;
+}
+
+/** Calls `ended` on every answer that asks for sign-in; the caller still gets the error. */
+export function onUnauthorized(client: AxiosInstance, ended: () => void): void {
+  client.interceptors.response.use(undefined, (error) => {
+    if (error.response?.status === 401) ended();
+    return Promise.reject(error);
+  });
 }
 
 http.interceptors.response.use(

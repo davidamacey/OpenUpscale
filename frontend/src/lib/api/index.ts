@@ -8,6 +8,9 @@ const put = async <R>(url: string, body: unknown) => (await http.put<R>(url, bod
 const id = encodeURIComponent;
 
 export const api = {
+  session: () => get<T.Session>('/session'),
+  signIn: (passphrase: string) => post<void>('/session', { passphrase }),
+  signOut: () => http.delete<void>('/session'),
   system: () => get<T.System>('/system'),
   smoke: () => get<T.Task>('/system/smoke'),
   startSmoke: () => post<T.Task>('/system/smoke'),

@@ -7,17 +7,39 @@ https://docs.pydantic.dev/latest/concepts/pydantic_settings/#secrets
 
 from __future__ import annotations
 
+import logging
+import os
 from pathlib import Path
-from typing import Self
+from typing import Any, Self
 
 from pydantic import AliasChoices, Field, SecretStr, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic.fields import FieldInfo
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SecretsSettingsSource,
+    SettingsConfigDict,
+)
 from sqlalchemy.engine import URL
 
+LOG = logging.getLogger("openupscale.config")
 MEDIA_ROOT_NAMES = ("tv", "movies", "home", "pictures")
 SECRETS_DIR = Path("/run/secrets")
 MIN_GATE_SECRET = 32
 _REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+class _SecretFiles(SecretsSettingsSource):
+    """Plex is optional: a token that cannot be read turns it off instead of stopping the app."""
+
+    def get_field_value(self, field: FieldInfo, field_name: str) -> tuple[Any, str, bool]:
+        try:
+            return super().get_field_value(field, field_name)
+        except (OSError, ValueError) as error:
+            if field_name != "plex_token":
+                raise
+            LOG.warning("Plex is off: its token cannot be read (%s)", type(error).__name__)
+            return None, field_name, False
 
 
 class Settings(BaseSettings):
@@ -71,6 +93,18 @@ class Settings(BaseSettings):
     gate_secret_file: Path | None = None
     sign_out_url: str = ""
 
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: SecretsSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        files = _SecretFiles(settings_cls, secrets_dir=file_secret_settings.secrets_dir)
+        return init_settings, env_settings, files
+
     @model_validator(mode="after")
     def _gate_secret_is_usable(self) -> Self:
         if self.gate_secret_file and len(self.gate_secret() or "") < MIN_GATE_SECRET:
@@ -108,4 +142,9 @@ class Settings(BaseSettings):
 
 
 def load_settings(secrets_dir: Path = SECRETS_DIR) -> Settings:
-    return Settings(_secrets_dir=secrets_dir if secrets_dir.is_dir() else None)
+    settings = Settings(_secrets_dir=secrets_dir if secrets_dir.is_dir() else None)
+    # A folder or a link to elsewhere is skipped above; that must not leave the app open.
+    passphrase = secrets_dir / "household_passphrase_argon2"
+    if settings.household_passphrase_argon2 is None and os.path.lexists(passphrase):
+        raise ValueError(f"{passphrase} is not a plain file")
+    return settings

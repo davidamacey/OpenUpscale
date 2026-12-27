@@ -62,7 +62,8 @@
           <span class="chip {PLEX[system.plex].chip}">{PLEX[system.plex].text}</span>
         </div>
         <p class="text-body text-fg-2">
-          Titles and artwork for the Videos page. Set PLEX_URL and PLEX_TOKEN in the .env file.
+          Optional titles and artwork for the Videos page. Set PLEX_URL and PLEX_TOKEN in the .env
+          file, then run scripts/make_secrets.sh, which keeps the token in a file of its own.
           Without Plex, a picture beside the video or a still frame is used.
         </p>
       </section>
