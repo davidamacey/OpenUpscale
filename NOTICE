@@ -1,0 +1,9 @@
+OpenUpscale
+Licensed under the GNU Affero General Public License, version 3 (see LICENSE).
+
+third_party/uvq holds code from Google's UVQ (https://github.com/google/uvq), Apache License 2.0
+(see third_party/uvq/LICENSE).
+
+The upscaling and grading models are downloaded on request and are not part of this repository;
+each keeps its own licence, listed in models/manifest.tsv. video2x, ffmpeg and NVIDIA's
+nvidia-vfx wheel are used as installed and keep their own licences.
