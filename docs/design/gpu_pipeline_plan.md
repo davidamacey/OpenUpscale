@@ -419,6 +419,21 @@ default build level (4 to 6).
 | `x2plus` | first convolution and 3 of 23 blocks in FP32 | PyTorch, `channels_last` | TensorRT with 2, 3 or 4 stages: 4 to 6. PyTorch with 2 stages: 4 on one frame of 787, a fifth faster |
 | `x4plus` | none short of FP32 everywhere | PyTorch FP32 | all in FP16: 8 (12 in TensorRT), three times as fast; 16 of 24 stages in FP32: still 7; TF32: 3, a fifth faster |
 
+Speed, 640x480 to 1080p, median of three runs (`x4plus`: one, with other work on the card). "Loop" leaves out
+start-up; "before" is the old whole run at a similar load. NVIDIA VSR is measured too, but its numbers stay private.
+
+| Model | Before, whole run | Now, whole run | Loop | Worst picture of 787 |
+| --- | --- | --- | --- | --- |
+| `lanczos` | 4.7 s, without a container | 14.3 s | 208 fps | - |
+| `span` | 31 s | 22 s | 108 fps | 69.5 dB, 2 of 255 |
+| `anime` | 50 to 53 s | 24 s | 97 fps | 74.7 dB, 2 |
+| `general` | 50 to 53 s | 37 s | 40 fps | 70.7 dB, 3 |
+| `x2plus` | 103 s | 107 s | 8.6 fps | 73.2 dB, 2 |
+| `x4plus` | - | 853 s | 0.9 fps | the reference itself |
+
+`x2plus` is no faster than before because it is now correct: in FP16 alone it ran at 12 fps and failed the check. The
+targets of 12 s for `span` and 15 s for `anime` and `general` are missed, by the container's start and start-up.
+
 - **Order matters when lowering precision.** `module.half()` followed by `.float()` on the first layers leaves them
   with rounded weights, and the cure seems not to work. Lower only the rest.
 - **Casting every convolution's inputs to FP32** while keeping FP16 between them (the survey's proposal) passed for
