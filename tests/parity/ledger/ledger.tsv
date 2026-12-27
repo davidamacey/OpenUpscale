@@ -12,3 +12,5 @@ tests/test_imports.py::test_utils_episode_parser	archived unchanged with its cod
 tests/test_imports.py::test_utils_gpu	archived unchanged with its code to legacy/torch-2026-03/test_imports.py (unmaintained)
 tests/test_imports.py::test_utils_logging	archived unchanged with its code to legacy/torch-2026-03/test_imports.py (unmaintained)
 tests/test_imports.py::test_utils_video	archived unchanged with its code to legacy/torch-2026-03/test_imports.py (unmaintained)
+frontend/src/lib/jobs.test.ts::updates known jobs in place, puts new ones first and keeps older pages	frontend/src/lib/pagedList.test.ts::updates known items in place, puts new ones first and keeps older pages
+frontend/src/lib/viewer/frames.test.ts::reads the frame rate despite dropped frames	the guess is gone, the API sends the rate; frontend/src/tests/round.test.ts::steps through every frame at %f fps

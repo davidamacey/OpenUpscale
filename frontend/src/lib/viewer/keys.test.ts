@@ -8,4 +8,20 @@ describe('keys', () => {
     expect(commandFor('L', 3)).toEqual({ do: 'loop' });
     expect(commandFor('x', 3)).toBeNull();
   });
+
+  it.each([
+    [' ', { do: 'toggle' }],
+    ['l', { do: 'loop' }],
+    ['s', { do: 'layout' }],
+    ['0', { do: 'fit' }],
+    [',', { do: 'step', frames: -1 }],
+    ['.', { do: 'step', frames: 1 }],
+    ['ArrowLeft', { do: 'skip', seconds: -1 }],
+    ['ArrowRight', { do: 'skip', seconds: 1 }],
+    ['+', { do: 'zoom', factor: 1.5 }],
+    ['=', { do: 'zoom', factor: 1.5 }],
+    ['-', { do: 'zoom', factor: 1 / 1.5 }],
+  ])('does with %j what the shortcut list says', (key, command) => {
+    expect(commandFor(key, 3)).toEqual(command);
+  });
 });

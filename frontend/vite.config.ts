@@ -1,4 +1,5 @@
 import { sveltekit } from '@sveltejs/kit/vite';
+import { svelteTesting } from '@testing-library/svelte/vite';
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
@@ -21,5 +22,28 @@ export default defineConfig({
       '/api': { target: process.env.API_URL ?? 'http://api:8000', changeOrigin: false },
     },
   },
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          environment: 'node',
+          include: ['src/**/*.test.ts'],
+          exclude: ['src/tests/**'],
+        },
+      },
+      {
+        // Whole pages in a simulated browser, with the API stood in for.
+        extends: true,
+        plugins: [svelteTesting()],
+        test: {
+          name: 'pages',
+          environment: 'jsdom',
+          include: ['src/tests/**/*.test.ts'],
+          setupFiles: ['src/tests/setup.ts'],
+        },
+      },
+    ],
+  },
 });

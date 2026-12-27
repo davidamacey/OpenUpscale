@@ -1,6 +1,8 @@
 <!-- Opened with "?" anywhere outside a text field. -->
 <script lang="ts">
   import Modal from './Modal.svelte';
+  import { dialogOpen } from '#lib/dialogs.js';
+  import { sessionStore } from '#lib/stores/session.svelte.js';
 
   let open = $state(false);
 
@@ -12,6 +14,7 @@
     ['L', 'Viewer: loop on or off'],
     ['S', 'Viewer: side by side or one at a time'],
     ['+, -, 0', 'Viewer: zoom in, zoom out, fit'],
+    ['Ctrl and wheel', 'Viewer: zoom at the pointer'],
     ['?', 'Show this list'],
     ['Esc', 'Close a dialog'],
   ];
@@ -20,6 +23,7 @@
     const target = e.target as HTMLElement;
     if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (target.closest('input, textarea, select, [contenteditable]')) return;
+    if (sessionStore.locked || dialogOpen()) return;
     open = true;
   }
 </script>

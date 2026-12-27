@@ -1,4 +1,4 @@
-/** The contract's fixed choices, with their labels. No endpoint serves these lists. */
+/** Labels for the contract's fixed choices. No endpoint serves these; a choice left out fails the type check. */
 import type { Height, Motion, SourceKind } from './types';
 
 export const SOURCE_KINDS: Record<SourceKind, string> = {
@@ -18,7 +18,9 @@ export const MOTIONS: Record<Motion, string> = {
   bob: 'Deinterlace (bob)',
 };
 
-export const HEIGHTS: Height[] = [480, 720, 1080, 2160];
+const HEIGHT_CHOICES: Record<Height, true> = { 480: true, 720: true, 1080: true, 2160: true };
+
+export const HEIGHTS = Object.keys(HEIGHT_CHOICES).map(Number) as Height[];
 
 export const sourceKinds = Object.keys(SOURCE_KINDS) as SourceKind[];
 export const motions = Object.keys(MOTIONS) as Motion[];

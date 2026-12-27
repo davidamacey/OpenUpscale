@@ -2,7 +2,7 @@
   import Icon from '../ui/Icon.svelte';
   import { rangeFill } from '#lib/actions/rangeFill.js';
   import { formatTime } from '#lib/format.js';
-  import { FRAME_RATES, frameIndex, DEFAULT_FPS } from '#lib/viewer/frames.js';
+  import { frameIndex } from '#lib/viewer/frames.js';
   import type { Command } from '#lib/viewer/keys.js';
 
   let {
@@ -12,8 +12,7 @@
     loop,
     muted,
     scale,
-    detected,
-    fps = $bindable(),
+    fps,
     run,
     onseek,
     onmute,
@@ -24,15 +23,13 @@
     loop: boolean;
     muted: boolean;
     scale: number;
-    detected: number | null;
     fps: number;
     run: (command: Command) => void;
     onseek: (time: number) => void;
     onmute: () => void;
   } = $props();
 
-  const rate = (value: number) => Number(value.toFixed(3));
-  const frame = $derived(frameIndex(time, fps || detected || DEFAULT_FPS));
+  const frame = $derived(frameIndex(time, fps));
 </script>
 
 <input
@@ -83,15 +80,6 @@
   <span class="font-mono text-meta text-fg-2">
     {formatTime(time)} / {formatTime(duration)}, frame {frame}
   </span>
-  <label class="flex items-center gap-1 text-meta text-fg-2">
-    Frame rate
-    <select class="select w-auto" bind:value={fps}>
-      <option value={0}>Auto{detected ? ` (${rate(detected)})` : ''}</option>
-      {#each FRAME_RATES as value (value)}
-        <option {value}>{rate(value)}</option>
-      {/each}
-    </select>
-  </label>
   <div class="ml-auto flex items-center gap-1">
     <button
       type="button"

@@ -11,7 +11,7 @@
   import RoundProgress from './RoundProgress.svelte';
   import ScoreSheet from './ScoreSheet.svelte';
   import { api } from '#lib/api/index.js';
-  import { errorText } from '#lib/api/client.js';
+  import { ApiError, errorText } from '#lib/api/client.js';
   import { SOURCE_KINDS } from '#lib/api/options.js';
   import { formatTime } from '#lib/format.js';
   import { gradeNote, isPending } from '#lib/grade.js';
@@ -29,10 +29,16 @@
   let error = $state('');
   let confirming = $state(false);
   let saving = $state(false);
+  let broken = $state<Record<string, boolean>>({});
   let stop = () => {};
 
   const clip = $derived(round?.clips[index]);
   const left = $derived(round ? unranked(round, draft) : 0);
+  const unplayable = $derived(
+    round?.clips.flatMap((c, i) =>
+      c.outputs.filter((o) => broken[o.id]).map((o) => `clip ${i + 1}, ${o.label}`)
+    ) ?? []
+  );
 
   function watch() {
     stop();
@@ -41,6 +47,7 @@
       try {
         const next = await api.round(id);
         if (next.status === 'ready') draft = loadDraft(localStorage, next);
+        if (next.status === 'scored') dropDraft(localStorage, id);
         // While a grade is worked out nothing else changes: the viewer is not handed a new round each time.
         if (next.status !== round?.status || next.grade_status !== round.grade_status) round = next;
         error = '';
@@ -63,6 +70,8 @@
       if (isPending(round)) watch();
     } catch (err) {
       toast.error(errorText(err));
+      // Scored in another tab, for example: show the round as it is now.
+      if (err instanceof ApiError && err.status === 409) watch();
     } finally {
       saving = false;
     }
@@ -114,7 +123,7 @@
         {clip.source}, from {formatTime(clip.start_s)} for {clip.seconds} s
       </p>
       {#key clip.id}
-        <BlindViewer outputs={clip.outputs} />
+        <BlindViewer outputs={clip.outputs} frameRate={clip.frame_rate} bind:broken />
       {/key}
       <ScoreSheet
         {clip}
@@ -132,12 +141,17 @@
           <button
             type="button"
             class="btn btn-primary"
-            disabled={left > 0 || saving}
+            disabled={left > 0 || unplayable.length > 0 || saving}
             onclick={() => (confirming = true)}
           >
             Save scores and reveal
           </button>
           {#if left}<p class="text-body text-fg-2">{left} outputs still need a rank.</p>{/if}
+          {#if unplayable.length}
+            <p class="text-body text-danger-text" role="status">
+              Not playable, load again before you save: {unplayable.join('; ')}
+            </p>
+          {/if}
         </div>
       {/if}
     </div>

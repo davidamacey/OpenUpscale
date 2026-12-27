@@ -7,22 +7,29 @@
   import Icon from '../ui/Icon.svelte';
   import VideoPane from './VideoPane.svelte';
   import ViewerControls from './ViewerControls.svelte';
-  import { DEFAULT_FPS, detectFps } from '#lib/viewer/frames.js';
+  import { dialogOpen } from '#lib/dialogs.js';
+  import { DEFAULT_FPS } from '#lib/viewer/frames.js';
   import { commandFor, type Command } from '#lib/viewer/keys.js';
   import { Transport } from '#lib/viewer/transport.js';
   import { FIT, panBy, zoomAt, zoomTransform } from '#lib/viewer/zoom.js';
   import type { Output } from '#lib/api/types.js';
 
-  let { outputs }: { outputs: Output[] } = $props();
+  let {
+    outputs,
+    frameRate,
+    broken = $bindable(),
+  }: {
+    outputs: Output[];
+    frameRate: number;
+    /** By output ID: the video could not be played. */
+    broken: Record<string, boolean>;
+  } = $props();
 
   const videos: Record<string, HTMLVideoElement> = {};
-  let broken = $state<Record<string, boolean>>({});
   let ratio = $state(16 / 9);
   let shown = $state(0);
   let sideBySide = $state(false);
   let zoom = $state(FIT);
-  let fpsChoice = $state(0);
-  let detected = $state<number | null>(null);
   let now = $state({ time: 0, duration: 0, playing: false });
   let loop = $state(true);
   let muted = $state(false);
@@ -30,9 +37,10 @@
   const playable = () =>
     outputs.filter((o) => videos[o.id] && !broken[o.id]).map((o) => videos[o.id]);
   const transport = new Transport(playable);
+  const fps = $derived(frameRate || DEFAULT_FPS);
 
   function refresh() {
-    transport.fps = fpsChoice || detected || DEFAULT_FPS;
+    transport.fps = fps;
     transport.loop = loop;
     transport.muted = muted;
     transport.tick();
@@ -44,23 +52,26 @@
       refresh();
       frame = requestAnimationFrame(step);
     });
-    // https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/requestVideoFrameCallback
-    const master = playable()[0];
-    let times: number[] = [];
-    let handle = 0;
-    const sample: Parameters<HTMLVideoElement['requestVideoFrameCallback']>[0] = (_, meta) => {
-      times = [...times.slice(-59), meta.mediaTime];
-      detected = detectFps(times) ?? detected;
-      handle = master.requestVideoFrameCallback(sample);
-    };
-    if (master && 'requestVideoFrameCallback' in master) {
-      handle = master.requestVideoFrameCallback(sample);
-    }
-    return () => {
-      cancelAnimationFrame(frame);
-      if (handle) master.cancelVideoFrameCallback(handle);
-    };
+    return () => cancelAnimationFrame(frame);
   });
+
+  function loaded(size: number | null) {
+    if (size) ratio = size;
+    // One that was loaded again joins the others where they are.
+    if (!transport.playing && transport.time) transport.seek(transport.time);
+  }
+
+  /** A click leaves the focus on its button, where Space would press that button again. */
+  function keepFocus(node: HTMLElement) {
+    const back = (e: MouseEvent) => {
+      // `detail` is 0 for a button pressed from the keyboard, which keeps its focus.
+      if (e.detail && (e.target as HTMLElement).closest('button')) {
+        node.focus({ preventScroll: true });
+      }
+    };
+    node.addEventListener('click', back);
+    return () => node.removeEventListener('click', back);
+  }
 
   function run(command: Command) {
     switch (command.do) {
@@ -93,7 +104,7 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
-    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog:modal')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || dialogOpen()) return;
     const target = e.target as HTMLElement;
     if (target.closest('textarea, select, input:not([type=range], [type=checkbox], [type=radio])'))
       return;
@@ -108,7 +119,12 @@
 
 <svelte:window {onkeydown} />
 
-<section class="surface space-y-3 p-3" aria-label="Blind viewer">
+<section
+  {@attach keepFocus}
+  class="surface space-y-3 p-3 outline-none"
+  aria-label="Blind viewer"
+  tabindex="-1"
+>
   <div class="flex flex-wrap items-center gap-2">
     <div role="group" aria-label="Output shown" class="flex flex-wrap gap-1">
       {#each outputs as output, i (output.id)}
@@ -150,10 +166,12 @@
         stacked={!sideBySide}
         active={i === shown}
         transform={zoomTransform(zoom)}
+        zoomed={zoom.scale > 1}
         failed={broken[output.id] ?? false}
         onvideo={(video) => (videos[output.id] = video)}
-        onratio={(value) => (ratio = value)}
+        onloaded={loaded}
         onerror={() => (broken[output.id] = true)}
+        onretry={() => (broken[output.id] = false)}
         onzoom={(factor, x, y) => (zoom = zoomAt(zoom, factor, x, y))}
         onpan={(dx, dy) => (zoom = panBy(zoom, dx, dy))}
       />
@@ -165,8 +183,7 @@
     {loop}
     {muted}
     scale={zoom.scale}
-    {detected}
-    bind:fps={fpsChoice}
+    {fps}
     {run}
     onseek={(time) => {
       transport.seek(time);
