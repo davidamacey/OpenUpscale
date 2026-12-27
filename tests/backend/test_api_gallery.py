@@ -185,6 +185,25 @@ def test_plex_names_shows_episodes_and_movies(with_plex, tmp_path):
     assert entries(with_plex, "movies")["Big Film"]["title"] == "Big Film"
 
 
+def test_a_season_folder_is_named_by_its_season(context, queue, films, plex_server, monkeypatch):
+    season = _video(
+        12,
+        "Later",
+        "/data/tv/Show/Show Season 2/later.mkv",
+        'type="episode" grandparentRatingKey="10" parentIndex="2" index="1" '
+        'parentThumb="/library/metadata/12/thumb/1"',
+    )
+    key = ("/library/sections/1/all", "4")
+    monkeypatch.setitem(
+        ANSWERS, key, f'<MediaContainer size="1" totalSize="1">{season}</MediaContainer>'
+    )
+    (films.media_dir / "tv/Show/Show Season 2").mkdir()
+    client = client_with(context, queue, plex_server.url)
+    folder = entries(client, "tv", "Show")["Show Season 2"]
+    assert (folder["title"], folder["subtitle"]) == ("Season 2", "The Show")
+    assert entries(client, "tv")["Show"]["title"] == "The Show"
+
+
 def test_the_index_never_asks_for_items_one_by_one(with_plex, plex_server):
     entries(with_plex, "tv", "Show")
     paths = [urlsplit(path).path for path, _ in plex_server.requests]

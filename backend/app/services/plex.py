@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -33,6 +34,7 @@ RETRY_S = 60
 TIMEOUT_S = 10
 PAGE_SIZE = 500
 MAX_IMAGE_BYTES = 5_000_000
+SEASON_FOLDER = re.compile(r"(season|series)[ ._-]*\d+|^s\d+$|^specials$", re.IGNORECASE)
 PLEX_ERRORS = (
     requests.RequestException,
     PlexApiException,
@@ -58,6 +60,13 @@ def _episode_code(item) -> str | None:
     if item.parentIndex is None or item.index is None:
         return None
     return f"S{item.parentIndex} E{item.index}"
+
+
+def _season_art(episode, show: Art) -> Art:
+    """A season's folder, so that the seasons of one show can be told apart."""
+    name = "Specials" if episode.parentIndex == 0 else f"Season {episode.parentIndex}"
+    thumb = episode.parentThumb or show.thumb
+    return Art(name, show.title, show.summary, thumb, poster=True)
 
 
 class PlexLibrary:
@@ -151,11 +160,12 @@ class PlexLibrary:
     def _index(self, server: PlexServer) -> tuple[SuffixIndex, SuffixIndex]:
         files, folders = SuffixIndex(), SuffixIndex()
 
-        def add(path: str, video: Art, owner: Art) -> None:
+        def add(path: str, video: Art, owner: Art, season: Art | None = None) -> None:
             parts = split(path)
             files.add(parts, video)
             for depth in range(1, len(parts)):
-                folders.add(parts[:depth], owner)
+                own = season and depth == len(parts) - 1 and SEASON_FOLDER.search(parts[-2])
+                folders.add(parts[:depth], season if own else owner)
 
         for section in server.library.sections():
             if section.type == "movie":
@@ -173,6 +183,9 @@ class PlexLibrary:
                     if show is None:
                         continue
                     art = _art(episode, _episode_code(episode), poster=False)
+                    season = None
+                    if episode.parentIndex is not None:
+                        season = _season_art(episode, show)
                     for path in filter(None, episode.locations):
-                        add(path, art, show)
+                        add(path, art, show, season)
         return files, folders
