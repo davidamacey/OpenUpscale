@@ -57,8 +57,8 @@ class Timed:
 
 class Round(Public, Timed, Base):
     __tablename__ = "rounds"
-    # Startup recovery reads the rounds still rendering.
-    __table_args__ = (Index(None, "status", "id"),)
+    # Startup recovery reads the rounds still rendering, and those waiting for a grade.
+    __table_args__ = (Index(None, "status", "id"), Index(None, "grade_status", "id"))
 
     name: Mapped[str] = mapped_column(String(120))
     source_kind: Mapped[str] = mapped_column(String(32))
@@ -66,6 +66,8 @@ class Round(Public, Timed, Base):
     height: Mapped[int]
     motion: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16))
+    # Never leaves the backend before the round is scored.
+    grade_status: Mapped[str] = mapped_column(String(16), default="off", server_default="off")
     clips: Mapped[list[Clip]] = relationship(order_by="Clip.position", cascade="all, delete-orphan")
 
 
@@ -97,6 +99,20 @@ class Output(Public, Base):
     rank: Mapped[int | None]
     severe: Mapped[bool | None]
     note: Mapped[str | None] = mapped_column(String(500))
+
+
+class OutputGrade(Keyed, Timed, Base):
+    """An output's AI grade. In a table of its own, so reading a round does not load it."""
+
+    __tablename__ = "output_grades"
+    __table_args__ = (UniqueConstraint("output_id", "version"),)
+
+    output_id: Mapped[int] = mapped_column(BigKey, ForeignKey("outputs.id"))
+    version: Mapped[str] = mapped_column(String(16))
+    grade: Mapped[float | None]
+    flags: Mapped[list] = mapped_column(JSON)
+    # Raw values of the version and of the plain resize, so new rules can be tried without a GPU.
+    metrics: Mapped[dict] = mapped_column(JSON)
 
 
 class Job(Public, Timed, Base):

@@ -1,6 +1,17 @@
 # Plan: hidden AI grade for upscaled versions
 
-Status: plan, 2026-12-26. Nothing here is built. No model named here has been run on our images yet; "unverified" marks what step 1 must check.
+Status, 2026-12-26: steps 2 to 6 are built. Step 1 (three real clips on the GPU) and step 7 (calibration) are open, so the rules file is `v0.json`, not `v1.json`: starting values from one generated clip. How to run step 1: [testing.md](../testing.md). "Unverified" below marks what was open when the plan was written.
+
+Found while building, on the CPU with torch 2.14.1:
+
+- torchmetrics still loads the ARNIQA regressor from its TorchScript file (with a deprecation warning), so nothing was converted.
+- UVQ 1.5 runs unchanged. Its reader stretches every picture to 1920x1080 (it does not pad), the same for all versions.
+- On one generated clip all measurements except faces (none in it) told good and bad copies apart the right way.
+- `blurdetect` can read a sharpened copy as slightly softer when the picture is full of fine noise. Check it on real clips.
+- A shift in overall brightness of more than 8 of 255 also trips the halo guard.
+- Grading stops when a round waits for the GPU and starts again after it, so it does not delay a round.
+- YuNet and SFace are a manifest group of their own, `grading-faces`, fetched only with `AI_GRADE_FACES=on`.
+- Not done: the extra step in `scripts/gpu_smoke.sh`; `grader/trial.py` checks the real models instead.
 
 ## Goal
 

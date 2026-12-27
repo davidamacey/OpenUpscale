@@ -29,6 +29,8 @@ x-env: &env
   OUTPUT_DIR: /output
   WORK_DIR: /work
   MODEL_STORE_DIR: /models
+  AI_GRADE: ${AI_GRADE:-on}
+  AI_GRADE_FACES: ${AI_GRADE_FACES:-off}
 
 # Sources are mounted read-only. A missing folder is an error: Docker must not create an empty one.
 x-media:

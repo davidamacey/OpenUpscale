@@ -24,6 +24,9 @@ class Settings:
     plex_url: str = ""
     # Never in a repr, so it cannot reach a log with the settings.
     plex_token: str = field(default="", repr=False)
+    ai_grade: bool = True
+    # Compares faces on this machine; off until the owner turns it on.
+    ai_grade_faces: bool = False
 
     @property
     def openupscale(self) -> Path:
@@ -33,6 +36,11 @@ class Settings:
         """The mounted media folders by the name the browser uses."""
         found = {name: self.media_dir / name for name in MEDIA_ROOT_NAMES}
         return {name: path for name, path in found.items() if path.is_dir()}
+
+
+def _switch(name: str, default: bool) -> bool:
+    value = os.environ.get(name, "").strip().lower()
+    return value in ("on", "true", "yes", "1") if value else default
 
 
 def _database_url() -> str:
@@ -60,4 +68,6 @@ def load_settings() -> Settings:
         model_store_dir=Path(env.get("MODEL_STORE_DIR", "/models")),
         plex_url=env.get("PLEX_URL", ""),
         plex_token=env.get("PLEX_TOKEN", ""),
+        ai_grade=_switch("AI_GRADE", True),
+        ai_grade_faces=_switch("AI_GRADE_FACES", False),
     )

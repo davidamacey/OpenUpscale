@@ -1,0 +1,17 @@
+# Added to the runner image's Python (torch 2.14.1, torchvision 0.29.1, numpy, av and safetensors are there).
+opencv-python-headless==4.13.0.92
+timm==1.0.32
+torchmetrics==1.9.0
+# Needed by the three above and not in the image.
+anyio==4.16.0
+click==8.5.1
+h11==0.16.0
+hf-xet==1.8.2
+httpcore2==2.18.2
+httpx2==2.18.2
+huggingface-hub==2.8.0
+idna==3.22
+lightning-utilities==0.15.3
+pyyaml==6.0.5
+tqdm==4.70.2
+truststore==0.10.5

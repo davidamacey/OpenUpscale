@@ -12,6 +12,29 @@
 A 10 s clip with six engines at 1080p took about six minutes on an A6000 with the server heavily loaded
 (2026-12-26). `anime` is for animation. SeedVR2 weights are stored but have no runner yet.
 
+## The AI grade
+
+After a round is ready, a second task measures every version against a plain resize of the same clip: blocks,
+sharpness, two learned scores, and guards for halos, drift, invented content, lettering and flicker. You see it only
+after saving your scores. 50 means "same as a plain resize". It needs the `grading` weights (**Models**, then
+Download models, or `scripts/fetch_models.sh grading`); without them, or with `AI_GRADE=off`, rounds work as before.
+`AI_GRADE_FACES=on` adds a face comparison (`grading-faces` weights). Faces and text are never stored, only numbers.
+
+The scales and limits in `backend/app/grading/v0.json` are starting values from one generated clip. To check them on
+real clips, cut three SD excerpts, then run the trial in the worker image:
+
+```bash
+mkdir -p results/grader-trial
+ffmpeg -ss 300 -i "<episode>" -t 20 -map 0:v:0 -c:v ffv1 results/grader-trial/1.mkv   # also 2.mkv and 3.mkv
+docker run --rm --gpus '"device=0"' --network none -w /app -v "<model store>":/models:ro \
+    -v "$PWD/results/grader-trial":/trial openupscale-worker:local \
+    python -m grader.trial --out /trial/out /trial/1.mkv /trial/2.mkv /trial/3.mkv
+```
+
+It prints `ok` or `MISS` for each measurement, the time and GPU memory used, and suggested scales and limits. New
+values go in a new rules file (`v1.json`) with `CURRENT_VERSION` in `backend/app/services/grading.py`; never edit a
+rules file that has been used.
+
 ## Start here when the GPUs are free
 
 Read [roadmap.md](roadmap.md) first. Check `nvidia-smi` and that other projects have finished.

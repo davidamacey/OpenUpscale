@@ -7,6 +7,20 @@ export type Height = 480 | 720 | 1080 | 2160;
 export type TaskStatus = 'idle' | 'queued' | 'running' | 'done' | 'failed';
 export type RoundStatus = 'rendering' | 'ready' | 'scored' | 'failed';
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+export type GradeStatus = 'off' | 'queued' | 'running' | 'done' | 'failed';
+export type GradeFlag = 'halo' | 'drift' | 'invented' | 'face' | 'lettering' | 'flicker';
+export type GradeMetric =
+  | 'blockiness'
+  | 'sharpness'
+  | 'arniqa'
+  | 'uvq'
+  | 'halo'
+  | 'source_match'
+  | 'embedding_match'
+  | 'faces'
+  | 'lettering'
+  | 'flicker';
+export type GradeState = 'better' | 'same' | 'worse' | 'not-applicable' | 'error';
 
 export interface Page<T> {
   items: T[];
@@ -27,11 +41,17 @@ export interface Folder {
   free_gb: number;
 }
 
+interface Grading {
+  status: 'off' | 'not-installed' | 'ready';
+  faces: 'off' | 'not-installed' | 'ready';
+}
+
 export interface System {
   gpus: Gpu[];
   folders: Folder[];
   worker_online: boolean;
   plex: 'off' | 'connected' | 'error';
+  grading: Grading;
 }
 
 export interface Task {
@@ -87,6 +107,22 @@ export interface RoundRequest {
   engines: string[];
 }
 
+interface GradePart {
+  name: GradeMetric;
+  value: number | null;
+  /** The same for a plain resize. */
+  baseline: number | null;
+  state: GradeState;
+}
+
+export interface Grade {
+  /** 0 to 100, 50 is a plain resize; null if one part failed. */
+  score: number | null;
+  version: string;
+  flags: GradeFlag[];
+  parts: GradePart[];
+}
+
 export interface Output {
   id: string;
   label: string;
@@ -96,6 +132,7 @@ export interface Output {
   rank: number | null;
   severe: boolean | null;
   note: string | null;
+  grade: Grade | null;
 }
 
 export interface Clip {
@@ -119,6 +156,8 @@ export interface Round extends RoundSummary {
   height: Height;
   motion: Motion;
   clips: Clip[];
+  /** Null until the round is scored. */
+  grade_status: GradeStatus | null;
 }
 
 export interface Score {
@@ -141,6 +180,25 @@ export interface Result {
   held_out_wins: number;
   severe: number;
   passes: boolean;
+  graded_clips: number;
+  median_grade: number | null;
+  flagged_clips: number;
+}
+
+export interface Agreement {
+  /** Null: every kind together. */
+  source_kind: SourceKind | null;
+  pairs: number;
+  clips: number;
+  titles: number;
+  /** 0 to 1; 0.5 is guessing. */
+  agreement: number | null;
+  low: number | null;
+  high: number | null;
+  severe: number;
+  severe_flagged: number;
+  wrongly_flagged: number;
+  trusted: boolean;
 }
 
 export interface ProfileRequest {

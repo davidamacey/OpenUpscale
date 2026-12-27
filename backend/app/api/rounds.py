@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 
 from app import schemas
 from app.api.deps import Config, Db, Queue
-from app.services import results, rounds
+from app.services import agreement, results, rounds
 
 router = APIRouter(tags=["judge"])
 Limit = Annotated[int, Query(ge=1, le=25)]
@@ -53,6 +53,11 @@ def output_video(output_id: UUID, db: Db, settings: Config) -> FileResponse:
 @router.get("/results")
 def result_list(db: Db) -> list[schemas.Result]:
     return results.listing(db)
+
+
+@router.get("/results/agreement")
+def agreement_list(db: Db) -> list[schemas.Agreement]:
+    return agreement.listing(db)
 
 
 @router.get("/profiles")

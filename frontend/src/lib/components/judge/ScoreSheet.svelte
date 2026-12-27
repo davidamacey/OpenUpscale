@@ -1,5 +1,9 @@
-<!-- One clip's marks. Once the round is scored the server sends the engines and they are shown. -->
+<!--
+  One clip's marks. Once the round is scored the server sends the engines and the AI grades, and they are
+  shown.
+-->
 <script lang="ts">
+  import { gradeLabel, partLines } from '#lib/grade.js';
   import type { Draft } from '#lib/scoring.js';
   import type { Clip, Engine } from '#lib/api/types.js';
 
@@ -30,7 +34,20 @@
         </span>
         <span class="chip {output.rank === 1 ? 'chip-success' : ''}">Rank {output.rank}</span>
         {#if output.severe}<span class="chip chip-danger">Severe defect</span>{/if}
+        {#if output.grade}
+          <span class="chip {output.grade.flags.length ? 'chip-warn' : ''}">
+            {gradeLabel(output.grade)}
+          </span>
+        {/if}
         <p class="min-w-0 flex-1 text-body break-words text-fg-2">{output.note}</p>
+        {#if output.grade}
+          <details class="w-full text-body text-fg-2">
+            <summary class="cursor-pointer">Why this AI grade for {output.label}</summary>
+            <ul class="mt-1 list-disc pl-5">
+              {#each partLines(output.grade) as line (line)}<li>{line}</li>{/each}
+            </ul>
+          </details>
+        {/if}
       {:else if draft[output.id]}
         <fieldset class="flex items-center gap-1">
           <legend class="sr-only">Rank of {output.label}, 1 is best</legend>

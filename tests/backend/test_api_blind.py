@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from uuid import UUID, uuid4
 
+import pytest
+from app.models import OutputGrade
 from app.repositories import rounds as repo
+from app.services import grading
 from app.services.rounds import review_path
+from conftest import readings
 
 ENGINES = ["lanczos", "span"]
 TELLS = ("lanczos", "span", "LiveAction")
@@ -151,6 +155,9 @@ def test_results_and_profile(client, context):
         "held_out_wins": 2,
         "severe": 0,
         "passes": False,  # two held-out clips are not eight
+        "graded_clips": 0,
+        "median_grade": None,
+        "flagged_clips": 0,
     }
     assert results["lanczos"]["wins"] == 0
 
@@ -188,3 +195,86 @@ def test_round_refuses_bad_requests(client):
         assert client.post("/api/rounds", json={**base, "engines": engines}).status_code == 400
     late = {**base, "engines": ENGINES, "clips": [{**base["clips"][0], "start_s": 90}]}
     assert client.post("/api/rounds", json=late).status_code == 400
+
+
+def set_grades(context, round_id: str, grade_status: str) -> None:
+    """Store a tell-tale grade for every output, whatever the status says."""
+    with context.sessions.begin() as session:
+        round_ = repo.get(session, UUID(round_id))
+        round_.grade_status = grade_status
+        for output in (o for clip in round_.clips for o in clip.outputs):
+            session.add(
+                OutputGrade(
+                    output_id=output.id,
+                    version=grading.CURRENT_VERSION,
+                    grade=81.0 if output.engine == "span" else 50.0,
+                    flags=["flicker"],
+                    metrics=readings(0.123456),
+                )
+            )
+
+
+def everything_shown(client, round_: dict) -> list[tuple[int, str, dict]]:
+    """Every answer that has to do with rounds, as the browser gets it."""
+    urls = [
+        f"/api/rounds/{round_['id']}",
+        "/api/rounds",
+        "/api/results",
+        "/api/results/agreement",
+        "/api/profiles",
+        *(f"/api/outputs/{output['id']}/video" for output in outputs(round_)),
+    ]
+    answers = [client.get(url) for url in urls]
+    answers.append(client.put(f"/api/rounds/{round_['id']}/scores", json={"scores": []}))
+    return [(answer.status_code, answer.text, dict(answer.headers)) for answer in answers]
+
+
+@pytest.mark.parametrize("round_status", ["rendering", "ready", "failed"])
+@pytest.mark.parametrize("grade_status", ["off", "queued", "running", "done", "failed"])
+def test_nothing_tells_of_a_grade_before_the_scores(client, context, round_status, grade_status):
+    created = new_round(client)
+    make_ready(context, created)
+    set_statuses(context, created["id"], ["done"] * 4, round_status)
+    ungraded = everything_shown(client, created)
+
+    set_grades(context, created["id"], grade_status)
+    graded = everything_shown(client, created)
+
+    assert graded == ungraded
+    shown = client.get(f"/api/rounds/{created['id']}").json()
+    assert shown["status"] == round_status
+    assert shown["grade_status"] is None
+    assert [output["grade"] for output in outputs(shown)] == [None] * 4
+    for _, text, headers in graded:
+        assert "0.123456" not in text + str(headers)
+        assert "flicker" not in text
+
+
+def test_saving_the_scores_reveals_the_grades(client, context):
+    created = new_round(client)
+    make_ready(context, created)
+    set_grades(context, created["id"], "done")
+    url = f"/api/rounds/{created['id']}"
+    saved = client.put(f"{url}/scores", json={"scores": all_scores(created)}).json()
+
+    assert client.get(url).json() == saved
+    assert saved["grade_status"] == "done"
+    for output in outputs(saved):
+        assert output["grade"]["score"] == (81 if output["engine"] == "span" else 50)
+        assert output["grade"]["flags"] == ["flicker"]
+        assert len(output["grade"]["parts"]) == len(grading.load_rules().metrics)
+    results = {row["engine"]: row for row in client.get("/api/results").json()}
+    assert (results["span"]["median_grade"], results["span"]["graded_clips"]) == (81, 2)
+    assert results["span"]["flagged_clips"] == 2
+
+
+def test_a_scored_round_says_when_its_grade_is_not_there_yet(client, context):
+    created = new_round(client)
+    make_ready(context, created)
+    with context.sessions.begin() as session:
+        repo.get(session, UUID(created["id"])).grade_status = "running"
+    saved = client.put(
+        f"/api/rounds/{created['id']}/scores", json={"scores": all_scores(created)}
+    ).json()
+    assert saved["grade_status"] == "running"
+    assert [output["grade"] for output in outputs(saved)] == [None] * 4
