@@ -77,7 +77,7 @@ def test_runner_keeps_uneven_frame_times(tmp_path: Path) -> None:
 
 def test_avi_with_b_frames_plays_in_order(tmp_path: Path) -> None:
     # AVI stores no display times, so the decoder guesses them and swaps neighbours around B-frames.
-    source = source_clip(tmp_path / "b.avi", "-c:v", "mpeg4", "-bf", "2")
+    source = source_clip(tmp_path / "b.avi", "-c:v", "libx264", "-bf", "2")
     target = tmp_path / "out.mkv"
     report = runner.upscale(source, target, "copy", tmp_path, "bt601", "cpu")
     times = [float(t) for t in probe(target, "frame=pts_time")]
