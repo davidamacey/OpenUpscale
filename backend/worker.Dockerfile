@@ -1,29 +1,21 @@
 # syntax=docker/dockerfile:1
 # GPU worker: the runner image that has every model, plus ffmpeg and the app. Build that first (scripts/build_runner.sh).
 ARG RUNNER_IMAGE=openupscale-seedvr:local
+# For the build only: the runner's images have no pip, whose bundled libraries have known vulnerabilities.
+FROM scratch AS pip
+ADD --checksum=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb \
+    https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl /pip.whl
+
 FROM ${RUNNER_IMAGE}
 USER root
-# Ubuntu's fixes that the pinned base predates. The C and Python headers go: nothing is compiled here, and the
-# kernel headers alone carried most of the image's findings.
 RUN apt-get update \
-    && apt-get upgrade --no-install-recommends -y \
-    && apt-get purge --auto-remove -y linux-libc-dev libc6-dev libpython3-dev libpython3.12-dev python3-dev \
-        python3.12-dev \
     && apt-get install --no-install-recommends -y 'ffmpeg=7:6.1.*' \
     && rm -rf /var/lib/apt/lists/*
 # Into the runner's venv, so one interpreter has both the models and the worker.
 COPY backend/requirements.txt /tmp/requirements.txt
 COPY grader/requirements.txt /tmp/grader-requirements.txt
-# The runner venv has no pip of its own.
-RUN pip --python /opt/venv/bin/python install --no-cache-dir \
+RUN --mount=type=bind,from=pip,target=/pip python /pip/pip.whl/pip install --no-cache-dir \
         -r /tmp/requirements.txt -r /tmp/grader-requirements.txt \
-    && python -c "import cv2, timm, torchmetrics"
-# The base image's Python packages with known vulnerabilities, raised to fixed releases. Then the installers go
-# (both pips, with the libraries they vendor, and uv): the runtime installs nothing.
-RUN /usr/bin/python3 -m pip install --no-cache-dir --no-deps --break-system-packages \
-        certifi==2026.10.18 dnspython==2.9.2 filelock==4.2.1 pillow==13.0.0 \
-    && /usr/bin/python3 -m pip uninstall -y --break-system-packages uv pip \
-    && apt-get purge -y python3-pip \
     && python -c "import cv2, PIL.Image, timm, torchmetrics, torchvision"
 ENV PYTHONUNBUFFERED=1 HOME=/tmp OPENUPSCALE_RUNNER=local OPENUPSCALE_GPU=0
 COPY openupscale.sh /app/openupscale.sh
