@@ -59,7 +59,7 @@ for line in "${encoders[@]}" "hevc 8 mp4 yes"; do
     got=$(ffprobe -v error -count_frames -select_streams v:0 \
         -show_entries stream=codec_name,pix_fmt,nb_read_frames -of csv=p=0 "$out/in.720p.$container")
     set -e
-    if [[ $got == "$codec,yuv420p$( ((bits == 8)) || echo 10le),50" ]]; then
+    if [[ $got == "${codec%-cpu},yuv420p$( ((bits == 8)) || echo 10le),50" ]]; then
         echo "ok   $codec $bits-bit in $container ($name)"
     else
         echo "FAIL $codec $bits-bit in $container ($name): got ${got:-nothing}" >&2

@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 
 from app import schemas
 from app.api.deps import Config, Db, Plex, Queue
-from app.services import gallery, library, media, probe, system
+from app.services import gallery, library, media, probe, scans, system
 
 router = APIRouter(prefix="/media", tags=["media"])
 PathText = Annotated[str, Query(max_length=4096)]
@@ -53,6 +53,19 @@ def index_start(db: Db, queue: Queue) -> schemas.Task:
 @router.get("/info")
 def info(settings: Config, root: str, path: PathText) -> schemas.MediaInfo:
     return probe.media_info(media.resolve_video(settings, root, path))
+
+
+@router.get("/scan")
+def scan_status(db: Db, settings: Config, root: str, path: PathText) -> schemas.MediaScan:
+    return scans.get(db, settings, root, path)
+
+
+@router.post("/scan")
+def scan_start(
+    request: schemas.ScanRequest, db: Db, settings: Config, queue: Queue
+) -> schemas.MediaScan:
+    """Measure a video in the background, to suggest settings for it."""
+    return scans.start(db, settings, queue, request)
 
 
 @router.get(

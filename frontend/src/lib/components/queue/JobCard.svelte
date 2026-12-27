@@ -6,7 +6,7 @@
   import LogView from '../LogView.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
-  import { labelOf } from '#lib/choices.js';
+  import { labelOf, labelsOf } from '#lib/choices.js';
   import { formatBytes, formatDate, formatTime } from '#lib/format.js';
   import { isActive } from '#lib/jobs.js';
   import { poll } from '#lib/poll.js';
@@ -79,6 +79,9 @@
       <span class="chip">{labelOf(options.motions, job.motion)}</span>
     {/if}
     {#if job.aspect !== 'source'}<span class="chip">{job.aspect}</span>{/if}
+    {#if job.cleanup.length}
+      <span class="chip">{labelsOf(options.cleanups, job.cleanup)}</span>
+    {/if}
     <span class="chip">{labelOf(options.containers, job.output_settings.container)}</span>
     {#if job.runs_on !== null}
       <span class="chip">On card {job.runs_on}</span>

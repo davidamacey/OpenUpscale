@@ -5,8 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import numpy as np
 from av.video.reformatter import Interpolation, VideoReformatter
 from decode import decode
+from grain import film_grain
 from measure import WARM_UP
 
 if TYPE_CHECKING:
@@ -29,6 +31,15 @@ class CpuPicture:
         if on_card:
             raise ValueError("the picture is not on the card")
         return self.picture
+
+
+def add_grain(picture: av.VideoFrame, bits: int, number: int) -> None:
+    """In place, as the card does it. The number of the picture is the seed: the same run gives the same file."""
+    unit = 2 ** (bits - 8)
+    rows = np.frombuffer(picture.planes[0], np.uint8 if bits == 8 else np.uint16)
+    luma = rows.reshape(picture.height, -1)[:, : picture.width]
+    noise = np.random.default_rng(number).standard_normal(luma.shape, np.float32)
+    luma[:] = np.clip(np.round(luma + film_grain(np, noise) * unit), 0, 256 * unit - 1)
 
 
 class OnCpu:
@@ -62,7 +73,7 @@ class OnCpu:
         self,
         picture: av.VideoFrame,
         number: int,
-        lap: Callable[[str], None],  # the route on the card checks the picture
+        lap: Callable[[str], None],
     ) -> CpuPicture:
         made = self._convert.reformat(
             picture,
@@ -73,6 +84,8 @@ class OnCpu:
             dst_colorspace=MATRICES["bt709"],
             interpolation=Interpolation.LANCZOS,
         )
+        if self.job.grain:
+            add_grain(made, self.job.bits, number)
         lap("resize")
         return CpuPicture(made)
 

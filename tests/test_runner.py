@@ -20,7 +20,7 @@ RUNNER = ROOT / "runner" / "upscale_frames.py"
 sys.path.insert(0, str(RUNNER.parent))
 import upscale_frames as runner
 from checks import check_brightness
-from encode import Encoder, VideoFile, encoders
+from encode import ON_CPU, Encoder, VideoFile, encoders
 from job import Job, Source
 from on_cpu import CpuPicture, OnCpu
 
@@ -117,6 +117,30 @@ def test_lossless_keeps_the_exact_pictures(tmp_path: Path) -> None:
     np.testing.assert_array_equal(*pictures)
 
 
+@pytest.mark.parametrize("bits", [8, 10])
+def test_grain_is_light_new_in_every_picture_and_in_the_brightness_only(
+    tmp_path: Path, bits: int
+) -> None:
+    source = tmp_path / "a.mkv"
+    # Black, where grain could fall below zero, beside gray.
+    ffmpeg("-f", "lavfi", "-i", "color=gray:size=320x240:rate=25:duration=0.4", "-vf",
+           "drawbox=w=160:t=fill:color=black,format=yuv420p", "-c:v", "ffv1", source)  # fmt: skip
+    made = []
+    for name, grain in (("plain", False), ("grainy", True), ("again", True)):
+        target = tmp_path / f"{name}.mkv"
+        run_plain(source, target, lossless=True, bits=bits, grain=grain)
+        with av.open(str(target)) as reader:
+            made.append(np.stack([frame.to_ndarray() for frame in reader.decode(video=0)]))
+    plain, grainy, again = (pictures.astype(float) / 2 ** (bits - 8) for pictures in made)
+    np.testing.assert_array_equal(grainy, again)
+    np.testing.assert_array_equal(grainy[:, 240:], plain[:, 240:])
+    added = (grainy - plain)[:, :240]
+    assert added.std(axis=(1, 2)) == pytest.approx([4] * 10, abs=0.2)
+    assert np.abs(added).max() < 25
+    # Two pictures with the same grain would differ by nothing, two with their own by the root of 2 times 4.
+    assert np.diff(added, axis=0).std(axis=(1, 2)) == pytest.approx([5.66] * 9, abs=0.3)
+
+
 def test_an_encoder_that_fails_is_replaced_and_named(tmp_path: Path) -> None:
     source = source_clip(tmp_path / "a.mkv", "-c:v", "ffv1")
     job = Job(source, tmp_path / "out.mkv", "lanczos", width=320, height=240)
@@ -136,14 +160,65 @@ def test_an_encoder_that_fails_is_replaced_and_named(tmp_path: Path) -> None:
     assert len(packets(job.target)) == 25 + 1  # and the empty one that ends a stream
 
 
+def ways(job: Job) -> list[str]:
+    """Each once: an encoder is tried again with less asked of it."""
+    return list(dict.fromkeys(encoder.name for encoder in encoders(job, on_card=True)))
+
+
 def test_the_card_is_tried_before_the_cpu() -> None:
     job = Job(Path("a"), Path("b"), "span", width=2, height=2)
-    names = [encoder.name for encoder in encoders(job, on_card=True)]
-    assert names == ["nvenc-gpu", "nvenc-cpu", "x265"]
+    assert ways(job) == ["nvenc-gpu", "nvenc-cpu", "x265"]
     assert [e.name for e in encoders(replace(job, nvenc=False), on_card=True)] == ["x265"]
-    assert [e.name for e in encoders(replace(job, codec="av1"), on_card=True)] == ["svtav1"]
+    assert ways(replace(job, codec="av1-cpu")) == ["svtav1"]
     deep = [e.pixel_format for e in encoders(replace(job, bits=10), on_card=True)]
-    assert deep == ["cuda", "p010le", "yuv420p10le"]
+    assert list(dict.fromkeys(deep)) == ["cuda", "p010le", "yuv420p10le"]
+
+
+def test_a_quality_word_is_each_encoders_own_number() -> None:
+    job = Job(Path("a"), Path("b"), "span", width=2, height=2)
+    found = {}
+    for quality in ("smaller", "balanced", "best", "12"):
+        for kind in ("hevc", "h264", "av1"):
+            for e in encoders(replace(job, codec=kind, quality=quality), on_card=False):
+                found.setdefault(e.codec, []).append(int(e.options.get("cq") or e.options["crf"]))
+    assert len(found) == 6
+    for codec, numbers in found.items():
+        assert numbers == sorted(numbers, reverse=True), codec
+        assert len(set(numbers)) == 4, codec
+
+
+def test_only_a_tall_picture_is_shared_between_the_encoders_of_a_card() -> None:
+    job = Job(Path("a"), Path("b"), "span", width=2880, height=2160)
+    assert "split_encode_mode" in encoders(job, on_card=True)[0].options
+    # Every card gets its turn without it.
+    assert "split_encode_mode" not in encoders(job, on_card=True)[1].options
+    for other in (replace(job, height=1080), replace(job, codec="h264")):
+        assert all("split_encode_mode" not in e.options for e in encoders(other, on_card=True))
+
+
+@pytest.mark.parametrize(("has_av1", "written"), [(True, "av1"), (False, "hevc")])
+def test_a_card_without_av1_writes_hevc_and_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+    has_av1: bool, written: str,
+) -> None:  # fmt: skip
+    """No card here encodes AV1, so CPU encoders stand in for the card's."""
+    really_open = VideoFile._open
+
+    def card_open(self: VideoFile, encoder: Encoder) -> None:
+        name, codec, options = ON_CPU[encoder.makes]
+        really_open(self, Encoder(name, codec, "yuv420p", options))
+        if encoder.codec == "av1_nvenc" and not has_av1:
+            raise ValueError("no capable devices found")
+
+    monkeypatch.setattr(VideoFile, "_open", card_open)
+    source = source_clip(tmp_path / "a.mkv", "-c:v", "ffv1")
+    report = run_plain(source, tmp_path / "out.mkv", codec="av1", nvenc=True)
+    assert probe(tmp_path / "out.mkv", "stream=codec_name") == [written]
+    assert report["codec"] == f"{written}_nvenc"
+    assert ("this card cannot encode av1: writing hevc" in caplog.text) is not has_av1
+    assert (
+        any("no capable devices" in reason for reason in report["encode_fell_back"]) is not has_av1
+    )
 
 
 def test_several_files_with_one_start(tmp_path: Path) -> None:

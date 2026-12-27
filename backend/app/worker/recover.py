@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.models import utcnow
-from app.repositories import grades, jobs, previews, rounds, state
+from app.repositories import grades, jobs, previews, rounds, scans, state
 from app.repositories.lease import Gone
 from app.services import queue
 from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, Dispatcher
@@ -93,12 +93,16 @@ def downloader(context: Context, dispatcher: Dispatcher, stale_before: datetime)
         state.fail_stale_task(session, "index", gone(library.WORKER, stale_before), INTERRUPTED)
         state.queue_if_due(session, "index", utcnow() - INDEX_EVERY)
         index = _is_queued(session, "index")
+        scans.requeue_stale(session, stale_before)
+        scan = scans.any_waiting(session)
     files = model_files.look(context, stale_before)
-    if (files or index) and dispatcher.is_empty(DOWNLOAD_QUEUE):
+    if (files or index or scan) and dispatcher.is_empty(DOWNLOAD_QUEUE):
         if files:
             dispatcher.model_files()
         if index:
             dispatcher.index_library()
+        if scan:
+            dispatcher.scans()
 
 
 def _is_queued(session, kind: str) -> bool:

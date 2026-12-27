@@ -29,7 +29,7 @@ while (($#)); do
     esac
     shift
 done
-declare -A libraries=([hevc]=libx265 [h264]=libx264 [av1]=libsvtav1)
+declare -A libraries=([hevc]=libx265 [h264]=libx264 [av1]=${AV1_ENCODER:-libsvtav1} [av1-cpu]=libsvtav1)
 ((bits == 8)) && pixels=yuv420p || pixels=yuv420p10le
 resize() {
     ffmpeg -nostdin -v error -y -i "$in" -an -vf "scale=$width:$height$1,format=$pixels" \
@@ -88,6 +88,18 @@ def test_failed_engine_publishes_nothing(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert "failed:" in result.stderr
     assert list(out.iterdir()) == []
+
+
+def test_a_card_without_av1_makes_an_hevc_file_and_the_script_says_so(tmp_path: Path) -> None:
+    source = clip(tmp_path / "in" / "a.avi")
+    asked = [*upscale_args(source, tmp_path / "out"), "--codec", "av1", "--container", "mp4"]
+    result = run({**environment(tmp_path, COPY), "AV1_ENCODER": "libx265"}, *asked)
+    assert result.returncode == 0, result.stderr
+    assert "note: this card has no AV1 encoder" in result.stdout
+    made = run(dict(os.environ), "ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
+               "stream=codec_name,codec_tag_string", "-of", "csv=p=0", tmp_path / "out/a.480p.mp4")  # fmt: skip
+    # With the tag that Apple's players ask for, though AV1 was asked for.
+    assert made.stdout.strip() == "hevc,hvc1"
 
 
 def test_one_bad_file_does_not_stop_the_folder(tmp_path: Path) -> None:

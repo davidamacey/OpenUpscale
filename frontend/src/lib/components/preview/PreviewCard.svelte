@@ -4,7 +4,7 @@
   import Icon from '../ui/Icon.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
-  import { labelOf } from '#lib/choices.js';
+  import { labelOf, labelsOf } from '#lib/choices.js';
   import { formatBytes, formatDuration, formatRange } from '#lib/format.js';
   import { queuedNote } from '#lib/jobs.js';
   import { optionsStore } from '#lib/stores/options.svelte.js';
@@ -39,6 +39,9 @@
     <span class="chip">{engine}</span>
     <span class="chip">{output.height}p</span>
     {#if output.aspect !== 'source'}<span class="chip">{output.aspect}</span>{/if}
+    {#if output.cleanup.length}
+      <span class="chip">{labelsOf(options.cleanups, output.cleanup)}</span>
+    {/if}
     <span class="chip">{labelOf(options.codecs, written.codec)}</span>
     <span class="chip">{labelOf(options.qualities, written.quality)}</span>
   </div>

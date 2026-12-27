@@ -20,6 +20,7 @@ const output = (id: string, label: string, changed: Partial<PreviewOutput> = {})
   engine: 'span',
   height: 1080 as const,
   aspect: 'source' as const,
+  cleanup: ['deblock' as const],
   output_settings: WRITTEN,
   time_s: { low: 600, high: 1200 },
   size_bytes: { low: 700_000_000, high: 1_300_000_000 },

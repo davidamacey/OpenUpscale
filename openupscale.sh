@@ -33,6 +33,8 @@ gpu_given=""      # doctor checks the web app's card unless --gpu names one
 
 # shellcheck source=scripts/motion.sh
 source "$ROOT/scripts/motion.sh"
+# shellcheck source=scripts/cleanup.sh
+source "$ROOT/scripts/cleanup.sh"
 # shellcheck source=scripts/output.sh
 source "$ROOT/scripts/output.sh"
 # shellcheck source=scripts/place.sh
@@ -153,13 +155,14 @@ clock_restarts() { # clock_restarts <file>
 # run_engine <source> <finished video> <width> <mode> <parity>: the picture repaired, at its final size, encoded once.
 run_engine() {
     local filters turn
-    filters=$(motion_filter "$4" "$5")
+    filters=$(picture_filters "$4" "$5")
     turn=$(rotation "$1")
-    local args=(--engine "$model" --width "$3" --height "$height" --quality "$(quality_number)"
+    local args=(--engine "$model" --width "$3" --height "$height" --quality "$quality"
         --codec "$codec" --bits "$bits"
         --matrix "$(source_matrix "$1")" --encoder "${OPENUPSCALE_ENCODER:-auto}"
         --check "${OPENUPSCALE_CHECK:-8}" --decode "${OPENUPSCALE_DECODE:-cpu}"
         --filters "$filters" --yields "$(motion_yield "$4")" --turn "$(((turn % 360 + 360) % 360))")
+    ! has_clean grain || args+=(--grain)
     # TensorRT engines are built here on first use. Without a folder to write to, the models run in PyTorch.
     mkdir -p "$engine_cache" 2> /dev/null || true
     if [[ $runner_mode == local ]]; then
@@ -190,7 +193,7 @@ add_streams() {
     start=$(ffprobe -v error -show_entries format=start_time -of default=nw=1:nk=1 "$2")
     [[ $start =~ ^-?[0-9.]+$ ]] || start=0
     set_stream_args "$2"
-    read -r -a tail <<< "$(container_args)"
+    read -r -a tail <<< "$(container_args "$1")"
     [[ $container == mp4 ]] || fonts=(-map '1:t?' -c:t copy)
     ffmpeg -nostdin -v error -y -copyts -i "$1" -i "$2" -map 0:v:0 -map '1:a?' -map '1:s?' "${fonts[@]}" \
         -map_chapters 1 -map_metadata 1 -c:v copy "${stream_args[@]}" ${4:+-metadata:s:v:0 "handler_name=$4"} \
@@ -320,6 +323,7 @@ upscale_one() {
 
     echo "upscaling ${in##*/} (${model}, ${w}x${height})"
     run_engine "$source" "$work/picture.mkv" "$w" "${found% *}" "${found#* }"
+    note_codec "$work/picture.mkv"
     add_streams "$work/picture.mkv" "$source" "$work/final.$container" "$( ((blind)) || record "$in")"
     check_result "$source" "$work/final.$container" "$(motion_yield "${found% *}")"
     # The first look was hours ago. Without -n, mv would replace what somebody put there since.
@@ -409,7 +413,7 @@ main() {
     while (($#)); do
         case $1 in
             -o | --height | --gpu | --model | --models | --motion | --parity | --seconds | --quality | --start | \
-                --aspect | --codec | --bits | --container | --audio)
+                --aspect | --codec | --bits | --container | --audio | --clean)
                 (($# >= 2)) || die "$1 needs a value"
                 case $1 in
                     -o) out_dir=$2 ;;
@@ -427,6 +431,7 @@ main() {
                     --bits) bits=$2 ;;
                     --container) container=$2 ;;
                     --audio) audio=$2 ;;
+                    --clean) check_clean "$2" ;;
                 esac
                 shift 2
                 ;;

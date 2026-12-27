@@ -99,9 +99,10 @@ def _add(
 
 
 def _plain(session: Session, settings: Settings, like: jobs.Recipe, height: int) -> PreviewOutput:
-    """The control: what the same file would be without a model."""
+    """The control: what the same file would be without a model or clean-up."""
     preset = presets.get(session, settings, PLAIN)
     fields = asdict(like) | {"preset": preset.name, "engine": preset.uses, "height": height}
+    fields["cleanup"] = []
     return _output(0, preset.name, jobs.Recipe(**fields))
 
 
@@ -154,6 +155,7 @@ def of_job(
         job.height,
         job.motion,
         job.aspect,
+        job.cleanup,
         job.output_settings,
     )
     made = _output(1, FINISHED, recipe)
@@ -219,6 +221,7 @@ def queue(
         output.height,
         preview.motion,
         output.aspect,
+        output.cleanup,
         output.output_settings,
     )
     place = jobs.Place(preview.root, preview.path, request.on_existing == "keep_both")
@@ -294,6 +297,7 @@ def to_wire(session: Session, settings: Settings, preview: Preview) -> schemas.P
                 engine=output.engine,
                 height=output.height,
                 aspect=output.aspect,
+                cleanup=output.cleanup,
                 output_settings=output.output_settings,
                 time_s=_time(preview, output, share),
                 size_bytes=_size(output, share),

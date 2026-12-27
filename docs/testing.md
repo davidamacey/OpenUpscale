@@ -117,6 +117,11 @@ is no faster and does not notice damaged files; it only spares the CPU a little.
 The first use of a model on a kind of card builds its TensorRT engine, which takes half a minute to some minutes.
 It is kept in `engines/` in the model store, or in `ENGINE_CACHE_DIR`, and can be deleted at any time.
 
+## Comparing with other tools
+
+`scripts/tool_comparison/compare.py` runs the same clip through OpenUpscale, video2x and trtvideo; method and results
+are in [comparison.md](comparison.md).
+
 ## Comparing engines
 
 ```bash

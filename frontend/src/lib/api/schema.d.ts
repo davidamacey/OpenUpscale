@@ -335,6 +335,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/media/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scan Status */
+        get: operations["scan_status_api_media_scan_get"];
+        put?: never;
+        /**
+         * Scan Start
+         * @description Measure a video in the background, to suggest settings for it.
+         */
+        post: operations["scan_start_api_media_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/media/search": {
         parameters: {
             query?: never;
@@ -988,6 +1009,33 @@ export interface components {
              */
             value: 8 | 10;
         };
+        /** CleanupChoice */
+        CleanupChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "deblock" | "denoise" | "dehalo" | "grain";
+        };
         /** Clip */
         Clip: {
             /**
@@ -1054,7 +1102,7 @@ export interface components {
              * Value
              * @enum {string}
              */
-            value: "hevc" | "h264" | "av1";
+            value: "hevc" | "h264" | "av1" | "av1-cpu";
         };
         /** ContainerChoice */
         ContainerChoice: {
@@ -1184,6 +1232,11 @@ export interface components {
              */
             enabled: boolean;
             /**
+             * Encodes
+             * @description with its own encoder, found by trying; empty until then
+             */
+            encodes: ("hevc" | "h264" | "av1" | "av1-cpu")[];
+            /**
              * Hold
              * @description why it takes nothing new now
              */
@@ -1312,6 +1365,8 @@ export interface components {
              * @description the only card that may take it; null: any
              */
             card: number | null;
+            /** Cleanup */
+            cleanup: ("deblock" | "denoise" | "dehalo" | "grain")[];
             /**
              * Created At
              * Format: date-time
@@ -1504,6 +1559,8 @@ export interface components {
              * @description the only card that may take it; null: any
              */
             card: number | null;
+            /** Cleanup */
+            cleanup: ("deblock" | "denoise" | "dehalo" | "grain")[];
             /**
              * Created At
              * Format: date-time
@@ -1657,6 +1714,21 @@ export interface components {
             /** Width */
             width: number;
         };
+        /** MediaScan */
+        MediaScan: {
+            /**
+             * Note
+             * @description why it failed
+             */
+            note?: string | null;
+            /**
+             * Status
+             * @description idle: nobody has looked at this file yet
+             * @enum {string}
+             */
+            status: "idle" | "queued" | "running" | "done" | "failed";
+            suggestion?: components["schemas"]["Suggestion"] | null;
+        };
         /** MotionChoice */
         MotionChoice: {
             /**
@@ -1730,6 +1802,8 @@ export interface components {
             audio: components["schemas"]["AudioChoice"][];
             /** Bit Depths */
             bit_depths: components["schemas"]["BitDepthChoice"][];
+            /** Cleanups */
+            cleanups: components["schemas"]["CleanupChoice"][];
             /** Codecs */
             codecs: components["schemas"]["CodecChoice"][];
             /** Containers */
@@ -1817,7 +1891,7 @@ export interface components {
              * @default hevc
              * @enum {string}
              */
-            codec: "hevc" | "h264" | "av1";
+            codec: "hevc" | "h264" | "av1" | "av1-cpu";
             /**
              * Container
              * @default mkv
@@ -1841,6 +1915,8 @@ export interface components {
              * @description the shape of the whole picture, for a file that has it wrong
              */
             aspect?: ("source" | "4:3" | "16:9") | null;
+            /** Cleanup */
+            cleanup?: ("deblock" | "denoise" | "dehalo" | "grain")[] | null;
             /** Engine */
             engine?: string | null;
             /** Height */
@@ -1926,6 +2002,11 @@ export interface components {
              */
             built_in: boolean;
             /**
+             * Cleanup
+             * @default []
+             */
+            cleanup: ("deblock" | "denoise" | "dehalo" | "grain")[];
+            /**
              * Engine
              * @description null: the model judged best for this kind of source
              */
@@ -1987,6 +2068,11 @@ export interface components {
              * @enum {string}
              */
             aspect: "source" | "4:3" | "16:9";
+            /**
+             * Cleanup
+             * @default []
+             */
+            cleanup: ("deblock" | "denoise" | "dehalo" | "grain")[];
             /**
              * Engine
              * @description null: the model judged best for this kind of source
@@ -2080,6 +2166,8 @@ export interface components {
             aspect: "source" | "4:3" | "16:9";
             /** Can Queue */
             can_queue: boolean;
+            /** Cleanup */
+            cleanup: ("deblock" | "denoise" | "dehalo" | "grain")[];
             /** Engine */
             engine: string;
             /**
@@ -2448,6 +2536,13 @@ export interface components {
              */
             status: "rendering" | "ready" | "scored" | "failed" | "cancelled";
         };
+        /** ScanRequest */
+        ScanRequest: {
+            /** Path */
+            path: string;
+            /** Root */
+            root: string;
+        };
         /** Score */
         Score: {
             /**
@@ -2528,6 +2623,21 @@ export interface components {
              * @enum {string}
              */
             value: "live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video";
+        };
+        /**
+         * Suggestion
+         * @description Where to start for a video, from what was measured of it. Nothing uses it until a person does.
+         */
+        Suggestion: {
+            /** Cleanup */
+            cleanup: ("deblock" | "denoise" | "dehalo" | "grain")[];
+            /** Preset Id */
+            preset_id: string;
+            /**
+             * Reasons
+             * @description why, and what could not be told, for people
+             */
+            reasons: string[];
         };
         /** System */
         System: {
@@ -4133,6 +4243,161 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    scan_status_api_media_scan_get: {
+        parameters: {
+            query: {
+                root: string;
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaScan"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    scan_start_api_media_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaScan"];
                 };
             };
             /** @description Bad Request */

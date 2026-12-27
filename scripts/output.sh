@@ -8,25 +8,8 @@ quality=balanced
 container=mkv
 audio=copy
 
-# The words as each encoder's own number. Starting values, still to be judged by eye; 20 was always the default.
-# The numbers of two encoders do not compare. https://ffmpeg.org/ffmpeg-codecs.html
-quality_number() {
-    case $quality:$codec in
-        [0-9]*) echo "$quality" ;;
-        smaller:hevc) echo 26 ;;
-        balanced:hevc) echo 20 ;;
-        best:hevc) echo 16 ;;
-        smaller:h264) echo 24 ;;
-        balanced:h264) echo 19 ;;
-        best:h264) echo 15 ;;
-        smaller:av1) echo 36 ;;
-        balanced:av1) echo 28 ;;
-        best:av1) echo 20 ;;
-    esac
-}
-
 check_output_options() {
-    [[ $codec =~ ^(hevc|h264|av1)$ ]] || die "--codec must be hevc, h264 or av1"
+    [[ $codec =~ ^(hevc|h264|av1|av1-cpu)$ ]] || die "--codec must be hevc, h264, av1 or av1-cpu"
     [[ $bits =~ ^(8|10)$ ]] || die "--bits must be 8 or 10"
     [[ $codec != h264 || $bits == 8 ]] || die "h264 has no 10-bit that common players can show: use hevc"
     [[ $container =~ ^(mkv|mp4)$ ]] || die "--container must be mkv or mp4"
@@ -35,46 +18,30 @@ check_output_options() {
         || die "--quality must be smaller, balanced, best or a number"
 }
 
-# The encoder for the chosen codec. OPENUPSCALE_ENCODER=x265 keeps the graphics card out of it.
+# The first encoder that the runner tries for the chosen codec (runner/encode.py, which also has its arguments).
+# OPENUPSCALE_ENCODER=x265 keeps the graphics card out of it.
 encoder_name() {
-    case $codec in
-        # Only recent cards encode AV1, so the CPU does.
-        av1) echo libsvtav1 ;;
-        *)
-            if [[ ${OPENUPSCALE_ENCODER:-} != x265 ]] \
-                && grep -q "${codec}_nvenc" <<< "$(ffmpeg -hide_banner -encoders 2> /dev/null)"; then
-                echo "${codec}_nvenc"
-            elif [[ $codec == hevc ]]; then
-                echo libx265
-            else
-                echo libx264
-            fi
-            ;;
-    esac
-}
-
-encoder_args() {
-    local name number format=yuv420p
-    name=$(encoder_name)
-    number=$(quality_number)
-    if ((bits == 10)); then
-        [[ $name == *_nvenc ]] && format=p010le || format=yuv420p10le
+    local listed name=${codec}_nvenc
+    listed=$(ffmpeg -hide_banner -encoders 2> /dev/null)
+    if [[ $codec != av1-cpu && ${OPENUPSCALE_ENCODER:-} != x265 && $listed == *hevc_nvenc* ]]; then
+        echo "$name"
+        return
     fi
-    case $name in
-        *_nvenc) echo "-c:v $name -preset p6 -rc vbr -cq $number -b:v 0 -pix_fmt $format" ;;
-        libsvtav1) echo "-c:v libsvtav1 -preset 6 -crf $number -pix_fmt $format" ;;
-        *) echo "-c:v $name -preset medium -crf $number -pix_fmt $format" ;;
+    case $codec in
+        hevc) echo libx265 ;;
+        h264) echo libx264 ;;
+        *) echo libsvtav1 ;;
     esac
 }
 
 # Arguments of the container itself. hvc1 is the tag that Apple's players ask for.
-container_args() {
+container_args() { # container_args <finished video>
     [[ $container == mp4 ]] || return 0
     printf '%s' "-movflags +faststart"
-    [[ $codec != hevc ]] || printf '%s' " -tag:v hvc1"
+    [[ $(codec_names "$1" v:0) != hevc ]] || printf '%s' " -tag:v hvc1"
 }
 
-codec_names() { # codec_names <file> <a|s>
+codec_names() { # codec_names <file> <a|s|v:0>
     ffprobe -v error -select_streams "$2" -show_entries stream=codec_name -of default=nw=1:nk=1 "$1"
 }
 
@@ -109,16 +76,24 @@ set_stream_args() { # set_stream_args <file> [between]
     : "${stream_args[@]}"
 }
 
+# The card may lack the encoder that was asked for: the runner then writes HEVC, which every card has.
+note_codec() { # note_codec <finished video>
+    [[ $codec == av1 && $(codec_names "$1" v:0) == hevc ]] || return 0
+    echo "note: this card has no AV1 encoder (RTX 40 and newer have one): the file is HEVC"
+}
+
 # Tries each encoder on a few frames: ffmpeg also lists those that the card or driver lacks.
 # One line each: <codec> <bits> <encoder> <yes|no>.
 cmd_encoders() {
-    local pair codec bits args works
-    for pair in "hevc 8" "hevc 10" "h264 8" "av1 8" "av1 10"; do
+    local pair codec bits name format works
+    for pair in "hevc 8" "hevc 10" "h264 8" "av1 8" "av1 10" "av1-cpu 8" "av1-cpu 10"; do
         read -r codec bits <<< "$pair"
-        read -r -a args <<< "$(encoder_args)"
+        name=$(encoder_name)
+        ((bits == 8)) && format=yuv420p || format=yuv420p10le
+        [[ $name != *_nvenc || $bits == 8 ]] || format=p010le
         works=no
-        ! ffmpeg -nostdin -v error -f lavfi -i color=size=256x256:duration=0.1 "${args[@]}" -f null - \
+        ! ffmpeg -nostdin -v error -f lavfi -i color=size=256x256:duration=0.1 -c:v "$name" -pix_fmt "$format" -f null - \
             > /dev/null 2>&1 || works=yes
-        echo "$codec $bits $(encoder_name) $works"
+        echo "$codec $bits $name $works"
     done
 }

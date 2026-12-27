@@ -23,7 +23,7 @@ from app.services import cards, media, queue
 from app.services.errors import ServiceError
 from app.worker import process, progress
 from app.worker.context import Context
-from app.worker.excerpts import output_args
+from app.worker.excerpts import clean_args, output_args
 from app.worker.lease import Lease, closed_on_error, stored, tried
 
 JOB_TIMEOUT_S = 48 * 3600
@@ -50,6 +50,12 @@ def _reason(log: str) -> str:
     lines = [line.strip() for line in log.splitlines() if line.strip()]
     said = (line.removeprefix("error: ") for line in lines if line.startswith("error: "))
     return next(said, lines[-1] if lines else "no reason was given")
+
+
+def _fell_back(log: str) -> str | None:
+    """The script's word that the file has another codec than was asked for (note_codec in scripts/output.sh)."""
+    said = (line.removeprefix("note: ") for line in log.splitlines())
+    return next((line for line in said if line.startswith("this card has no AV1 encoder")), None)
 
 
 def _close(
@@ -132,7 +138,7 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
         [
             str(settings.openupscale), "upscale", str(source), "-o", str(staging),
             "--height", str(job.height), "--motion", job.motion, "--model", job.engine,
-            *output_args(written), "--aspect", job.aspect,
+            *output_args(written), "--aspect", job.aspect, *clean_args(job.cleanup),
         ],
         timeout_s=JOB_TIMEOUT_S,
         env={"MODEL_STORE_DIR": str(settings.model_store_dir)},
@@ -142,7 +148,9 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
     made = staging / f"{Path(source).stem}.{job.height}p.{written.container}"
     if done.ok and made.is_file():
         final.parent.mkdir(parents=True, exist_ok=True)
-        _close(context, job, "done", done.log, made, final, _loss(done.log))
+        notes = [_loss(done.log), _fell_back(done.log)]
+        said = "; ".join(note for note in notes if note)
+        _close(context, job, "done", done.log, made, final, said or None)
     else:
         big = done.ok and "lines already" in done.log
         _close(context, job, "failed", done.log, note=BIG_ALREADY if big else None)

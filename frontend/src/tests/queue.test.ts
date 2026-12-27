@@ -96,6 +96,48 @@ describe('queueing', () => {
     expect(changes).toEqual([['POST /jobs', { ...asked, preset_id: 'live-action', overrides }]]);
   });
 
+  it('cleans up only what is ticked, whatever the order', async () => {
+    answer('POST /jobs', () => queued(1));
+    form(false);
+    await userEvent.click(screen.getByText('Change settings'));
+    const box = (name: string) => screen.getByRole('checkbox', { name });
+    expect(box('Deblock')).not.toBeChecked();
+    for (const name of ['Grain', 'Dehalo', 'Deblock', 'Dehalo']) await userEvent.click(box(name));
+    await queue();
+    const overrides = { cleanup: ['deblock', 'grain'] };
+    expect(changes).toEqual([['POST /jobs', { ...asked, preset_id: 'live-action', overrides }]]);
+  });
+
+  it('suggests settings with the reason, and uses them only when told', async () => {
+    const suggestion = { preset_id: 'film', cleanup: ['deblock'], reasons: ['Blocks stand out.'] };
+    let looks = 0;
+    answer('POST /media/scan', () => ({ status: 'queued', note: null, suggestion: null }));
+    answer('GET /media/scan', () =>
+      looks++ ? { status: 'done', note: null, suggestion } : { status: 'idle' }
+    );
+    form(false);
+    await userEvent.click(await screen.findByRole('button', { name: 'Suggest settings' }));
+    expect(await screen.findByText('Blocks stand out.')).toBeVisible();
+    expect(screen.getByText('Film, with deblock')).toBeVisible();
+    expect(preset()).toHaveValue('live-action');
+    await userEvent.click(screen.getByRole('button', { name: 'Use these' }));
+    expect(preset()).toHaveValue('film');
+    expect(localStorage.length).toBe(0);
+    await userEvent.click(screen.getByText('Change settings'));
+    expect(screen.getByRole('checkbox', { name: 'Deblock' })).toBeChecked();
+    expect(changes).toEqual([['POST /media/scan', { root: 'tv', path: 'Show' }]]);
+  });
+
+  it('says when a video could not be measured, and does not measure folders', async () => {
+    answer('GET /media/scan', () => ({ status: 'failed', note: 'no video', suggestion: null }));
+    const { unmount } = form(false);
+    expect(await screen.findByText('no video')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Suggest settings' })).toBeEnabled();
+    unmount();
+    form(true);
+    expect(screen.queryByRole('button', { name: 'Suggest settings' })).toBeNull();
+  });
+
   it('offers a card only where there is a choice', async () => {
     systemStore.data = SYSTEM;
     form(false);
@@ -137,6 +179,7 @@ describe('queueing', () => {
       height: 720,
       motion: 'auto',
       aspect: 'source',
+      cleanup: [],
       output_settings: WRITTEN,
     };
     expect(changes).toEqual([['POST /presets', body]]);
@@ -200,6 +243,7 @@ describe('the Queue page', () => {
       [
         job('runs', 'running', {
           aspect: '16:9',
+          cleanup: ['deblock', 'grain'],
           runs_on: 2,
           progress: { ...progress, left_s: 30 },
         }),
@@ -218,6 +262,7 @@ describe('the Queue page', () => {
     );
     expect(screen.getByRole('progressbar', { name: 'Progress of runs.mkv' })).toBeVisible();
     expect(screen.getByText('16:9')).toBeVisible();
+    expect(screen.getByText('Deblock, Grain')).toBeVisible();
     expect(screen.getByText('On card 2')).toBeVisible();
     expect(screen.getByText('Only card 1')).toBeVisible();
     expect(screen.getByText('Waiting: card 1 is switched off.')).toBeVisible();
