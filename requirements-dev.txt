@@ -3,5 +3,6 @@ pytest==9.2.0
 ruff==0.17.8
 av==19.1.0
 numpy==2.5.5
+opencv-python-headless==4.13.0.92
 -r backend/requirements.txt
 httpx==0.28.1
