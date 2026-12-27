@@ -145,15 +145,15 @@ def test_grading_gives_way_to_a_round_that_waits(context, queue, grading_weights
         assert should_stop() is True
         return process.Done(-15, "", stopped=True)
 
-    monkeypatch.setattr(grade.process, "run", run)
-    grade.grade_round(context, round_id)
-    assert load(context, round_id)[0].grade_status == "queued"
-    # A second try before that round is done does not even start.
-    grade.grade_round(context, round_id)
-    assert len(waiting) == 1
-    assert load(context, round_id)[0].grade_status == "queued"
-    monkeypatch.undo()
-    monkeypatch.setenv("OPENUPSCALE_ENCODER", "x265")
+    # Its own patch: monkeypatch.undo() would also drop the settings that keep tests off the graphics card.
+    with monkeypatch.context() as patch:
+        patch.setattr(grade.process, "run", run)
+        grade.grade_round(context, round_id)
+        assert load(context, round_id)[0].grade_status == "queued"
+        # A second try before that round is done does not even start.
+        grade.grade_round(context, round_id)
+        assert len(waiting) == 1
+        assert load(context, round_id)[0].grade_status == "queued"
     render.render_round(context, waiting[0])
     grade.send_waiting(context, queue)
     assert queue.sent == [("grade_round", round_id), ("grade_round", waiting[0])]
