@@ -186,6 +186,8 @@ def upscale(job: Job) -> dict:
     to_rgb, to_yuv = VideoReformatter(), VideoReformatter()
     with av.open(str(job.source)) as reader, av.open(str(job.target), "w") as writer:
         video = reader.streams.video[0]
+        # Decode several frames at once as well as several slices. The frames themselves do not change.
+        video.codec_context.thread_type = "AUTO"
         rate = video.average_rate or Fraction(30000, 1001)
         codec, options = LOSSLESS if job.lossless else ENCODER
         stream = writer.add_stream(codec, rate=rate, options=options)
