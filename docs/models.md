@@ -93,4 +93,3 @@ Integration order, routes, weight links and licences: [research/models-2026-12.m
 | `scripts/bench.py` | speed of the models side by side | yes |
 | `scripts/quality.py` | how near each model comes to a good picture that was made small and damaged | yes |
 | `scripts/codec_quality.py` | size, speed and loss of every codec and quality word | yes |
-| `third_party/tv-restoration-lab/` | scan, timed bench, blind-review sheets | partly |

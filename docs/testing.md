@@ -72,10 +72,10 @@ resize on a generated clip; picture quality is not judged by it). Until motion d
 ## Inventory
 
 ```bash
-scripts/inventory.py tv=/path/to/tv movies=/path/to/movies --summary docs/library-inventory.md
+scripts/inventory.py tv=/path/to/tv movies=/path/to/movies --summary results/inventory/summary.md
 ```
 
-Reads headers only; about two minutes for 4,600 files over the network.
+The summary names your titles, so keep it in `results/`, which git ignores. Reads headers only; about two minutes for 4,600 files over the network.
 
 ## Without a GPU
 
@@ -150,15 +150,27 @@ material (black and white, animation, camcorder and phone). In each group use fo
 from different episodes. Include dark faces, pans, credit rolls, logos, crowds and hard cuts. Record the time
 ranges, source and settings.
 
-Starting titles. "Motion" is what `./openupscale.sh info` reported on 2026-12-24 for one episode; check by eye.
+Scenes that show faults, by kind of source:
 
-| Title | Why | Motion |
+| Source | Scenes |
+| --- | --- |
+| clean DVD or digital | close-up with dialogue, fabric or hair, station logo, low light, slow pan, closing credits |
+| film with pulldown | pan across faces, hard cut, subtitled dialogue, fade under a title, wide and close shots in turn, an edit in the credits |
+| true interlaced | horizontal pan, thin diagonal lines, hands in motion, stage lighting, moving camera, scrolling text |
+| tape, home video | smeared colour, noise in shadows, torn lines at the lower edge, wobbling lines, faces in low light, fast zoom |
+
+Start each clip a few seconds before the part you judge, so that filters and models that look back have pictures to look at.
+Keep the first run of a model apart from later ones: it includes start-up.
+
+Kinds of show to start with. "Motion" is what `./openupscale.sh info` reported on 2026-12-24 for one episode; check by eye.
+
+| Source | Why | Motion |
 | --- | --- | --- |
-| Sample Programme, season 7 | baseline, 640x480 live action | progressive |
-| a black and white sitcom, season 1 | black and white, combed edges survive field matching | bob |
-| an interlaced cartoon | 720x576 interlaced animation | bob |
-| a 352x240 show | 352x240, very low resolution | progressive |
-| a drawn cartoon | 2D animation | progressive |
+| 1990s sitcom, 640x480 | the baseline: live action | progressive |
+| 1960s sitcom | black and white, combed edges survive field matching | bob |
+| children's series on PAL DVD, 720x576 | interlaced animation | bob |
+| a show at 352x240 | very low resolution | progressive |
+| 1960s cartoon | drawn animation | progressive |
 
 **Order.** Change one thing at a time.
 
@@ -175,8 +187,6 @@ Scores such as PSNR or VMAF only flag regressions.
 
 **Check the finished file**: frame count matches the motion route, start and end times, audio offset, chapters,
 languages, subtitles and closed captions.
-
-The kit in `third_party/tv-restoration-lab/` has blind-review sheets.
 
 ## Adding an engine
 

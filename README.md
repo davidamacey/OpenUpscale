@@ -50,20 +50,19 @@ Behaviour, limits and settings: [docs/usage.md](docs/usage.md).
 | --- | --- |
 | [docs/usage.md](docs/usage.md) | install options, what it does, what to expect, web app |
 | [docs/encoding.md](docs/encoding.md) | how the finished file is encoded, what each codec costs |
-| [docs/library.md](docs/library.md) | what is in the library and what is worth upscaling |
+| [docs/handover.md](docs/handover.md) | start here to work on the code: map, checks, how to add things, what is open |
+| [docs/sources.md](docs/sources.md) | which videos are worth upscaling, and how long it takes |
 | [docs/models.md](docs/models.md) | models on hand, how fast each is, what was checked |
 | [docs/quality.md](docs/quality.md) | picture quality of each model, measured, and what the measures cannot say |
 | [docs/roadmap.md](docs/roadmap.md) | what is next, in order |
-| [docs/personal-media.md](docs/personal-media.md) | home videos that could be upscaled |
 | [docs/testing.md](docs/testing.md) | tests, GPU check and engine comparison |
 | [docs/design/suite_alignment_plan.md](docs/design/suite_alignment_plan.md) | how it is deployed like the other Open apps |
 | [docs/design/app_plan.md](docs/design/app_plan.md) | design of the web app |
 | [docs/research/README.md](docs/research/README.md) | research index and what is out of date |
-| [docs/research/review-2026-12-24.md](docs/research/review-2026-12-24.md) | review of the restoration report and lab kit |
+| [docs/research/review-2026-12-24.md](docs/research/review-2026-12-24.md) | review of the restoration report |
 | [docs/research/openprocessor-tv-restoration.md](docs/research/openprocessor-tv-restoration.md) | restoration research and plan |
 | [docs/research/nvidia.md](docs/research/nvidia.md) | NVIDIA options; why DLSS does not apply |
 | [docs/research/market-2026-12.md](docs/research/market-2026-12.md) | models and tools, with sources |
-| [docs/existing-work.md](docs/existing-work.md) | where the earlier attempts came from |
 | [legacy/](legacy/) | the two earlier attempts, kept for reference, unmaintained |
 
 ## License

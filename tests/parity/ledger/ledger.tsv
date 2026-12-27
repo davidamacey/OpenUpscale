@@ -28,3 +28,12 @@ tests/backend/test_queue.py::test_a_job_waits_for_space_and_for_memory_of_the_ca
 tests/test_runner_decode.py::test_a_repair_or_a_wish_keeps_decoding_on_the_cpu	tests/test_runner_decode.py::test_the_card_decodes_only_when_asked_and_never_for_a_repair
 tests/test_cleanup.py::test_a_model_that_fails_ends_the_encoder_too	the runner adds the grain, so there is no second encoder; what a failure leaves: tests/test_run_control.py::test_failed_engine_publishes_nothing
 tests/gpu/test_on_card.py::test_general_passes_on_hard_edges_with_two_runtimes_sharing_it	tests/gpu/test_on_card.py::test_the_fastest_engine_passes_on_hard_edges
+third_party/tv-restoration-lab/test_lab.py::LabTest.test_bob_top	tests/test_motion.py::test_interlaced_video_keeps_every_field_as_a_frame
+third_party/tv-restoration-lab/test_lab.py::LabTest.test_bob_bottom_pal	the kit is removed; detection of bottom-first fields: tests/test_motion.py::test_detects_lossy_clips
+third_party/tv-restoration-lab/test_lab.py::LabTest.test_hard_telecine	tests/test_motion.py::test_inverse_telecine_after_lossy_coding_gives_every_picture_in_its_place
+third_party/tv-restoration-lab/test_lab.py::LabTest.test_progressive_2x_and_scan	the kit is removed; the inventory: tests/test_inventory.py::test_classifies_files_and_reports_unreadable_ones
+third_party/tv-restoration-lab/test_lab.py::LabTest.test_dar_and_trim	tests/test_cli.py::test_plan_keeps_picture_shape
+third_party/tv-restoration-lab/test_lab.py::LabTest.test_non_sdr	tests/test_output.py::test_an_hdr_source_is_refused
+third_party/tv-restoration-lab/test_lab.py::LabTest.test_gpu_commands_without_hardware	the kit is removed with its ffmpeg CUDA commands; the runner replaces them
+third_party/tv-restoration-lab/test_lab.py::LabTest.test_invalid_cadence	the kit is removed; openupscale.sh finds the cadence itself: tests/test_motion.py::test_detects_how_frames_were_stored
+third_party/tv-restoration-lab/test_lab.py::LabTest.test_capacity	the kit is removed; its arithmetic is text in docs/sources.md

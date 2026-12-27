@@ -22,7 +22,7 @@ const sidebars: SidebarsConfig = {
       'web-app/access',
       'web-app/plex',
     ]),
-    category('Models', ['models/choosing', 'models/catalogue', 'models/measured', 'models/own-model']),
+    category('Models', ['models/sources', 'models/choosing', 'models/catalogue', 'models/measured', 'models/own-model']),
     category('Quality and encoding', [
       'quality/finished-file',
       'quality/encoding',
@@ -40,10 +40,12 @@ const sidebars: SidebarsConfig = {
     ]),
     category('Reference', ['reference/settings', 'reference/api']),
     category('Development', [
+      'development/handover',
       'development/contributing',
       'development/testing',
       'development/adding-a-model',
       'development/untested',
+      'development/rust-engine',
       'development/changelog',
     ]),
   ],
