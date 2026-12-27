@@ -1,5 +1,7 @@
 <!-- One video of the queue: what is made of it, how far it is, and what can be done with it now. -->
 <script lang="ts">
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import Icon from '../ui/Icon.svelte';
   import LogView from '../LogView.svelte';
   import { api } from '#lib/api/index.js';
@@ -40,6 +42,18 @@
       return status === 'running';
     }, 3000);
   });
+
+  async function check() {
+    busy = true;
+    try {
+      const { id } = await api.previewJob(job.id);
+      await goto(resolve('/previews/[id]', { id }));
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      busy = false;
+    }
+  }
 
   async function act(action: (id: string) => Promise<Job>) {
     busy = true;
@@ -114,6 +128,10 @@
     {#if isActive(job)}
       <button type="button" class="btn-sm" disabled={busy} onclick={() => act(api.cancelJob)}>
         <Icon name="x" size={14} /> Cancel
+      </button>
+    {:else if job.output}
+      <button type="button" class="btn-sm" disabled={busy} onclick={check}>
+        <Icon name="columns-2" size={14} /> Check the result
       </button>
     {:else if job.status !== 'done'}
       <button type="button" class="btn-sm" disabled={busy} onclick={() => act(api.retryJob)}>

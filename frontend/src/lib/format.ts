@@ -33,6 +33,15 @@ export function formatMb(mb: number): string {
   return `${(mb / 1024).toFixed(1)} GB`;
 }
 
+/** "10 min to 20 min", or one of them when they read the same. */
+export function formatRange(
+  { low, high }: { low: number; high: number },
+  format: (value: number) => string
+): string {
+  const [from, to] = [format(low), format(high)];
+  return from === to ? from : `${from} to ${to}`;
+}
+
 /** For an estimate: "5 min", "2 h 10 min", "3 days". */
 export function formatDuration(seconds: number): string {
   const minutes = Math.max(1, Math.round(seconds / 60));

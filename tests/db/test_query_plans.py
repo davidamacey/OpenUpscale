@@ -14,8 +14,18 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from app.models import Job, MediaFile, OutputGrade, Preset, Profile, Round, TaskRun, utcnow
-from app.repositories import batches, grades, jobs, library, model_files, presets, rounds, state
+from app.models import Job, MediaFile, OutputGrade, Preset, Preview, Profile, Round, TaskRun, utcnow
+from app.repositories import (
+    batches,
+    grades,
+    jobs,
+    library,
+    model_files,
+    presets,
+    previews,
+    rounds,
+    state,
+)
 from sqlalchemy import Engine, create_engine, event, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -93,6 +103,7 @@ def searches(session: Session) -> list[tuple[Callable, tuple, dict]]:
         (jobs.page, (None, 26), {"view": "finished"}),
         (jobs.set_progress, (waits,), {"log": "x", "fps": 1.0}),
         (model_files.update_file, ("span",), {"status": "ready"}),
+        (previews.set_output, (-1,), {"status": "done"}),
         (rounds.page, (None, 26, "show 1234"), {}),
         (rounds.page, (None, 26, "nothing-like-it"), {}),
         (rounds.page, (None, 26, "", "rendering", "film"), {}),
@@ -105,7 +116,9 @@ def calls(session: Session) -> dict[Callable, tuple]:
     job = session.scalars(select(Job).limit(1)).one()
     output = rounds.get(session, round_.public_id).clips[0].outputs[0]
     saved = Preset(name="x", source_kind="film", height=480, motion="auto", output_settings={})
-    session.add(saved)
+    preview = Preview(root="tv", path="x.mkv", start_s=0, seconds=3, duration_s=9)
+    preview.motion, preview.status, preview.frame_rate = "auto", "done", 25
+    session.add_all([saved, preview])
     session.flush()
     now = utcnow()
     old = now - timedelta(minutes=2)
@@ -121,6 +134,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         jobs.waiting_by_recipe: (),
         jobs.recent_times: (200,),
         jobs.first_position: (),
+        jobs.running: (),
         jobs.any_live_with: ("span",),
         jobs.renew: (stranger, now),
         jobs.requeue_stale: ("gpu", old, old),
@@ -134,6 +148,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         rounds.key_of: (round_.public_id,),
         rounds.any_rendering: (),
         rounds.waiting_ids: (),
+        rounds.unscored_part: ("tv", "Show/500.mkv", 0.0, 3.0),
         rounds.states: ([round_.public_id, *(uuid4() for _ in range(99))],),
         rounds.any_exist: (),
         rounds.claim: (stranger, now),
@@ -169,6 +184,16 @@ def calls(session: Session) -> dict[Callable, tuple]:
         model_files.get: ("span",),
         model_files.claim_next: (now,),
         model_files.requeue_stale: (old,),
+        previews.get: (preview.public_id,),
+        previews.waiting_ids: (),
+        previews.any_live_with: ("span",),
+        previews.claim: (stranger, now),
+        previews.renew: (-1, now),
+        previews.set_frame_rate: (-1, 25.0),
+        previews.close: (-1, "done", None),
+        previews.requeue_stale: (old,),
+        previews.newest_first: (),
+        previews.remove: ([stranger],),
         presets.listing: (50,),
         presets.get: (uuid4(),),
         presets.remove: (saved,),
@@ -188,13 +213,19 @@ def calls(session: Session) -> dict[Callable, tuple]:
 def every_query() -> set[Callable]:
     """Public functions, without those that only build a statement or add a row."""
     found = set()
-    for module in (batches, grades, jobs, library, model_files, presets, rounds, state):
+    for module in (batches, grades, jobs, library, model_files, presets, previews, rounds, state):
         for name, function in inspect.getmembers(module, inspect.isfunction):
             own = function.__module__ == module.__name__ and not name.startswith("_")
             if own and not name.endswith("_query") and not name.startswith("add"):
                 found.add(function)
     # Take keyword arguments. The first is the same statement as claim_task, the others are in searches().
-    return found - {state.update_task, model_files.update_file, library.page, jobs.set_progress}
+    return found - {
+        state.update_task,
+        model_files.update_file,
+        previews.set_output,
+        library.page,
+        jobs.set_progress,
+    }
 
 
 def scans(node: dict) -> list[str]:

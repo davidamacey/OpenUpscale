@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.models import utcnow
-from app.repositories import grades, jobs, rounds, state
+from app.repositories import grades, jobs, previews, rounds, state
 from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, Dispatcher
 from app.services.errors import Unavailable
 from app.services.options import GPU_WORKER
@@ -40,20 +40,24 @@ def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> Non
         jobs.requeue_stale(
             session, GPU_WORKER, stale_before, min(stale_before, utcnow() - EXPIRES_AFTER)
         )
+        previews.requeue_stale(session, stale_before)
         found_rounds = rounds.requeue_stale(session, stale_before)
         found_grades = grades.requeue_stale(session, stale_before)
         state.fail_stale_task(session, "smoke", stale_before, INTERRUPTED)
     found_originals = []
-    smoke = job = False
+    smoke = job = preview = False
     if dispatcher.is_empty(GPU_QUEUE):
         # Whatever is still marked as queued was never sent, or its message was lost.
         with context.sessions() as session:
             found_originals = rounds.waiting_originals(session)
             found_rounds = rounds.waiting_ids(session)
             job = jobs.waiting(session) > 0
+            preview = bool(previews.waiting_ids(session))
             found_grades = grades.waiting_ids(session)
             smoke = _is_queued(session, "smoke")
-    # First: quick, and somebody may be judging.
+    # First: quick, and somebody may be looking.
+    if preview:
+        dispatcher.previews()
     for round_id in found_originals:
         dispatcher.make_originals(round_id)
     for round_id in found_rounds:

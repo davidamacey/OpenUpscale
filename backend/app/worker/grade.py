@@ -92,10 +92,10 @@ def _baseline(context: Context, round_: Round, clip: Clip, folder: Path) -> Path
     target = folder / "baseline.mp4"
     if not target.is_file():
         excerpt = excerpts.cut_excerpt(context, clip, round_.motion, folder)
-        made = folder / "baseline"
-        master = excerpts.render_engine(context, excerpt, PLAIN_RESIZE, round_.height, made)
-        excerpts.review_copy(context, excerpt, master, target)
-        shutil.rmtree(made, ignore_errors=True)
+        own = folder / "baseline"
+        made = excerpts.render_engine(context, excerpt, PLAIN_RESIZE, round_.height, own)
+        excerpts.review_copy(context, excerpt, made.file, target)
+        shutil.rmtree(own, ignore_errors=True)
     return target
 
 

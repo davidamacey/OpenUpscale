@@ -6,6 +6,7 @@
   import Icon from '../ui/Icon.svelte';
   import OutputOptions from '../OutputOptions.svelte';
   import RenderOptions from '../RenderOptions.svelte';
+  import PreviewForm from './PreviewForm.svelte';
   import SavePreset from './SavePreset.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
@@ -21,6 +22,7 @@
     path,
     folder = false,
     lines = null,
+    duration = null,
     engines,
     preferred = null,
     presets = $bindable(),
@@ -30,6 +32,8 @@
     folder?: boolean;
     /** The height of the video, where it is known. */
     lines?: number | null;
+    /** The length of the video in seconds; without it no preview is offered. */
+    duration?: number | null;
     engines: Engine[];
     /** The preset of the preferences. */
     preferred?: string | null;
@@ -220,6 +224,16 @@
     <Icon name="list" /> Queue
   </button>
 </form>
+{#if duration !== null && !folder}
+  <PreviewForm
+    {root}
+    {path}
+    {duration}
+    setting={{ preset_id: preset.id, overrides }}
+    name={[preset.name, engine?.name, `${draft.height}p`].filter(Boolean).join(', ')}
+    installed={engine?.installed ?? false}
+  />
+{/if}
 
 {#if asking === 'queue'}
   <ConfirmDialog

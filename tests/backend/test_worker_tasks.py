@@ -59,6 +59,7 @@ WORK = {
     "render_round": (GPU_QUEUE, "render", "render_round"),
     "grade_round": (GPU_QUEUE, "grade", "grade_round"),
     "make_originals": (GPU_QUEUE, "originals", "make_originals"),
+    "previews": (GPU_QUEUE, "previews", "run_waiting"),
     "next_job": (GPU_QUEUE, "upscale", "run_next"),
     "smoke": (GPU_QUEUE, "maintenance", "smoke"),
     "model_files": (DOWNLOAD_QUEUE, "model_files", "run_waiting"),

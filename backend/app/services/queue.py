@@ -1,6 +1,6 @@
 """The queue as a whole: its order comes from the database, and a message only wakes the worker.
 
-One wake-up runs one job. Whatever else waits for the card goes first: rounds, grades, originals and the smoke
+One wake-up runs one job. Whatever else waits for the card goes first: previews, rounds, grades, originals and the smoke
 test each have a message of their own, and wake the queue when they are through.
 """
 
@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app import schemas
 from app.config import Settings
 from app.models import Preferences
-from app.repositories import grades, rounds, state
+from app.repositories import grades, previews, rounds, state
 from app.repositories import jobs as repo
 from app.services.dispatch import GPU_QUEUE, Dispatcher
 from app.services.errors import Unavailable
@@ -64,7 +64,8 @@ def goes_first(session: Session) -> bool:
     """Something with a message of its own waits for the card."""
     smoke = state.task_run(session, "smoke")
     return bool(
-        rounds.waiting_ids(session)
+        previews.waiting_ids(session)
+        or rounds.waiting_ids(session)
         or rounds.waiting_originals(session)
         or grades.waiting_ids(session)
         or (smoke and smoke.status == "queued")

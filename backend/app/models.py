@@ -232,6 +232,52 @@ class Job(Public, Timed, Leased, Base):
     output_bytes: Mapped[int | None] = mapped_column(BigInteger)
 
 
+class Preview(Public, Timed, Leased, Base):
+    """A few seconds of a video with some settings, to look at before the whole is made."""
+
+    __tablename__ = "previews"
+    __table_args__ = (Index(None, "status", "id"),)
+
+    root: Mapped[str] = mapped_column(String(32))
+    path: Mapped[str] = mapped_column(Text)
+    start_s: Mapped[float]
+    seconds: Mapped[int]
+    # Of the whole video, for the estimates.
+    duration_s: Mapped[float]
+    motion: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16))
+    # Of the copies for the browser; 0 until the excerpt is cut.
+    frame_rate: Mapped[float]
+    note: Mapped[str | None] = mapped_column(Text)
+    outputs: Mapped[list[PreviewOutput]] = relationship(
+        order_by="PreviewOutput.position", cascade="all, delete-orphan"
+    )
+
+
+class PreviewOutput(Public, Base):
+    """One of the settings compared. The first is a plain resize."""
+
+    __tablename__ = "preview_outputs"
+    __table_args__ = (UniqueConstraint("preview_id", "position"),)
+
+    preview_id: Mapped[int] = mapped_column(BigKey, ForeignKey("previews.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    label: Mapped[str] = mapped_column(String(160))
+    # As in jobs: what the preset meant when the preview was asked for.
+    preset: Mapped[str] = mapped_column(String(120))
+    engine: Mapped[str] = mapped_column(String(32))
+    height: Mapped[int]
+    output_settings: Mapped[dict] = mapped_column(JSON)
+    # The finished file of a job, below the output folder: it is shown instead of rendering anything.
+    finished: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))
+    note: Mapped[str | None] = mapped_column(Text)
+    # Of the excerpt in the chosen format, and how long and how fast it was made.
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    seconds_taken: Mapped[float | None]
+    fps: Mapped[float | None]
+
+
 class MediaFile(Public, Base):
     """One video of the media folders, as the indexer last saw it. Only for search: a path from the browser is
     always resolved on the disk."""

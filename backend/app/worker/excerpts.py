@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from app.models import Clip
+from app import schemas
+from app.models import Clip, Preview
 from app.services import media, probe
 from app.worker import process
 from app.worker.context import Context
@@ -102,7 +103,7 @@ def detect(context: Context, source: Path, motion: str) -> tuple[str, str]:
     return (found[1] if motion == "auto" else motion), found[2]
 
 
-def cut_excerpt(context: Context, clip: Clip, motion: str, folder: Path) -> Excerpt:
+def cut_excerpt(context: Context, clip: Clip | Preview, motion: str, folder: Path) -> Excerpt:
     source = media.resolve_video(context.settings, clip.root, clip.path)
     mode, parity = detect(context, source, motion)
     # A folder of its own: openupscale.sh refuses to write inside the folder it reads.
@@ -143,26 +144,47 @@ def _matrix(video: dict) -> str:
     return known.get(video.get("color_space", ""), "bt709" if video["height"] > 576 else "bt601")
 
 
+def output_args(written: schemas.OutputSettings) -> list[str]:
+    """How openupscale.sh is told the format of the file."""
+    return [
+        "--codec", written.codec, "--quality", written.quality, "--bits", str(written.bit_depth),
+        "--container", written.container, "--audio", written.audio,
+    ]  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Made:
+    """What openupscale.sh wrote, and what it said."""
+
+    file: Path
+    log: str
+
+
 def render_engine(
-    context: Context, excerpt: Excerpt, engine: str, height: int, folder: Path
-) -> Path:
-    """openupscale.sh upscale on the excerpt; returns the lossless-kept master."""
-    master = folder / f"{excerpt.file.stem}.{height}p.mkv"
+    context: Context,
+    excerpt: Excerpt,
+    engine: str,
+    height: int,
+    folder: Path,
+    written: schemas.OutputSettings | None = None,
+) -> Made:
+    """openupscale.sh upscale on the excerpt, in the script's own format or in a job's."""
+    master = folder / f"{excerpt.file.stem}.{height}p.{written.container if written else 'mkv'}"
     master.unlink(missing_ok=True)
     folder.mkdir(parents=True, exist_ok=True)
-    must(
+    log = must(
         context,
         [
             str(context.settings.openupscale), "upscale", str(excerpt.file), "-o", str(folder),
             "--height", str(height), "--motion", excerpt.motion, "--parity", excerpt.parity,
-            "--model", engine,
+            "--model", engine, *(output_args(written) if written else ()),
         ],
         f"upscaling with {engine}",
         _script_env(context),
     )  # fmt: skip
     if not master.is_file():
         raise RenderError(f"{engine} wrote no file")
-    return master
+    return Made(master, log)
 
 
 def motion_filter(context: Context, excerpt: Excerpt) -> str:

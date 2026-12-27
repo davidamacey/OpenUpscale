@@ -84,11 +84,11 @@ def _render_output(
 ) -> str | None:
     """Why it failed, or None."""
     try:
-        master = excerpts.render_engine(
+        made = excerpts.render_engine(
             context, excerpt, output.engine, round_.height, folder / str(output.public_id)
         )
         target = review_path(context.settings, round_.public_id, output.public_id)
-        excerpts.review_copy(context, excerpt, master, target)
+        excerpts.review_copy(context, excerpt, made.file, target)
     except excerpts.RenderError as error:
         LOG.exception("output %s failed", output.public_id)
         return error.reason

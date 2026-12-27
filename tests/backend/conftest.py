@@ -37,6 +37,9 @@ class FakeQueue:
     def make_originals(self, round_id) -> None:
         self.sent.append(("make_originals", round_id))
 
+    def previews(self) -> None:
+        self.sent.append(("previews",))
+
     def next_job(self) -> None:
         self.sent.append(("next_job",))
 

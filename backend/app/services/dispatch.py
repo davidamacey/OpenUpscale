@@ -19,6 +19,7 @@ TASK_QUEUES = {
     "openupscale.render_round": GPU_QUEUE,
     "openupscale.grade_round": GPU_QUEUE,
     "openupscale.make_originals": GPU_QUEUE,
+    "openupscale.previews": GPU_QUEUE,
     "openupscale.next_job": GPU_QUEUE,
     "openupscale.smoke": GPU_QUEUE,
     "openupscale.model_files": DOWNLOAD_QUEUE,
@@ -32,6 +33,10 @@ class Dispatcher(Protocol):
     def grade_round(self, round_id: UUID) -> None: ...
 
     def make_originals(self, round_id: UUID) -> None: ...
+
+    def previews(self) -> None:
+        """Call the worker for the previews that wait."""
+        ...
 
     def next_job(self) -> None:
         """Wake the worker for the first job of the queue (services/queue.py)."""
@@ -75,6 +80,9 @@ class CeleryDispatcher:
 
     def make_originals(self, round_id: UUID) -> None:
         self._send("openupscale.make_originals", str(round_id))
+
+    def previews(self) -> None:
+        self._send("openupscale.previews")
 
     def next_job(self) -> None:
         self._send("openupscale.next_job")

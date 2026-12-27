@@ -6,7 +6,7 @@
   import ErrorState from '../ui/ErrorState.svelte';
   import PageHeader from '../ui/PageHeader.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
-  import BlindViewer from './BlindViewer.svelte';
+  import SyncedViewer from '../viewer/SyncedViewer.svelte';
   import ChooseProfile from './ChooseProfile.svelte';
   import RoundProgress from './RoundProgress.svelte';
   import ScoreSheet from './ScoreSheet.svelte';
@@ -146,7 +146,7 @@
         {clip.source}, from {formatTime(clip.start_s)} for {clip.seconds} s
       </p>
       {#key clip.id}
-        <BlindViewer {clip} bind:broken />
+        <SyncedViewer label="Blind viewer" {clip} bind:broken />
       {/key}
       {#if clip.original.status === 'queued'}
         <p class="text-body text-fg-2" role="status">

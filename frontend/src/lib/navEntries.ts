@@ -3,7 +3,11 @@ import type { IconName } from './components/ui/iconRegistry';
 
 interface NavGroup {
   label: string;
-  items: { href: Exclude<RouteId, '/judge/[id]'>; label: string; icon: IconName }[];
+  items: {
+    href: Exclude<RouteId, '/judge/[id]' | '/previews/[id]'>;
+    label: string;
+    icon: IconName;
+  }[];
 }
 
 export const NAV: NavGroup[] = [

@@ -39,6 +39,12 @@ export const api = {
     put<T.Round>(`/rounds/${id(roundId)}/scores`, body),
   results: () => get<T.Result[]>('/results'),
   agreement: () => get<T.Agreement[]>('/results/agreement'),
+  createPreview: (body: T.PreviewRequest) => post<T.Preview>('/previews', body),
+  previewJob: (jobId: string) => post<T.Preview>(`/jobs/${id(jobId)}/preview`, {}),
+  preview: (previewId: string) => get<T.Preview>(`/previews/${id(previewId)}`),
+  cancelPreview: (previewId: string) => post<T.Preview>(`/previews/${id(previewId)}/cancel`),
+  queuePreview: (previewId: string, outputId: string) =>
+    post<T.QueuedBatch>(`/previews/${id(previewId)}/outputs/${id(outputId)}/queue`, {}),
   presets: () => get<T.Preset[]>('/presets'),
   createPreset: (body: T.PresetRequest) => post<T.Preset>('/presets', body),
   updatePreset: (presetId: string, body: T.PresetRequest) =>

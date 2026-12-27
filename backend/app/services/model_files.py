@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app import schemas
 from app.config import Settings
 from app.models import ModelFile
-from app.repositories import jobs, rounds
+from app.repositories import jobs, previews, rounds
 from app.repositories import model_files as repo
 from app.services import engines, presets, weights
 from app.services.dispatch import Dispatcher
@@ -27,6 +27,8 @@ def in_use(session: Session, engine: str) -> str | None:
         return "a blind round is being rendered: no model can be removed until it is done"
     if jobs.any_live_with(session, engine):
         return "a video in the queue needs it"
+    if previews.any_live_with(session, engine):
+        return "a preview needs it"
     return None
 
 

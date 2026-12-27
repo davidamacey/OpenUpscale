@@ -21,6 +21,7 @@ from app.worker import (
     maintenance,
     model_files,
     originals,
+    previews,
     recover,
     render,
     upscale,
@@ -44,8 +45,10 @@ def _wake() -> None:
 
 @contextmanager
 def _before_jobs() -> Iterator[None]:
-    """For what goes before the jobs: they have stood aside for it, so call them afterwards."""
+    """For what goes before the jobs: they have stood aside for it, so call them afterwards. Previews are the
+    first of all: somebody is waiting for them."""
     try:
+        previews.run_waiting(context())
         yield
     finally:
         _wake()
@@ -70,6 +73,12 @@ def grade_round(round_id: str) -> None:
 def make_originals(round_id: str) -> None:
     with _before_jobs():
         originals.make_originals(context(), UUID(round_id))
+
+
+@app.task(name="openupscale.previews")
+def make_previews() -> None:
+    with _before_jobs():
+        """Nothing else to do."""
 
 
 @app.task(name="openupscale.next_job")
