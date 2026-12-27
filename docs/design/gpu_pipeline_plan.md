@@ -200,7 +200,7 @@ our P6 lies between. Faster models than that are limited by the encoder; the pre
 
 ### Worker changes for three cards
 
-Built 2026-12-27 (package 5), not yet measured on several cards. Different from the list below: the services are
+Built 2026-12-27 (package 5), and run on two cards at once. Different from the list below: the services are
 `worker`, `worker-2` and `worker-3`, chosen by `WORKER_GPU`, `WORKER_GPU_2` and `WORKER_GPU_3`; an abandoned row is
 taken over after 2 minutes; one free-memory setting for all models (5 GB: the largest measured need of 3 GB and 2 GB
 to spare) instead of `min_vram_mb` for each; a full card also stops taking messages, by Celery's
@@ -556,8 +556,18 @@ Model alone, against PyTorch in strict FP32, on 16 pictures of the clip and 4 ge
 - **Fixed: odd sizes.** Before an engine, pictures of odd size got a copied row or column. That changed the pixels at the
   edge by up to 131 of 255, so the check refused the engine, for every later video too. An engine refused for this
   stays refused until its record is deleted.
-- **Open: `anime` is close to its limit.** Its engine is off by 4 on two generated patterns (`testsrc`, `mandelbrot`,
-  321x243), so one such video would switch it off for good as well. The split of `general` is the likely cure.
+- **`anime` is close to its limit.** Off by up to 7 on generated patterns with hard edges, at every size and not only at odd
+  ones, and by up to 3, which is allowed, on six clips of drawn film (829 pictures in all). One such pattern switches the
+  engine off for good on that card. Then the split of `general` takes over, no longer PyTorch alone:
+
+  | `anime`, 640x480, shared card | Model alone | Patterns | Drawn film |
+  | --- | --- | --- | --- |
+  | TensorRT, 2 stages in FP32 (first choice) | 7.6 ms | 7 | 3 |
+  | TensorRT, 20 of 35 stages in FP32 | 14.4 ms | 3 | 2 |
+  | **both, 2 stages in FP32 (second choice)** | 10.6 ms | 2 | 1 |
+  | PyTorch, 2 stages in FP32 | 11.3 ms | 2 | 1 |
+
+  The limits of the check are as they were.
 
 ### Start-up
 

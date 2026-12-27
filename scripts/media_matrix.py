@@ -188,7 +188,8 @@ def faults(case: Case, made: Path, motion: str) -> tuple[list[str], dict]:
     # The sound is copied with its damage: a clip cut from a longer file often begins inside a packet of it.
     complaint = "\n".join(sorted(complaint - known))
     codecs = {"av1": ("av1", "hevc")}.get(case.codec, (case.codec.removesuffix("-cpu"),))
-    pictures = round(there * YIELD[motion])
+    # Where a packet of a film holds no picture, the one before is repeated, so that the film keeps its time.
+    pictures = round((source["pictures"] if motion == "ivtc" else there) * YIELD[motion])
     sound = (source["sound_after"], result["sound_after"])
     size, wanted = (video["width"], video["height"]), (expected_width(source["video"], case), case.height)  # fmt: skip
     pixels = "yuv420p" if case.bits == 8 else "yuv420p10le"

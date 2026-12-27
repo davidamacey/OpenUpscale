@@ -40,10 +40,19 @@ Measured on 27 December 2026 on one RTX A6000: live action of 640x480 to 1440x10
 | Trimmed MP4 | cut without encoding, as phones do | pass after a fix: such a file was refused at the end |
 | Web app | a job per codec, a preview with four versions, a blind round of six models, pause, move, cancel, try again, a season and a show counted before queueing | pass; the app refuses `av1` when no card can encode it |
 
+| Whole episodes | through the web app's queue: 25 minutes with `general` (36,839 pictures), 25 minutes of telecined film and 22 minutes of 624x350 with `span` | pass after two fixes: film with packets that hold no picture lost its time and was refused |
+| An RTX 3080 Ti, 12 GB | every model, each on 10 s of film | pass; SeedVR2 says how much memory it lacks and stops. `x4plus` fits, at about the A6000's speed |
+| Two cards at once | two RTX A6000 (`--gpu 0,2`): five videos, a preview, a cancelled and a repeated job | pass: one video on each card, the preview went before the waiting ones, the cancelled job left no file |
+| Installation | from a fresh clone, beside a running installation, with a video through its queue; `scripts/backup.sh` and `--restore` there with another installation's database | pass, the same number of rows in every table |
+
+### Films with packets that hold no picture
+
+XviD and DivX store a packet of a few bytes where nothing changes. Four of 24 sampled NTSC episodes lacked 1 to 11 seconds of pictures in this way, and 2 of 40 other files 8 and 35 %. Until 27 December 2026 such NTSC film came out with the picture ahead of the sound: by up to 2 seconds unseen, and refused above that. Upscales of NTSC film (`motion: ivtc` in the log) from AVI files that were made before are worth making again if the sound is late. Now the picture before is repeated there.
+
 ### Not tested
 
-- AV1 on a card that has it, any card but the RTX A6000 for the figures above, and more than one card at once.
-- Whole episodes: the longest clip here was 200 seconds.
+- AV1 on a card that has it. No card of this machine does (RTX 40 and newer have it), so its quality numbers are derived from HEVC's. AV1 on the processor (`av1-cpu`) is tested.
+- The figures above on another card than the RTX A6000, three cards at once, and a whole season in one go.
 - Whether the pictures are good. That takes eyes: [how to compare](testing.md). What instruments say: [quality.md](quality.md).
 - A file whose field order changes half way is still taken for progressive (one was found). Set `--motion` by hand for it.
 

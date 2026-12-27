@@ -7,12 +7,13 @@
 | which model is best for each kind of source | not settled: blind rounds on held-out clips have to show it. The presets start with suggestions |
 | the AI grade | limits set on three real clips; agreement with a person not shown |
 | clean-up strengths | set by measuring a few clips with known damage; not judged by eye |
-| AV1 on the graphics card | built, never run on a card that has it; its quality numbers are derived from HEVC's |
+| AV1 on the graphics card | built, never run: the machine it was made on has no card with an AV1 encoder (RTX 40 or newer). Its quality numbers are derived from HEVC's |
 | split-frame encoding above 2112 lines | built; the gain on cards with several encoders is not measured |
 | motion detection | tested on generated clips; not confirmed on a range of real episodes. Fast pans in interlaced video and mostly still film are the weak spots |
 | files that mix film and video | one motion mode for the whole file |
 | HDR | refused |
-| other machines | developed on one Linux server; other distributions and cards are little tried |
+| a whole season | whole episodes ran through the queue, on one card and on two at once; a season in one go did not |
+| other machines | developed on one Linux server with RTX A6000 and RTX 3080 Ti cards; other distributions and cards are not tried |
 
 Encoding was measured on short clips, and speeds on one machine. The pages with the numbers say how.
 
