@@ -31,7 +31,7 @@ COPY scripts /app/scripts
 COPY runner /app/runner
 COPY grader /app/grader
 COPY third_party/uvq /app/third_party/uvq
-COPY models/manifest.tsv /app/models/manifest.tsv
+COPY models/engines.tsv models/manifest.tsv /app/models/
 COPY backend/alembic.ini /app/backend/
 COPY backend/app /app/backend/app
 WORKDIR /app/backend

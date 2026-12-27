@@ -150,7 +150,7 @@ The kit in `third_party/tv-restoration-lab/` has blind-review sheets.
 
 ## Adding an engine
 
-For an image model that [Spandrel](https://github.com/chaiNNer-org/spandrel) can load: add its weights to
-`models/manifest.tsv` and `SPANDREL_WEIGHTS` in `runner/upscale_frames.py`, its name to `runner_engines` in
+For an image model that [Spandrel](https://github.com/chaiNNer-org/spandrel) can load: describe it in
+`models/engines.tsv`, which the web app offers its models from, add its weights to `models/manifest.tsv` and `SPANDREL_WEIGHTS` in `runner/upscale_frames.py`, its name to `runner_engines` in
 `openupscale.sh` (and its scale if it is 4x), and to `scripts/gpu_smoke.sh`. SeedVR2 weights are downloaded
 (`scripts/fetch_models.sh seedvr2`) but it has no runner yet: it needs ComfyUI and whole-clip batches.
