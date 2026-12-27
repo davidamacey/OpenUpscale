@@ -26,6 +26,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Fixed: a database outage or a restart of the server no longer leaves work "running" for ever; five playing videos no
   longer stop the app; a download with a wrong checksum is not installed; excerpts and masters of finished rounds are
   deleted; pages of other web sites cannot start work (`ALLOWED_HOSTS` optionally limits the names too).
+- Judging shows the original excerpt in step with the versions: alone, side by side or with a wipe, at the same size
+  or pixel for pixel. Earlier rounds get theirs from the source.
+- Search and filters for videos (title, show, `S07E03`, path, type, resolution, has an upscale), rounds and the queue,
+  kept in the address; `/` goes to the search. The downloader indexes the media folders every hour, with or without
+  Plex, and now needs them and the output folder mounted read-only (`docker-compose.yml`).
 - Model runner for SPAN, Real-ESRGAN and NVIDIA VSR, a checksummed model manifest and an image build script.
 - Fixed: rotated video, MP4 subtitles, DVD LPCM audio, SD to HD colour, and short output being published.
 - Fixed: a failed or interrupted run no longer publishes a cut-off file; `gpu_smoke.sh` can now pass.

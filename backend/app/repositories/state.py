@@ -55,6 +55,23 @@ def claim_task(session: Session, kind: str, now: datetime) -> bool:
     return result.rowcount == 1
 
 
+def queue_if_due(session: Session, kind: str, before: datetime) -> None:
+    """For an action that repeats: queued when it never ran, or last ended before then. Index:
+    uq_task_runs_kind."""
+    if task_run(session, kind) is None:
+        add_task_run(session, TaskRun(kind=kind, status="queued"))
+        return
+    session.execute(
+        update(TaskRun)
+        .where(
+            TaskRun.kind == kind,
+            TaskRun.status.in_(("done", "failed")),
+            or_(TaskRun.heartbeat_at.is_(None), TaskRun.heartbeat_at < before),
+        )
+        .values(status="queued", log="")
+    )
+
+
 def update_task(session: Session, kind: str, **values: str | datetime | None) -> None:
     """Index: uq_task_runs_kind."""
     session.execute(update(TaskRun).where(TaskRun.kind == kind).values(**values))

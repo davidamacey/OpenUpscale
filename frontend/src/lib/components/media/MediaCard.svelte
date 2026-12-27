@@ -1,15 +1,11 @@
 <!-- One video or folder in the grid. -->
 <script lang="ts">
   import MediaPicture from './MediaPicture.svelte';
-  import { formatBytes } from '#lib/format.js';
+  import { cardLine } from '#lib/gallery.js';
   import type { MediaEntry } from '#lib/api/types.js';
 
   let { entry, selected, onpick }: { entry: MediaEntry; selected: boolean; onpick: () => void } =
     $props();
-
-  const line = $derived(
-    entry.subtitle ?? (entry.is_dir ? 'Folder' : formatBytes(entry.size_bytes))
-  );
 </script>
 
 <button
@@ -23,5 +19,5 @@
 >
   <MediaPicture {entry} />
   <span class="w-full truncate text-body">{entry.title ?? entry.name}</span>
-  <span class="w-full truncate text-meta text-fg-3">{line}</span>
+  <span class="w-full truncate text-meta text-fg-3" title={cardLine(entry)}>{cardLine(entry)}</span>
 </button>

@@ -68,9 +68,15 @@ It covers every page, picture and video. A sign-in lasts 30 days (`SESSION_MAX_A
 
 Behind a home sign-in gate (a reverse proxy that signs people in), use `docker-compose.gate.yaml` instead: add it to `COMPOSE_FILE` and set `GATE_DOMAIN` and `GATE_SECRET_FILE`. The gate must create the network `gate_openupscale`, serve `https://upscale.<GATE_DOMAIN>` from `openupscale-frontend:8080`, and send its secret in the `X-Gate-Secret` header. The app then answers nobody else.
 
+### Finding videos
+
+Press `/` on **Videos**, **Judge** or **Queue** and type: every word must match, in the title, the show, the episode (`S07E03`, `s7e3` or `7x03`) or the path. Filters narrow the list by type (media folder), resolution (SD is up to 576 lines) and whether an upscale exists. The address keeps the search, so it can be bookmarked or sent.
+
+The app reads the media folders every hour, and at **Look for new videos**. The first time takes about ten minutes for 5,000 files; what has been read can be searched at once. A folder that is empty or cannot be read, such as a share that is away, keeps its videos in the index.
+
 ### Plex
 
-Plex is optional. Without it the browser uses pictures beside the videos, or a still frame. For titles and artwork, set `PLEX_URL` and `PLEX_TOKEN` in `.env` and run `scripts/make_secrets.sh`, which moves the token to `secrets/plex_token`; then `docker compose up -d` and `docker compose restart api`.
+Plex is optional. Without it the browser uses pictures beside the videos, or a still frame. Plex titles can be searched too, from the next hourly load of its library. For titles and artwork, set `PLEX_URL` and `PLEX_TOKEN` in `.env` and run `scripts/make_secrets.sh`, which moves the token to `secrets/plex_token`; then `docker compose up -d` and `docker compose restart api`.
 
 ### Updating from PostgreSQL 17
 

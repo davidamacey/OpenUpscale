@@ -13,6 +13,7 @@ import re
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from xml.etree.ElementTree import ParseError
@@ -21,6 +22,7 @@ import requests
 from plexapi.exceptions import PlexApiException
 from plexapi.server import PlexServer
 
+from app.services.names import code
 from app.services.plex_index import Art, SuffixIndex, split
 
 # A missing attribute must not fetch each item again, one request per video.
@@ -56,10 +58,10 @@ def _year(item) -> str | None:
     return str(item.year) if item.year else None
 
 
-def _episode_code(item) -> str | None:
-    if item.parentIndex is None or item.index is None:
-        return None
-    return f"S{item.parentIndex} E{item.index}"
+def _episode_art(item, show: Art) -> Art:
+    season, episode = item.parentIndex, item.index
+    art = _art(item, code(season, episode), poster=False)
+    return replace(art, show=show.title, season=season, episode=episode)
 
 
 def _season_art(episode, show: Art) -> Art:
@@ -70,8 +72,15 @@ def _season_art(episode, show: Art) -> Art:
 
 
 class PlexLibrary:
-    def __init__(self, url: str, token: str, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        url: str,
+        token: str,
+        clock: Callable[[], float] = time.monotonic,
+        on_loaded: Callable[[PlexLibrary], None] | None = None,
+    ) -> None:
         self._url, self._token, self._clock = url, token, clock
+        self._on_loaded = on_loaded
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._server: PlexServer | None = None
@@ -156,6 +165,8 @@ class PlexLibrary:
         finally:
             self._connected = loaded
             self._due = self._clock() + (LIFETIME_S if loaded else RETRY_S)
+        if loaded and self._on_loaded:
+            self._on_loaded(self)
 
     def _index(self, server: PlexServer) -> tuple[SuffixIndex, SuffixIndex]:
         files, folders = SuffixIndex(), SuffixIndex()
@@ -182,7 +193,7 @@ class PlexLibrary:
                     show = shows.get(episode.grandparentRatingKey)
                     if show is None:
                         continue
-                    art = _art(episode, _episode_code(episode), poster=False)
+                    art = _episode_art(episode, show)
                     season = None
                     if episode.parentIndex is not None:
                         season = _season_art(episode, show)

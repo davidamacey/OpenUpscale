@@ -11,7 +11,7 @@ from celery.signals import worker_ready
 from app.config import load_settings
 from app.db import make_sessions
 from app.services.dispatch import CeleryDispatcher
-from app.worker import grade, heartbeat, maintenance, recover, render, upscale
+from app.worker import grade, heartbeat, library, maintenance, originals, recover, render, upscale
 from app.worker.celery_app import make_celery
 from app.worker.context import Context
 
@@ -37,6 +37,11 @@ def grade_round(round_id: str) -> None:
     grade.grade_round(context(), UUID(round_id))
 
 
+@app.task(name="openupscale.make_originals")
+def make_originals(round_id: str) -> None:
+    originals.make_originals(context(), UUID(round_id))
+
+
 @app.task(name="openupscale.upscale_job")
 def upscale_job(job_id: str) -> None:
     upscale.run_job(context(), UUID(job_id))
@@ -50,6 +55,11 @@ def smoke() -> None:
 @app.task(name="openupscale.download")
 def download() -> None:
     maintenance.download(context())
+
+
+@app.task(name="openupscale.index_library")
+def index_library() -> None:
+    library.index(context())
 
 
 @worker_ready.connect

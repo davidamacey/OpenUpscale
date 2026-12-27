@@ -14,6 +14,7 @@ from app.config import Settings
 from app.services import cache, media, stills
 from app.services.errors import NotFound
 from app.services.plex import PlexLibrary
+from app.services.plex_index import Art
 
 log = logging.getLogger(__name__)
 
@@ -35,8 +36,11 @@ class Image:
     max_age_s: int
 
 
-def _thumb_url(root: str, path: str, version: str) -> str:
+def thumb_url(root: str, path: str, art: Art | None, mtime_ns: int) -> str:
     # The version only makes the address change when the picture does.
+    version = str(mtime_ns)
+    if art and art.thumb:
+        version = hashlib.sha256(art.thumb.encode()).hexdigest()[:12]
     return f"/api/media/thumb?{urlencode({'root': root, 'path': path, 'v': version})}"
 
 
@@ -56,14 +60,11 @@ def browse(
         if art:
             item.title, item.subtitle, item.summary = art.title, art.subtitle, art.summary
             item.poster = item.is_dir or art.poster
-        if art and art.thumb:
-            version = hashlib.sha256(art.thumb.encode()).hexdigest()[:12]
-        else:
-            try:
-                version = str((base / item.path).stat().st_mtime_ns)
-            except OSError:
-                continue
-        item.thumb_url = _thumb_url(root, item.path, version)
+        try:
+            changed = 0 if art and art.thumb else (base / item.path).stat().st_mtime_ns
+        except OSError:
+            continue
+        item.thumb_url = thumb_url(root, item.path, art, changed)
     return page
 
 

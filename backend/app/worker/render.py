@@ -2,7 +2,8 @@
 
 For each clip the exact excerpt is cut once, losslessly. Each engine then runs openupscale.sh on that
 excerpt, and its result becomes an H.264 MP4 with the source audio. Every review copy of a clip has
-the same frame rate and frame count, so the browser can play them in step.
+the same frame rate and frame count, so the browser can play them in step. The original goes beside them:
+the excerpt with only its motion repaired, in its own size.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from app.models import Clip, Output, Round, utcnow
 from app.repositories import rounds as repo
 from app.services import media, probe, weights
 from app.services.errors import ServiceError
-from app.services.rounds import review_path
+from app.services.rounds import original_path, review_path
 from app.worker import process
 from app.worker.context import Context
 from app.worker.lease import Lease, closed_on_error, stored
@@ -35,6 +36,8 @@ RATE_FACTOR = {
     "ivtc": Fraction(4, 5),
     "bob": Fraction(2),
 }
+# x264's quality for a version, and for the original: its own compression damage must be all there is to see.
+VERSION_CRF, ORIGINAL_CRF = 16, 8
 MOTION_LINE = re.compile(r"^motion: (\w+) \(field order (\w+)\)$", re.MULTILINE)
 
 
@@ -77,6 +80,8 @@ class Excerpt:
     parity: str
     rate: Fraction
     frames: int
+    # Colour matrix, as ffmpeg's scale filter names it.
+    matrix: str
 
     @property
     def seconds(self) -> Fraction:
@@ -98,7 +103,7 @@ def _script_env(context: Context) -> dict[str, str]:
     return {"MODEL_STORE_DIR": str(context.settings.model_store_dir)}
 
 
-def _detect(context: Context, source: Path, motion: str) -> tuple[str, str]:
+def detect(context: Context, source: Path, motion: str) -> tuple[str, str]:
     """Motion is judged on the whole file, as a full upscale of it would judge it."""
     log = _must(
         context,
@@ -114,7 +119,7 @@ def _detect(context: Context, source: Path, motion: str) -> tuple[str, str]:
 
 def cut_excerpt(context: Context, clip: Clip, motion: str, folder: Path) -> Excerpt:
     source = media.resolve_video(context.settings, clip.root, clip.path)
-    mode, parity = _detect(context, source, motion)
+    mode, parity = detect(context, source, motion)
     # A folder of its own: openupscale.sh refuses to write inside the folder it reads.
     target = folder / "source" / "excerpt.mkv"
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -135,8 +140,22 @@ def cut_excerpt(context: Context, clip: Clip, motion: str, folder: Path) -> Exce
         if video.get(key, "0/0") != "0/0"
     )
     length = min(float(clip.seconds), float(data["format"]["duration"]))
+    mode = _as_judged(mode, source_rate, clip.frame_rate)
     rate = source_rate * RATE_FACTOR[mode]
-    return Excerpt(target, mode, parity, rate, max(1, round(length * rate)))
+    return Excerpt(target, mode, parity, rate, max(1, round(length * rate)), _matrix(video))
+
+
+def _as_judged(mode: str, source_rate: Fraction, frame_rate: float) -> str:
+    """A clip rendered before keeps its timing, also when motion would now be detected differently."""
+    modes = [mode, *RATE_FACTOR] if frame_rate else [mode]
+    same = (m for m in modes if abs(source_rate * RATE_FACTOR[m] - frame_rate) < 0.01)
+    return next(same, mode)
+
+
+def _matrix(video: dict) -> str:
+    """As source_matrix in openupscale.sh, so the original has the colours of the versions."""
+    known = {"bt709": "bt709", "smpte170m": "bt601", "bt470bg": "bt601"}
+    return known.get(video.get("color_space", ""), "bt709" if video["height"] > 576 else "bt601")
 
 
 def render_engine(
@@ -161,7 +180,36 @@ def render_engine(
     return master
 
 
-def review_copy(context: Context, excerpt: Excerpt, master: Path, target: Path) -> None:
+def motion_filter(context: Context, excerpt: Excerpt) -> str:
+    """What openupscale.sh does to the frames before any engine sees them; empty for progressive."""
+    script = context.settings.repo_root / "scripts/motion.sh"
+    return _must(
+        context,
+        ["bash", "-c", 'source "$1" && motion_filter "$2" "$3"', "bash", str(script),
+         excerpt.motion, excerpt.parity],
+        "choosing the motion filter",
+    ).strip()  # fmt: skip
+
+
+def make_original(context: Context, excerpt: Excerpt, target: Path) -> None:
+    """The excerpt as every engine gets it, in its own size and shape of pixels. Like the versions it is
+    written in BT.709, which is what a browser expects."""
+    colour = (
+        f"scale=trunc(iw/2)*2:trunc(ih/2)*2:in_color_matrix={excerpt.matrix}:out_color_matrix=bt709"
+    )
+    first = ",".join(filter(None, (motion_filter(context, excerpt), colour)))
+    review_copy(context, excerpt, excerpt.file, target, first=f"{first},", crf=ORIGINAL_CRF)
+
+
+def review_copy(
+    context: Context,
+    excerpt: Excerpt,
+    master: Path,
+    target: Path,
+    *,
+    first: str = "",
+    crf: int = VERSION_CRF,
+) -> None:
     seconds = f"{float(excerpt.seconds):.6f}"
     rate = f"{excerpt.rate.numerator}/{excerpt.rate.denominator}"
     partial = target.with_suffix(".part.mp4")
@@ -171,9 +219,10 @@ def review_copy(context: Context, excerpt: Excerpt, master: Path, target: Path) 
             "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(master), "-i", str(excerpt.file),
             "-map", "0:v:0", "-map", "1:a:0?", "-map_metadata", "-1", "-map_chapters", "-1",
             # Hold the last picture if an engine came out a frame short.
-            "-vf", f"setpts=PTS-STARTPTS,fps={rate},tpad=stop_mode=clone:stop_duration=2",
+            "-vf", f"{first}setpts=PTS-STARTPTS,fps={rate},tpad=stop_mode=clone:stop_duration=2",
             "-af", "aresample=async=1:first_pts=0,apad", "-frames:v", str(excerpt.frames),
-            "-t", seconds, "-c:v", "libx264", "-crf", "16", "-preset", "medium",
+            "-t", seconds, "-c:v", "libx264", "-crf", str(crf), "-preset", "medium",
+            "-colorspace", "bt709",
             # A keyframe at least every 12 frames, so stepping and seeking are quick.
             "-g", "12", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ac", "2",
             "-movflags", "+faststart", str(partial),
@@ -216,6 +265,8 @@ def _render_clip(context: Context, round_: Round, clip: Clip) -> None:
         error = UNREADABLE
     else:
         stored(context, lambda s: repo.set_frame_rate(s, clip.id, float(excerpt.rate)))
+        if clip.original_status == "queued":
+            keep_original(context, round_, clip, excerpt)
     for output in pending:
         if context.should_stop():
             raise process.Stopped("between two versions")
@@ -223,6 +274,19 @@ def _render_clip(context: Context, round_: Round, clip: Clip) -> None:
             continue
         found = error or _render_output(context, round_, excerpt, output, folder)
         stored(context, lambda s, key=output.id, why=found: _close_output(s, round_.id, key, why))
+
+
+def keep_original(context: Context, round_: Round, clip: Clip, excerpt: Excerpt) -> None:
+    """A round can be judged without it, so a failure is only noted."""
+    status = "failed"
+    try:
+        make_original(
+            context, excerpt, original_path(context.settings, round_.public_id, clip.public_id)
+        )
+        status = "done"
+    except (RenderError, OSError):
+        LOG.exception("no original of clip %s", clip.public_id)
+    stored(context, lambda s: repo.set_original(s, clip.id, status))
 
 
 def _render_output(

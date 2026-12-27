@@ -1,6 +1,7 @@
 /** The viewer's keyboard shortcuts. */
 export type Command =
-  | { do: 'toggle' | 'loop' | 'layout' | 'fit' }
+  | { do: 'toggle' | 'loop' | 'fit' | 'original' | 'true-pixels' }
+  | { do: 'layout'; layout: 'side' | 'wipe' }
   | { do: 'show'; index: number }
   | { do: 'step'; frames: number }
   | { do: 'skip'; seconds: number }
@@ -14,7 +15,10 @@ export function commandFor(key: string, outputs: number): Command | null {
   const commands: Record<string, Command> = {
     ' ': { do: 'toggle' },
     l: { do: 'loop' },
-    s: { do: 'layout' },
+    s: { do: 'layout', layout: 'side' },
+    w: { do: 'layout', layout: 'wipe' },
+    o: { do: 'original' },
+    t: { do: 'true-pixels' },
     '0': { do: 'fit' },
     ',': { do: 'step', frames: -1 },
     '.': { do: 'step', frames: 1 },

@@ -1,0 +1,142 @@
+/** A stand-in for the API, under the app's own HTTP client. An address nobody set up answers 404. */
+import { AxiosError, type AxiosResponse } from 'axios';
+import { http } from '#lib/api/client.js';
+import type { Engine, Job, Output, Page, Round } from '#lib/api/types.js';
+
+interface Request {
+  body: unknown;
+  params: Record<string, unknown>;
+}
+type Answer = (request: Request) => unknown;
+
+let answers: Record<string, Answer> = {};
+/** Every request that changes something, as `[method and address, body]`. */
+export let changes: [string, unknown][] = [];
+
+class Refusal {
+  constructor(
+    readonly status: number,
+    readonly detail: string
+  ) {}
+}
+export const refuse = (status: number, detail: string): never => {
+  throw new Refusal(status, detail);
+};
+
+/** For example `answer('GET /rounds', () => page([]))`. */
+export function answer(address: string, reply: Answer): void {
+  answers[address] = reply;
+}
+
+export const page = <T>(items: T[], next_cursor: string | null = null): Page<T> => ({
+  items,
+  next_cursor,
+});
+
+export const ENGINES: Engine[] = ['lanczos', 'span', 'vsr'].map((id) => ({
+  id,
+  name: `Engine ${id}`,
+  description: '',
+  licence: 'MIT',
+  installed: id !== 'vsr',
+}));
+
+export function resetServer(): void {
+  changes = [];
+  answers = {
+    'GET /session': () => ({ mode: 'open', signed_in: true, sign_out_url: null }),
+    'GET /system': () => ({
+      gpus: [],
+      folders: [],
+      worker_online: true,
+      plex: 'off',
+      grading: { status: 'off', faces: 'off' },
+    }),
+    'GET /engines': () => ENGINES,
+    'GET /profiles': () => [],
+    'GET /results': () => [],
+    'GET /results/agreement': () => [],
+    'GET /rounds': () => page([]),
+    'GET /jobs': () => page([]),
+  };
+}
+
+http.defaults.adapter = async (config) => {
+  const address = `${config.method?.toUpperCase()} ${config.url}`;
+  const body: unknown = config.data ? JSON.parse(config.data as string) : undefined;
+  if (config.method !== 'get') changes.push([address, body]);
+  const base = { headers: {}, statusText: '', config };
+  try {
+    const reply = answers[address] ?? (() => refuse(404, `nothing answers ${address}`));
+    // Copied, as over a network.
+    const data = structuredClone(await reply({ body, params: config.params ?? {} })) ?? null;
+    return { ...base, status: 200, data };
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    const response: AxiosResponse = {
+      ...base,
+      status: error.status,
+      data: { detail: error.detail },
+    };
+    throw new AxiosError('refused', '', config, null, response);
+  }
+};
+
+const output = (id: string, label: string): Output => ({
+  id,
+  label,
+  status: 'done',
+  video_url: `/api/outputs/${id}/video`,
+  engine: null,
+  rank: null,
+  severe: null,
+  note: null,
+  grade: null,
+});
+
+/** A round of one clip with outputs A and B, ready to be judged. */
+export const readyRound = (changed: Partial<Round> = {}): Round => ({
+  id: 'r1',
+  name: 'Sample Programme',
+  source_kind: 'film',
+  held_out: false,
+  status: 'ready',
+  created_at: '2026-12-26T10:00:00Z',
+  height: 1080,
+  motion: 'auto',
+  grade_status: null,
+  error: null,
+  clips: [
+    {
+      id: 'c1',
+      source: 'tv/a.mkv',
+      start_s: 30,
+      seconds: 20,
+      frame_rate: 25,
+      original: { status: 'done', video_url: '/api/clips/c1/original' },
+      outputs: [output('out-a', 'A'), output('out-b', 'B')],
+    },
+  ],
+  ...changed,
+});
+
+/** The same round after scoring: the server names the engines. */
+export function scoredRound(): Round {
+  const round = readyRound({ status: 'scored', grade_status: 'off' });
+  round.clips[0].outputs.forEach((o, i) =>
+    Object.assign(o, { engine: ENGINES[i].id, rank: i + 1, severe: false, note: '' })
+  );
+  return round;
+}
+
+export const job = (id: string, status: Job['status'] = 'done'): Job => ({
+  id,
+  source: `${id}.mkv`,
+  engine: 'span',
+  height: 1080,
+  motion: 'auto',
+  status,
+  output: null,
+  log: '',
+  created_at: '2026-12-26T10:00:00Z',
+});

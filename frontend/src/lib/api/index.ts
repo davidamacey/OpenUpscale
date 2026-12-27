@@ -20,11 +20,17 @@ export const api = {
   roots: () => get<string[]>('/media/roots'),
   browse: (root: string, path: string, cursor: string | null) =>
     get<T.Page<T.MediaEntry>>('/media/browse', { root, path, cursor, limit: 100 }),
+  search: (filters: object, cursor: string | null) =>
+    get<T.Page<T.MediaHit>>('/media/search', { ...filters, cursor, limit: 60 }),
+  mediaIndex: () => get<T.Task>('/media/index'),
+  startMediaIndex: () => post<T.Task>('/media/index'),
   mediaInfo: (root: string, path: string) => get<T.MediaInfo>('/media/info', { root, path }),
   createRound: (body: T.RoundRequest) => post<T.Round>('/rounds', body),
-  rounds: (cursor: string | null) => get<T.Page<T.RoundSummary>>('/rounds', { cursor, limit: 25 }),
+  rounds: (cursor: string | null, filters?: object) =>
+    get<T.Page<T.RoundSummary>>('/rounds', { ...filters, cursor, limit: 25 }),
   round: (roundId: string) => get<T.Round>(`/rounds/${id(roundId)}`),
   cancelRound: (roundId: string) => post<T.Round>(`/rounds/${id(roundId)}/cancel`),
+  retryOriginals: (roundId: string) => post<T.Round>(`/rounds/${id(roundId)}/originals`),
   saveScores: (roundId: string, body: T.Scores) =>
     put<T.Round>(`/rounds/${id(roundId)}/scores`, body),
   results: () => get<T.Result[]>('/results'),
@@ -33,7 +39,8 @@ export const api = {
   setProfile: (kind: T.SourceKind, body: T.ProfileRequest) =>
     put<T.Profile>(`/profiles/${id(kind)}`, body),
   createJobs: (body: T.JobRequest) => post<T.QueuedJobs>('/jobs', body),
-  jobs: (cursor: string | null) => get<T.Page<T.Job>>('/jobs', { cursor, limit: 25 }),
+  jobs: (cursor: string | null, filters?: object) =>
+    get<T.Page<T.Job>>('/jobs', { ...filters, cursor, limit: 25 }),
   job: (jobId: string) => get<T.Job>(`/jobs/${id(jobId)}`),
   cancelJob: (jobId: string) => post<T.Job>(`/jobs/${id(jobId)}/cancel`),
 };

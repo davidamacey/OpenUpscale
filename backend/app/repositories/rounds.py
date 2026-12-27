@@ -9,7 +9,10 @@ from sqlalchemy import Select, case, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Clip, Output, Round
+from app.repositories.text import has, words
 
+# Rounds with videos to look at.
+JUDGED = ("ready", "scored")
 _TREE = selectinload(Round.clips).selectinload(Clip.outputs)
 
 
@@ -25,8 +28,18 @@ def get(session: Session, public_id: UUID, *, lock: bool = False) -> Round | Non
     return session.scalar(query)
 
 
-def page_query(cursor: UUID | None, limit: int) -> Select:
-    """Index: pk_rounds (newest first), uq_rounds_public_id for the cursor."""
+def page_query(
+    cursor: UUID | None,
+    limit: int,
+    q: str = "",
+    status: str | None = None,
+    source_kind: str | None = None,
+) -> Select:
+    """Rounds with every word in their name or in the paths of their clips.
+
+    Index: pk_rounds (newest first), uq_rounds_public_id for the cursor; ix_rounds_search_trgm for words and
+    ix_rounds_status_id for a status.
+    """
     query = select(
         Round.public_id,
         Round.name,
@@ -35,6 +48,11 @@ def page_query(cursor: UUID | None, limit: int) -> Select:
         Round.status,
         Round.created_at,
     )
+    query = query.where(*(has(Round.search, word) for word in words(q)))
+    if status:
+        query = query.where(Round.status == status)
+    if source_kind:
+        query = query.where(Round.source_kind == source_kind)
     if cursor:
         query = query.where(
             Round.id < select(Round.id).where(Round.public_id == cursor).scalar_subquery()
@@ -42,8 +60,15 @@ def page_query(cursor: UUID | None, limit: int) -> Select:
     return query.order_by(Round.id.desc()).limit(limit)
 
 
-def page(session: Session, cursor: UUID | None, limit: int) -> list:
-    return list(session.execute(page_query(cursor, limit)))
+def page(
+    session: Session,
+    cursor: UUID | None,
+    limit: int,
+    q: str = "",
+    status: str | None = None,
+    source_kind: str | None = None,
+) -> list:
+    return list(session.execute(page_query(cursor, limit, q, status, source_kind)))
 
 
 def key_of(session: Session, public_id: UUID) -> tuple[int, str, str] | None:
@@ -116,6 +141,29 @@ def output_for_video(session: Session, public_id: UUID) -> tuple | None:
         .where(Output.public_id == public_id)
     ).first()
     return tuple(row) if row else None
+
+
+def clip_for_original(session: Session, public_id: UUID) -> tuple | None:
+    """(round public id, round status, original's status). Index: uq_clips_public_id."""
+    row = session.execute(
+        select(Round.public_id, Round.status, Clip.original_status)
+        .join(Clip, Clip.round_id == Round.id)
+        .where(Clip.public_id == public_id)
+    ).first()
+    return tuple(row) if row else None
+
+
+def waiting_originals(session: Session) -> list[UUID]:
+    """Rounds to judge with an original still to be made. Index: ix_clips_original_queued."""
+    waiting = select(Clip.round_id).where(Clip.original_status == "queued").distinct()
+    keys = list(session.scalars(waiting))
+    query = select(Round.public_id).where(Round.id.in_(keys), Round.status.in_(JUDGED))
+    return list(session.scalars(query.order_by(Round.id.desc())))
+
+
+def set_original(session: Session, clip_id: int, status: str) -> None:
+    """Index: pk_clips."""
+    session.execute(update(Clip).where(Clip.id == clip_id).values(original_status=status))
 
 
 def claim_output(session: Session, output_id: int) -> bool:

@@ -15,6 +15,9 @@ class Art:
     summary: str | None
     thumb: str | None
     poster: bool
+    show: str | None = None
+    season: int | None = None
+    episode: int | None = None
 
 
 def split(path: str) -> tuple[str, ...]:

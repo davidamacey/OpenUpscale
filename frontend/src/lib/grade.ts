@@ -62,11 +62,18 @@ export function partLines(grade: Grade): string[] {
   });
 }
 
-/** The page has something to wait for: a render, or a grade the owner may already see. */
+/** The page has something to wait for: a render, an original, or a grade the owner may already see. */
 export const isPending = (round: Round | null): boolean =>
   round?.status === 'rendering' ||
   round?.grade_status === 'queued' ||
-  round?.grade_status === 'running';
+  round?.grade_status === 'running' ||
+  (!!round &&
+    ['ready', 'scored'].includes(round.status) &&
+    round.clips.some((clip) => clip.original.status === 'queued'));
+
+/** Everything about a round that changes by itself. */
+export const progress = (round: Round): string =>
+  [round.status, round.grade_status, ...round.clips.map((clip) => clip.original.status)].join();
 
 const PLAIN_RESIZE = 'lanczos';
 

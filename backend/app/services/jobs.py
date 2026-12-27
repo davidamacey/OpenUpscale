@@ -93,8 +93,9 @@ def get(session: Session, job_id: UUID) -> schemas.Job:
     return to_wire(job)
 
 
-def page(session: Session, cursor: UUID | None, limit: int) -> schemas.Page[schemas.Job]:
-    rows = repo.page(session, cursor, limit + 1)
+def page(session: Session, asked: schemas.JobQuery) -> schemas.Page[schemas.Job]:
+    limit = asked.limit
+    rows = repo.page(session, asked.cursor, limit + 1, asked.q, asked.status)
     items = [to_wire(job) for job in rows[:limit]]
     return schemas.Page[schemas.Job](
         items=items, next_cursor=str(items[-1].id) if len(rows) > limit else None

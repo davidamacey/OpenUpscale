@@ -42,6 +42,8 @@ jobs:
           python -m venv .venv
           .venv/bin/pip install -r requirements-dev.txt
           (cd frontend && npm ci --no-fund)
+      - name: Install ffmpeg, which the tests generate their clips with
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install hadolint
         run: |
           mkdir -p "$HOME/.local/bin"
@@ -53,11 +55,5 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Commit-stage hooks on all files
         run: .venv/bin/pre-commit run --all-files --show-diff-on-failure
-      - name: Push-stage hooks on all files
+      - name: Push-stage hooks on all files (with every test)
         run: .venv/bin/pre-commit run --all-files --hook-stage pre-push --show-diff-on-failure
-      - name: Tests (no GPU needed)
-        run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
-          .venv/bin/pytest
-      - name: Web unit tests
-        run: npm --prefix frontend test

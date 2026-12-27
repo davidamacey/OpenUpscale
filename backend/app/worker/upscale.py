@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Job, utcnow
 from app.repositories import jobs as repo
+from app.repositories import library
 from app.services import media
 from app.services.errors import ServiceError
 from app.worker import process
@@ -48,6 +49,8 @@ def _close(
                 made.replace(final)
                 published = True
             row.status, row.heartbeat_at = status, None
+            if status == "done":
+                library.was_upscaled(session, row.root, row.path)
         elif row.status == "cancelled" and published:
             final.unlink(missing_ok=True)
 

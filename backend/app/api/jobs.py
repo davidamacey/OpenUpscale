@@ -22,10 +22,8 @@ def create_jobs(
 
 
 @router.get("")
-def list_jobs(
-    db: Db, cursor: UUID | None = None, limit: Annotated[int, Query(ge=1, le=25)] = 25
-) -> schemas.Page[schemas.Job]:
-    return jobs.page(db, cursor, limit)
+def list_jobs(db: Db, query: Annotated[schemas.JobQuery, Query()]) -> schemas.Page[schemas.Job]:
+    return jobs.page(db, query)
 
 
 @router.get("/{job_id}")

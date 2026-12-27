@@ -18,9 +18,11 @@ DOWNLOAD_QUEUE = "download"
 TASK_QUEUES = {
     "openupscale.render_round": GPU_QUEUE,
     "openupscale.grade_round": GPU_QUEUE,
+    "openupscale.make_originals": GPU_QUEUE,
     "openupscale.upscale_job": GPU_QUEUE,
     "openupscale.smoke": GPU_QUEUE,
     "openupscale.download": DOWNLOAD_QUEUE,
+    "openupscale.index_library": DOWNLOAD_QUEUE,
 }
 
 
@@ -29,11 +31,15 @@ class Dispatcher(Protocol):
 
     def grade_round(self, round_id: UUID) -> None: ...
 
+    def make_originals(self, round_id: UUID) -> None: ...
+
     def upscale_job(self, job_id: UUID) -> None: ...
 
     def smoke(self) -> None: ...
 
     def download(self) -> None: ...
+
+    def index_library(self) -> None: ...
 
     def is_empty(self, queue: str) -> bool:
         """No task waits in the queue. One that a worker has already taken does not count."""
@@ -63,6 +69,9 @@ class CeleryDispatcher:
     def grade_round(self, round_id: UUID) -> None:
         self._send("openupscale.grade_round", str(round_id))
 
+    def make_originals(self, round_id: UUID) -> None:
+        self._send("openupscale.make_originals", str(round_id))
+
     def upscale_job(self, job_id: UUID) -> None:
         self._send("openupscale.upscale_job", str(job_id))
 
@@ -71,6 +80,9 @@ class CeleryDispatcher:
 
     def download(self) -> None:
         self._send("openupscale.download")
+
+    def index_library(self) -> None:
+        self._send("openupscale.index_library")
 
     def is_empty(self, queue: str) -> bool:
         try:

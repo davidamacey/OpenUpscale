@@ -10,6 +10,16 @@ function errorMessage(data: unknown, fallback: string): string {
   return fallback;
 }
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    /** Undefined when no answer came. */
+    readonly status?: number
+  ) {
+    super(message);
+  }
+}
+
 let signedOut = (): void => undefined;
 
 /** Sets what happens when an answer asks for sign-in; the caller still gets the error. */
@@ -20,7 +30,10 @@ export function onSignedOut(handler: () => void): void {
 http.interceptors.response.use(undefined, (error) => {
   if (error.response?.status === 401) signedOut();
   return Promise.reject(
-    new Error(errorMessage(error.response?.data, error.message ?? 'Request failed'))
+    new ApiError(
+      errorMessage(error.response?.data, error.message ?? 'Request failed'),
+      error.response?.status
+    )
   );
 });
 

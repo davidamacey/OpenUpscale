@@ -2,6 +2,7 @@
 <script lang="ts">
   import Icon from '../ui/Icon.svelte';
   import { formatTime, parseTime } from '#lib/format.js';
+  import { MAX_SECONDS, MIN_SECONDS } from '#lib/basket.js';
   import { basket } from '#lib/stores/basket.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
 
@@ -10,7 +11,9 @@
   let start = $state('0:00');
   let seconds = $state(20);
   const startS = $derived(parseTime(start));
-  const inside = $derived(startS !== null && startS < duration);
+  /** The longest excerpt that fits after the start; 0 when the start is not a time. */
+  const most = $derived(startS === null ? 0 : Math.min(MAX_SECONDS, Math.floor(duration - startS)));
+  const inside = $derived(most >= MIN_SECONDS);
 
   function add(e: SubmitEvent) {
     e.preventDefault();
@@ -29,21 +32,29 @@
       <input class="input mt-1 w-full" bind:value={start} aria-invalid={!inside} />
     </label>
     <label class="block text-meta text-fg-2">
-      Length (2 to 60 s)
+      Length ({MIN_SECONDS} to {MAX_SECONDS} s)
       <input
         class="input mt-1 w-full"
         type="number"
-        min="2"
-        max="60"
+        min={MIN_SECONDS}
+        max={inside ? most : MAX_SECONDS}
         required
         bind:value={seconds}
       />
     </label>
   </div>
   {#if !inside}
-    <p class="text-meta text-danger-text">Give a start inside the video.</p>
+    <p class="text-meta text-danger-text">
+      Give a start at least {MIN_SECONDS} s before the end of the video.
+    </p>
+  {:else if seconds > most}
+    <p class="text-meta text-danger-text">
+      {most < MAX_SECONDS
+        ? `Only ${most} s are left after that start.`
+        : `At most ${MAX_SECONDS} s.`}
+    </p>
   {/if}
-  <button type="submit" class="btn" disabled={!inside}>
+  <button type="submit" class="btn" disabled={!inside || seconds > most}>
     <Icon name="plus" /> Add to blind round
   </button>
 </form>

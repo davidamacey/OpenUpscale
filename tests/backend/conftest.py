@@ -34,6 +34,9 @@ class FakeQueue:
     def grade_round(self, round_id) -> None:
         self.sent.append(("grade_round", round_id))
 
+    def make_originals(self, round_id) -> None:
+        self.sent.append(("make_originals", round_id))
+
     def upscale_job(self, job_id) -> None:
         self.sent.append(("upscale_job", job_id))
 
@@ -42,6 +45,9 @@ class FakeQueue:
 
     def download(self) -> None:
         self.sent.append(("download",))
+
+    def index_library(self) -> None:
+        self.sent.append(("index_library",))
 
     def is_empty(self, _queue: str) -> bool:
         return self.empty

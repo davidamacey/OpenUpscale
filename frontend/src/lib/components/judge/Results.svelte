@@ -26,6 +26,7 @@
 
 <section class="space-y-3">
   <h2 class="text-title font-semibold">Model used for each kind of source</h2>
+  <p class="text-body text-fg-2">Filled in on Videos when you queue that kind of source.</p>
   <div class="card-grid">
     {#each sourceKinds as kind (kind)}
       <label class="surface block p-3 text-meta text-fg-2">

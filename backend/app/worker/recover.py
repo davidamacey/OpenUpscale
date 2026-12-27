@@ -27,6 +27,7 @@ INTERRUPTED = "the worker was restarted, start it again"
 EVERY_S = 30
 RETRY_S = 5
 CLEAN_EVERY = timedelta(hours=1)
+INDEX_EVERY = timedelta(hours=1)
 # After an outage, long enough for running work to renew its lease (longer than lease.MAX_PAUSE_S).
 GRACE = timedelta(minutes=1)
 
@@ -39,14 +40,19 @@ def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> Non
         found_rounds = rounds.requeue_stale(session, stale_before)
         found_grades = grades.requeue_stale(session, stale_before)
         state.fail_stale_task(session, "smoke", stale_before, INTERRUPTED)
+    found_originals = []
     smoke = False
     if dispatcher.is_empty(GPU_QUEUE):
         # Whatever is still marked as queued was never sent, or its message was lost.
         with context.sessions() as session:
+            found_originals = rounds.waiting_originals(session)
             found_rounds = rounds.waiting_ids(session)
             found_jobs = jobs.queued_ids(session)
             found_grades = grades.waiting_ids(session)
             smoke = _is_queued(session, "smoke")
+    # First: quick, and somebody may be judging.
+    for round_id in found_originals:
+        dispatcher.make_originals(round_id)
     for round_id in found_rounds:
         dispatcher.render_round(round_id)
     for job_id in found_jobs:
@@ -60,9 +66,15 @@ def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> Non
 def downloader(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> None:
     with context.sessions.begin() as session:
         state.fail_stale_task(session, "download", stale_before, INTERRUPTED)
-        waits = _is_queued(session, "download")
-    if waits and dispatcher.is_empty(DOWNLOAD_QUEUE):
-        dispatcher.download()
+        state.fail_stale_task(session, "index", stale_before, INTERRUPTED)
+        download = _is_queued(session, "download")
+        state.queue_if_due(session, "index", utcnow() - INDEX_EVERY)
+        index = _is_queued(session, "index")
+    if (download or index) and dispatcher.is_empty(DOWNLOAD_QUEUE):
+        if download:
+            dispatcher.download()
+        if index:
+            dispatcher.index_library()
 
 
 def _is_queued(session, kind: str) -> bool:

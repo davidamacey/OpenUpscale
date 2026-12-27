@@ -14,24 +14,28 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from app.models import Job, OutputGrade, Profile, Round, TaskRun, utcnow
-from app.repositories import grades, jobs, rounds, state
+from app.models import Job, MediaFile, OutputGrade, Profile, Round, TaskRun, utcnow
+from app.repositories import grades, jobs, library, rounds, state
 from sqlalchemy import Engine, create_engine, event, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-LARGE = ("rounds", "clips", "outputs", "output_grades", "jobs")
+LARGE = ("rounds", "clips", "outputs", "output_grades", "jobs", "media_files")
 # These add up nearly every row of the scored rounds, so reading the tables whole is the right plan.
 READS_EVERYTHING = {rounds.results, grades.judged, grades.graded}
 SEED = """
-INSERT INTO rounds (public_id, name, source_kind, held_out, height, motion, status, grade_status)
-SELECT gen_random_uuid(), 'r', 'film', n % 2 = 0, 480, 'auto',
+INSERT INTO rounds (public_id, name, search, source_kind, held_out, height, motion, status, grade_status)
+SELECT gen_random_uuid(), 'r', 'r Show ' || n % 300 || '/' || n || '.mkv', 'film', n % 2 = 0, 480, 'auto',
        CASE WHEN n % 500 = 0 THEN 'rendering' ELSE 'scored' END,
        CASE WHEN n % 500 = 1 THEN 'queued' WHEN n % 500 = 2 THEN 'running' ELSE 'done' END
 FROM generate_series(1, 2000) n;
-INSERT INTO clips (public_id, round_id, position, root, path, start_s, seconds, frame_rate)
-SELECT gen_random_uuid(), r.id, p, 'tv', 'Show/' || r.id || '.mkv', 0, 10, 25
-FROM rounds r, generate_series(0, 7) p;
+INSERT INTO rounds (public_id, name, search, source_kind, held_out, height, motion, status)
+SELECT gen_random_uuid(), 'c', 'c Other ' || n || '.mkv', 'film', false, 480, 'auto', 'cancelled'
+FROM generate_series(1, 20000) n;
+INSERT INTO clips (public_id, round_id, position, root, path, start_s, seconds, frame_rate, original_status)
+SELECT gen_random_uuid(), r.id, p, 'tv', 'Show/' || r.id || '.mkv', 0, 10, 25,
+       CASE WHEN r.id % 500 = 3 THEN 'queued' ELSE 'done' END
+FROM rounds r, generate_series(0, 7) p WHERE r.status <> 'cancelled';
 INSERT INTO outputs (public_id, clip_id, label, engine, status, rank, severe)
 SELECT gen_random_uuid(), c.id, chr(65 + e), 'e' || e, 'done', e + 1, false
 FROM clips c, generate_series(0, 3) e;
@@ -41,6 +45,14 @@ INSERT INTO jobs (public_id, root, path, engine, height, motion, status, target,
 SELECT gen_random_uuid(), 'tv', n || '.mkv', 'span', 480, 'auto',
        CASE WHEN n % 2000 = 0 THEN 'queued' WHEN n % 2000 = 1 THEN 'running' ELSE 'done' END,
        'tv/' || n || '.mkv', ''
+FROM generate_series(1, 50000) n;
+INSERT INTO media_files (public_id, root, path, size_bytes, mtime_ns, height, upscaled, show, title,
+                         season, episode, search, sort)
+SELECT gen_random_uuid(), CASE WHEN n % 10 = 0 THEN 'movies' ELSE 'tv' END, 'Show ' || n % 200 || '/' || n || '.mkv',
+       1, 1, CASE WHEN n % 7 = 0 THEN 1080 WHEN n % 5000 = 1 THEN 2160 ELSE 480 END, n % 1000 = 0,
+       'Show ' || n % 200, 'Title ' || md5(n::text), n % 9, n % 24,
+       'show ' || n % 200 || ' title ' || md5(n::text) || ' s0' || n % 9 || 'e' || n % 24,
+       'show ' || n % 200 || ' ' || n
 FROM generate_series(1, 50000) n;
 """
 
@@ -53,6 +65,32 @@ def engine(config: Config) -> Iterator[Engine]:
     made.dispose()
 
 
+def searches(session: Session) -> list[tuple[Callable, tuple, dict]]:
+    """The filters of the lists, which one call for each function would leave out."""
+    file = session.scalars(select(MediaFile).limit(1)).one()
+    after = (file.sort, file.id)
+    every = {"q": "", "root": None, "resolution": None, "upscaled": None, "after": None}
+    asked = [
+        {"q": file.title.split()[1][:8]},
+        {"q": "title nothing-like-it"},
+        {"q": "show 17", "after": after},
+        {"q": "s0"},
+        {"root": "movies"},
+        {"resolution": "sd", "upscaled": False, "after": after},
+        {"upscaled": True},
+        {"q": "show", "root": "tv", "resolution": "hd", "upscaled": True},
+    ]
+    return [
+        *((library.page, (), {**every, **filters, "limit": 61}) for filters in asked),
+        (jobs.page, (None, 26, "4711"), {}),
+        (jobs.page, (None, 26, "", "running"), {}),
+        (jobs.page, (None, 26, "mkv", "failed"), {}),
+        (rounds.page, (None, 26, "show 1234"), {}),
+        (rounds.page, (None, 26, "nothing-like-it"), {}),
+        (rounds.page, (None, 26, "", "rendering", "film"), {}),
+    ]
+
+
 def calls(session: Session) -> dict[Callable, tuple]:
     """Arguments for every public function of the repositories that runs a query."""
     round_ = session.scalars(select(Round).where(Round.status == "scored").limit(1)).one()
@@ -61,6 +99,8 @@ def calls(session: Session) -> dict[Callable, tuple]:
     now = utcnow()
     old = now - timedelta(minutes=2)
     stranger = uuid4()
+    file = {"root": "tv", "size_bytes": 1, "mtime_ns": 1, "height": 1, "upscaled": False}
+    file |= {"show": None, "title": None, "season": None, "episode": None, "search": "", "sort": ""}
     return {
         jobs.get: (job.public_id,),
         jobs.live_by_targets: ([f"tv/{n}.mkv" for n in range(1, 501)],),
@@ -80,6 +120,9 @@ def calls(session: Session) -> dict[Callable, tuple]:
         rounds.claim: (stranger, now),
         rounds.renew: (-1, now),
         rounds.output_for_video: (output.public_id,),
+        rounds.clip_for_original: (rounds.get(session, round_.public_id).clips[0].public_id,),
+        rounds.waiting_originals: (),
+        rounds.set_original: (-1, "done"),
         rounds.claim_output: (-1,),
         rounds.set_frame_rate: (-1, 25.0),
         rounds.close_output: (-1, "done"),
@@ -95,11 +138,20 @@ def calls(session: Session) -> dict[Callable, tuple]:
         grades.of_round: (round_.id,),
         grades.judged: ("v1",),
         grades.graded: ("v1",),
+        library.position: (session.scalars(select(MediaFile.public_id).limit(1)).one(),),
+        library.known: ("tv", "Show 1", 1000),
+        library.save: ([{**file, "path": "new.mkv"}],),
+        library.remove: ([-1],),
+        library.set_upscaled: ([-1], True),
+        library.was_upscaled: ("tv", "Show 1/1.mkv"),
+        library.names: (100, 500),
+        library.rename: ([{"id": 1, "title": "x"}],),
         state.ping: (),
         state.profiles: (),
         state.save_profile: ("film", "span", None),
         state.task_run: ("smoke",),
         state.claim_task: ("smoke", now),
+        state.queue_if_due: ("index", now),
         state.fail_stale_task: ("smoke", old, "x"),
         state.worker: ("gpu",),
         state.save_worker: ("gpu", [], now),
@@ -109,13 +161,13 @@ def calls(session: Session) -> dict[Callable, tuple]:
 def every_query() -> set[Callable]:
     """Public functions, without those that only build a statement or add a row."""
     found = set()
-    for module in (grades, jobs, rounds, state):
+    for module in (grades, jobs, library, rounds, state):
         for name, function in inspect.getmembers(module, inspect.isfunction):
             own = function.__module__ == module.__name__ and not name.startswith("_")
             if own and not name.endswith("_query") and not name.startswith("add"):
                 found.add(function)
-    # Takes keyword arguments; the same statement as claim_task.
-    return found - {state.update_task}
+    # Take keyword arguments. The first is the same statement as claim_task, the second is in searches().
+    return found - {state.update_task, library.page}
 
 
 def scans(node: dict) -> list[str]:
@@ -139,17 +191,19 @@ def test_no_query_scans_a_large_table(engine: Engine) -> None:
         wanted = calls(session)
         assert every_query() == set(wanted), "a new query needs a line in calls()"
         event.listen(engine, "before_cursor_execute", remember)
-        for function, arguments in wanted.items():
+        single = [(function, arguments, {}) for function, arguments in wanted.items()]
+        for function, arguments, named in [*single, *searches(session)]:
             ran.clear()
             session.expire_all()
-            function(session, *arguments)
+            function(session, *arguments, **named)
             statements = list(ran)
             assert statements, function
             for statement, parameters in statements:
                 explain = f"EXPLAIN (FORMAT JSON) {statement}"
                 plan = session.connection().exec_driver_sql(explain, parameters).scalar_one()
                 if found := set(scans(plan[0]["Plan"])) & set(LARGE):
-                    scanned[f"{function.__module__}.{function.__name__}"] = (function, found)
+                    name = f"{function.__module__}.{function.__name__} {arguments} {named}"
+                    scanned[name] = (function, found)
         event.remove(engine, "before_cursor_execute", remember)
         session.rollback()
     unexpected = {name: found for name, (f, found) in scanned.items() if f not in READS_EVERYTHING}

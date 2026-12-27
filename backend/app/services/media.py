@@ -7,6 +7,7 @@ import binascii
 import json
 import os
 import re
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from app import schemas
@@ -121,6 +122,29 @@ def _sendable(name: str) -> bool:
     return True
 
 
+def walk(
+    base: Path,
+    asked: Path,
+    onerror: Callable[[OSError], None] | None = None,
+    skipped: Callable[[str], None] | None = None,
+) -> Iterator[str]:
+    """The path below base of every video under asked. Skipped hears of names that are not valid UTF-8."""
+    for folder, dirs, files in os.walk(asked, onerror=onerror):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for name in sorted(files):
+            file = Path(folder, name)
+            if name.startswith(".") or not VIDEO_RE.search(name):
+                continue
+            real = file.resolve()
+            if not (real.is_relative_to(base) and real.is_file() and VIDEO_RE.search(real.name)):
+                continue
+            relative = file.relative_to(base).as_posix()
+            if _sendable(relative):
+                yield relative
+            elif skipped:
+                skipped(relative)
+
+
 def videos_in(settings: Settings, root: str, path: str) -> tuple[list[str], int]:
     """Relative paths of the video at path, or of every video under that folder; and how many were
     left out because their name is not valid UTF-8."""
@@ -131,24 +155,12 @@ def videos_in(settings: Settings, root: str, path: str) -> tuple[list[str], int]
         return [Path(path).as_posix()], 0
     asked = base / Path(path)
     found: list[str] = []
-    skipped = 0
-    for folder, dirs, files in os.walk(asked):
-        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
-        for name in sorted(files):
-            file = Path(folder, name)
-            if name.startswith(".") or not VIDEO_RE.search(name):
-                continue
-            real = file.resolve()
-            if not (real.is_relative_to(base) and real.is_file() and VIDEO_RE.search(real.name)):
-                continue
-            relative = file.relative_to(base).as_posix()
-            if not _sendable(relative):
-                skipped += 1
-                continue
-            found.append(relative)
-            if len(found) > MAX_FOLDER_JOBS:
-                raise Invalid(f"more than {MAX_FOLDER_JOBS} videos: choose a smaller folder")
+    skipped: list[str] = []
+    for video in walk(base, asked, skipped=skipped.append):
+        found.append(video)
+        if len(found) > MAX_FOLDER_JOBS:
+            raise Invalid(f"more than {MAX_FOLDER_JOBS} videos: choose a smaller folder")
     if not found:
-        why = f": {skipped} have a name that is not valid UTF-8" if skipped else ""
+        why = f": {len(skipped)} have a name that is not valid UTF-8" if skipped else ""
         raise Invalid(f"no video files in that folder{why}")
-    return found, skipped
+    return found, len(skipped)

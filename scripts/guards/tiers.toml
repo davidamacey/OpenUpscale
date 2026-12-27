@@ -10,10 +10,10 @@ paths = ["**/test_*.py", "tests/**"]
 markers = []
 
 [tier.frontend]
-description = "Frontend unit tests: viewer sync and zoom, scoring, helpers, style rules."
+description = "Frontend tests: helpers in node, and whole pages in a simulated browser with a stand-in API."
 runs = "npm --prefix frontend test"
 needs = ["node"]
-paths = ["frontend/src/**/*.test.ts"]
+paths = ["frontend/src/**/*.test.ts", "frontend/src/tests/**"]
 markers = []
 
 [tier.db]
@@ -22,3 +22,10 @@ runs = ".venv/bin/pytest tests/db"
 needs = ["docker"]
 paths = ["tests/db/**"]
 markers = ["db"]
+
+[tier.motion-grid]
+description = "Motion detection on all 48 kinds of lossy clip; a plain run takes 12 of them. For changes to scripts/motion.sh."
+runs = ".venv/bin/pytest -m motion_grid tests/test_motion.py"
+needs = ["ffmpeg"]
+paths = ["tests/test_motion.py"]
+markers = ["motion_grid"]
