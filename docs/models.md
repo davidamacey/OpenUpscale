@@ -41,4 +41,3 @@ Integration order, routes, weight links and licences: [research/models-2026-12.m
 | `openupscale.sh compare` | blind comparison of engines on one excerpt | yes, `lanczos` for resizing and encoding only |
 | `openupscale.sh preview` / `upscale` | one sample / files and folders | yes |
 | `scripts/gpu_smoke.sh` | each wired GPU engine on a generated clip | yes |
-| `third_party/tv-restoration-lab/` | scan, timed bench, blind-review sheets | partly |

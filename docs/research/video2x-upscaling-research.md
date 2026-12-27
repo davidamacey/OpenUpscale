@@ -32,7 +32,7 @@
 | **Anime4K** | libplacebo + Vulkan | Fast anime upscaling | Various |
 | **Custom GLSL** | libplacebo | Any MPV-compatible shader | Various |
 
-**Key models for Sample Programme (live-action):**
+**Key models for live action:**
 - `realesr-animevideov3` — despite the name, works well for general video
 - `realesrgan-x4plus` — highest quality for real-world content
 - `realesrgan-x4plus-anime` — anime-specific, skip for this project

@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 
 - A documentation site (`docs-site/`), built from the documents and data files in the repository.
+- [docs/handover.md](docs/handover.md) for whoever works on the code next, and [docs/sources.md](docs/sources.md) on which
+  videos are worth upscaling. Notes about one private collection and the imported lab kit are gone.
 - Fixed: with ffmpeg 6.1, which Ubuntu 24.04 has, half of the interlaced videos could be taken for shifted fields,
   because ffmpeg crashed while they were measured. A measurement that fails now counts as interlaced.
 - `scripts/backup.sh` saves the web app's database and puts a saved one back.
@@ -122,8 +124,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Models page: what each model is for and weak at, its terms and size, and its state. Download, check and remove one
   at a time, with progress. Only a file whose checksum is right counts as ready; the app removes only files that it
   downloaded itself. After an update the downloader checks the files that are there once, which takes a few seconds.
-- Read-only library inventory, media profile and model list.
+- Read-only library inventory and a model list.
 - Blind engine comparison, plain-resize control engine and a GPU smoke test.
 - Earlier attempts imported with their history under `legacy/`.
 - Plans and research under `docs/`.
-- TV restoration report, its review, and the lab kit under `third_party/`.
+- TV restoration report and its review.

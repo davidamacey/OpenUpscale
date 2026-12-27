@@ -381,7 +381,7 @@ The factors overlap; do not multiply them.
 - **Image size** (+6.3 GB) and engine cache growth (`anime` produced a 639 MiB engine file from a 2.5 MB model).
 - **Shared cards.** Another project can take memory mid-file: one retry on another card, then fail with the reason.
 - **NVDEC of MPEG-4** differs slightly on every frame. If the owner sees a difference in the blind A/B, MPEG-4
-  stays on the CPU and only the output side and TensorRT gains remain for 69% of the library's hours.
+  stays on the CPU and only the output side and TensorRT gains remain for MPEG-4 rips, most of an old collection.
 - **Colour changes by 1.2 code values** against earlier outputs. Rounds judged before WP1 are not comparable with
   rounds after it; rerun, do not mix.
 - **Licences.** VSR timings private; SPAN LiveAction is Apache-2.0 per its author while OpenModelDB still says

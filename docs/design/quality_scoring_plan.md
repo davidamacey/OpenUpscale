@@ -207,7 +207,7 @@ Then regenerate `backend/openapi.json` and the frontend types. SQL stays in the 
 
 ## Optional second check with a true answer
 
-The strongest published scores need an HD original. Take HD titles the owner has, shrink them to 640x480, encode as MPEG-4 at the bitrate of real rips (read a few with `ffprobe`; [library.md](../library.md) does not list it), upscale with each engine and compare with the original using LPIPS. This ranks engines, not the owner's own clips, and only as well as the imitation matches real DVD rips. It runs by hand on tuning titles, outside blind rounds.
+The strongest published scores need an HD original. Take HD titles the owner has, shrink them to 640x480, encode as MPEG-4 at the bitrate of real rips (read a few with `ffprobe`), upscale with each engine and compare with the original using LPIPS. This ranks engines, not the owner's own clips, and only as well as the imitation matches real DVD rips. It runs by hand on tuning titles, outside blind rounds.
 
 ## Steps
 

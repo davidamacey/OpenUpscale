@@ -171,6 +171,26 @@ def test_inverse_telecine_returns_the_original_pictures(tmp_path: Path) -> None:
     assert restored == frame_hashes(original)
 
 
+@pytest.mark.parametrize("coding", ["dvd_6m", "xvid_q3"])
+def test_inverse_telecine_after_lossy_coding_gives_every_picture_in_its_place(
+    tmp_path: Path, coding: str
+) -> None:
+    source = TEXTURE.format(rate="24000/1001", speed=6)
+    original = tmp_path / "film.mkv"
+    ffmpeg("-f", "lavfi", "-i", source, "-frames:v", 120, "-c:v", "ffv1", original)
+    coded = lossy_clip(tmp_path / "tv.mkv", "telecine_tff", coding, 6)
+    in_order = "settb=1/24000,setpts=N*1001"
+    graph = (
+        f"[0:v]{motion('motion_filter', 'ivtc', 'tff')},{in_order}[a];[1:v]{in_order}[b];"
+        "[a][b]psnr=stats_file=-"
+    )
+    report = ffmpeg("-i", coded, "-i", original, "-filter_complex", graph, "-f", "null", "-")
+    loss = [float(line.split("psnr_y:")[1].split()[0]) for line in report.splitlines()]
+    # A picture made of the fields of two neighbours, or one in another's place, comes to about 20 dB.
+    assert len(loss) == 120
+    assert min(loss) > 30, sorted(loss)[:8]
+
+
 def test_interlaced_video_keeps_every_field_as_a_frame(tmp_path: Path) -> None:
     source = clip(tmp_path / "i.mkv", "60000/1001", INTERLEAVE, 60)
     frames = len(frame_hashes(source))

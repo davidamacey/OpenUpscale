@@ -250,7 +250,7 @@ repos:
         entry: bash -c 'if [ -n "${CI:-}" ]; then exit 0; fi; cd docs-site && npm run -s typecheck && exec npm run -s build'
         language: system
         pass_filenames: false
-        files: ^(docs-site/|docs/[^/]+\.md$|[A-Z]+\.md$|\.env\.example$|backend/openapi\.json$|models/[^/]+\.tsv$|scripts/help\.sh$)
+        files: ^(docs-site/|docs/([^/]+|design/rust_engine_option)\.md$|[A-Z]+\.md$|\.env\.example$|backend/openapi\.json$|models/[^/]+\.tsv$|scripts/help\.sh$)
         stages: [pre-push]
 
   # The 48 kinds of clip that a plain pytest run only samples; several minutes, so only when they can change.

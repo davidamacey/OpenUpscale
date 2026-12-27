@@ -58,10 +58,10 @@ def shows(client, context, settings, sample):
     ("q", "expected"),
     [
         ("first story", ["S07E03"]),
-        ("Sample Programme s07e03", ["S07E03"]),
-        ("improvement 7x03", ["S07E03"]),
-        ("improvement s7", ["S07E03", "S07E10"]),
-        ("comrade", ["7x12"]),
+        ("SAMPLE programme s07e03", ["S07E03"]),
+        ("programme 7x03", ["S07E03"]),
+        ("programme s7", ["S07E03", "S07E10"]),
+        ("third", ["7x12"]),
         ("star s07e12", ["7x12"]),
         ("big film 2001", ["Big Film (2001).mkv"]),
         ("100%", ["birthday 100%"]),
@@ -109,8 +109,8 @@ def test_pages_follow_the_order_of_the_episodes(shows):
         if cursor is None:
             break
     assert len(seen) == len(set(seen)) == 6
-    improvement = [p.rsplit("/", 1)[1][19:25] for p in seen if p.startswith("Home")]
-    assert improvement == ["S07E03", "S07E10", "S10E01"]
+    programme = [p.rsplit("/", 1)[1][19:25] for p in seen if p.startswith("Sample")]
+    assert programme == ["S07E03", "S07E10", "S10E01"]
     stranger = "00000000-0000-4000-8000-000000000000"
     assert shows.get("/api/media/search", params={"cursor": stranger}).status_code == 400
 

@@ -28,20 +28,25 @@ Pages 2–7 cover prior work and restoration. Pages 8–16 compare products, mod
 
 **Update, 25 December 2026  /  Pages 23–24 evaluate NVIDIA VSR, DLSS and video generation.**
 
-## 2. What the earlier chats established
+## 2. Findings before this report
 
 **The recurring goal was a permanent, natural-looking viewing copy for Plex, with a local batch queue and the option to inspect difficult scenes.**
 
-| Conversation | What came out of it | How it changes this plan |
-|---|---|---|
+| What was found | How it changes this plan |
+|---|---|
+| Video2X 6.4.0 rejects the hardware-device name nvdec, and its anime default is a poor match for live action. | Keep Video2X as an alternate. FFmpeg uses the CUDA device type. Verify the selected decoder and filter graph. [[10]](https://docs.nvidia.com/video-technologies/video-codec-sdk/13.1/ffmpeg-with-nvidia-gpu/index.html) [[46]](https://github.com/k4yt3x/video2x) |
+| Grainy VHS and DVD rips need their motion preserved. | Keep the entire primary path runnable without Maxine. Disable synthetic frame interpolation. |
+| Faces, latent upscalers and 1080p versus 4K are the open picture questions. | Use a dialogue scene and titles as test material. Treat latent upscaling as an experiment requiring a separate encode and decode path. |
+| Persistent GPU workers, PyNvVideoCodec and TensorRT suit larger video systems. | Restoration must process every intended frame in order, even if analytics normally sample. |
+| SPAN, RealBasicVSR, Videnoa, RAVE, trtvideo and diffusion models are the current candidates. | Benchmark the GPU worker independently of the web UI. Keep a slower exception queue and test the weight licenses separately. |
 
 ### What the evidence can support
 
-The recovered conversations describe one concrete Video2X failure and several proposed designs. They contain no reproducible end-to-end upscaling measurement for this workstation. The hardware history includes both a three-card inventory and a later one-card reading.
+There is one concrete Video2X failure and several proposed designs, and no reproducible end-to-end upscaling measurement for this workstation.
 
 > **Scope of the evidence**
 >
-> This review uses available prior conversation records, public documentation, project reports and a new synthetic FFmpeg experiment. No private episode or homelab GPU was available for benchmarking. Proposed settings and acceptance thresholds are starting values.
+> This review uses public documentation, project reports and a new synthetic FFmpeg experiment. No private episode or homelab GPU was available for benchmarking. Proposed settings and acceptance thresholds are starting values.
 
 ## 3. Choose the motion treatment first
 
@@ -439,6 +444,8 @@ For 1,000 hours in 30 days at 80% availability, the fleet needs 1.74× while act
 > If the validated queue already meets the deadline, consider spending engineering time on exceptions and operator review. A 10% throughput gain at 2× saves about 45.5 active hours per 1,000 source hours.
 
 ## 20. The first run on the Z840
+
+> The kit is no longer in this repository. The [review](review-2026-12-24.md) says what does its work now.
 
 **Unpack the companion kit into a writable directory away from the masters. Its local FFmpeg tests use short video excerpts and create a fresh results directory for each run.**
 

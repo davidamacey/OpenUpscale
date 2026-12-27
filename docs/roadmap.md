@@ -8,7 +8,7 @@ have run on the cards since ([comparison](comparison.md), [encoding](encoding.md
 
 - 4:3 SD to 1440x1080 HEVC with no baked-in bars, 16:9 to 1920x1080; allow 960 or 720 lines when 1080 looks no
   better. No 4K from SD.
-- Audio and subtitles copied. Sources never changed. Output to a new folder, never into `tv_shows`.
+- Audio and subtitles copied. Sources never changed. Output to a new folder, never into the media folders.
 
 ## Stage 1: make results trustworthy (no GPU)
 
@@ -16,7 +16,7 @@ have run on the cards since ([comparison](comparison.md), [encoding](encoding.md
 | --- | --- | --- |
 | Check every output (length, frames, streams) before naming it | B2 | catches whatever else goes wrong |
 | Keep timestamps, rotation and colour right; handle streams mkv refuses (BT.601 to BT.709 for untagged SD) | D1, D2, D3, E1 | audio sync, phone video, colour; affects any comparison |
-| Fix motion detection on lossy telecine, with lossy test clips; then mixed film and video | C1, C2 | wrong on the library's usual codec |
+| Fix motion detection on lossy telecine, with lossy test clips; then mixed film and video | C1, C2 | wrong on the usual codec of old rips |
 | Camcorder and phone formats; name collisions; aspect override | A3, A4, D4 | needed for home videos |
 | Encoder follows `--gpu`; preview start; skip HD sources; `flock` per output | A5 to A10 | safe batch runs on three cards |
 
@@ -62,7 +62,7 @@ the plain resize.
 
 1. One full episode per profile: length, sync, chapters, subtitles, playback in Plex.
 2. Three at once, one per card; then test a restart, a duplicate submission and a corrupt file.
-3. Sample Programme season 7, then show by show in the owner's order, in a resumable queue.
+3. One whole season, then show by show in the owner's order, in a resumable queue.
 
 **Gate:** finished hours per day measured, and output accepted by eye.
 
@@ -83,7 +83,7 @@ with the chosen models on TensorRT, NVIDIA's own where they win, and frames kept
 wherever possible.
 
 - Profile the Python runner first and move the slowest stages first.
-- TensorRT engines are built per GPU type, and fixed-size ones per frame size (this library has 191): test dynamic
+- TensorRT engines are built per GPU type, and fixed-size ones per frame size (a large collection easily has 190): test dynamic
   shapes or padding to a few sizes.
 - NVIDIA VSR is already a CUDA library, so check what its C++ SDK needs (an NGC account) before planning around it.
 - Filters with no GPU equivalent (film field matching) may stay on the CPU.
@@ -94,7 +94,7 @@ wherever possible.
 ## Cost
 
 March 2026, one 22-minute episode with the current engine: about 100 minutes, because it encodes twice. That is
-about two weeks of one GPU for Sample Programme and many months for all SD files. Encode once, prioritise shows,
+about two weeks of one GPU for a show of 200 episodes. Encode once, prioritise shows,
 and use slow models only where the pilot shows they earn it.
 
 ## Owner decisions still open
