@@ -1,7 +1,7 @@
-# Accepted 2026-12-26 for the official Redis image only, one per line: `CVE-ID # reason`. The image is used as
+# Accepted 2026-12-26 for the official Redis image only, one per line: `CVE-ID exp:YYYY-MM-DD # reason`. The image is used as
 # published, publishes no port and runs read-only without new privileges. Try a newer digest at every release.
-CVE-2026-124747 # busybox wget: never run in this container
-CVE-2026-140044 # busybox httpd: never run in this container
-CVE-2026-38754 # busybox ash word splitting: the shell runs only the image's own start script and health check
-CVE-2026-107494 # OpenSSL QUIC: Redis has no QUIC, and TLS is not turned on
-CVE-2026-124709 # OpenSSL QUIC: Redis has no QUIC, and TLS is not turned on
+CVE-2026-124747 exp:2027-03-26 # busybox wget: never run in this container
+CVE-2026-140044 exp:2027-03-26 # busybox httpd: never run in this container
+CVE-2026-38754 exp:2027-03-26 # busybox ash word splitting: the shell runs only the image's own start script and health check
+CVE-2026-107494 exp:2027-03-26 # OpenSSL QUIC: Redis has no QUIC, and TLS is not turned on
+CVE-2026-124709 exp:2027-03-26 # OpenSSL QUIC: Redis has no QUIC, and TLS is not turned on

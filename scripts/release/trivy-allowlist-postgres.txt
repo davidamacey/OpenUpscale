@@ -1,35 +1,35 @@
-# Accepted 2026-12-26 for the official PostgreSQL image only, one per line: `CVE-ID # reason`. The image is used as
+# Accepted 2026-12-26 for the official PostgreSQL image only, one per line: `CVE-ID exp:YYYY-MM-DD # reason`. The image is used as
 # published, publishes no port and runs read-only without new privileges. Try a newer digest at every release.
-CVE-2026-124747 # busybox wget: never run in this container
-CVE-2026-140044 # busybox httpd: never run in this container
-CVE-2026-38754 # busybox ash word splitting: the shell runs only the image's own start script and health check
-CVE-2025-68121 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2025-61726 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2025-61729 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-111943 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-25679 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-27145 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-32280 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-32281 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-32283 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-33811 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-33814 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-33818 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-39820 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-39821 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-39822 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-39836 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-42499 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-42504 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-56853 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-56858 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-56859 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-56860 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-56862 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-78667 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-78669 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-97031 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-97044 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-97048 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-97049 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
-CVE-2026-97053 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-124747 exp:2027-03-26 # busybox wget: never run in this container
+CVE-2026-140044 exp:2027-03-26 # busybox httpd: never run in this container
+CVE-2026-38754 exp:2027-03-26 # busybox ash word splitting: the shell runs only the image's own start script and health check
+CVE-2025-68121 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2025-61726 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2025-61729 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-111943 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-25679 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-27145 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-32280 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-32281 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-32283 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-33811 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-33814 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-33818 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-39820 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-39821 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-39822 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-39836 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-42499 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-42504 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-56853 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-56858 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-56859 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-56860 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-56862 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-78667 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-78669 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-97031 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-97044 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-97048 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-97049 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
+CVE-2026-97053 exp:2027-03-26 # Go library in gosu, which only changes the user at start: no network, TLS or parsing
