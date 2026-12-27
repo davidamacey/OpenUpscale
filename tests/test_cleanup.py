@@ -127,14 +127,14 @@ def test_grain_is_added_after_the_model_and_keeps_every_picture_and_time(tmp_pat
 
 def test_grain_is_encoded_as_asked(tmp_path: Path) -> None:
     source = make(tmp_path / "in" / "a.mkv")
-    file = made(source, tmp_path / "out", "--clean", "grain", "--codec", "h264")
+    file = made(source, tmp_path / "out", "--clean", "grain", "--bits", "10")
     done = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,pix_fmt,color_space,color_range", "-of",
          "default=nw=1", str(file)],
         capture_output=True, text=True, check=True,
     )  # fmt: skip
     assert set(done.stdout.split()) == {
-        "codec_name=h264", "pix_fmt=yuv420p", "color_space=bt709", "color_range=tv"
+        "codec_name=hevc", "pix_fmt=yuv420p10le", "color_space=bt709", "color_range=tv"
     }  # fmt: skip
 
 

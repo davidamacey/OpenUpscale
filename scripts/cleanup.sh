@@ -55,8 +55,10 @@ make_picture() {
         run_engine "$@"
         return
     fi
-    local pipe="${work:?}/plain.mkv" args=()
-    read -r -a args <<< "$(encoder_args)"
+    local pipe="${work:?}/plain.mkv" encoder args=()
+    # On a line of its own, so that a failure stops the run: without arguments ffmpeg would choose a codec itself.
+    encoder=$(encoder_args)
+    read -r -a args <<< "$encoder"
     mkfifo "$pipe"
     # ffmpeg 6 brings 10-bit pictures to 8 for this filter; the grain hides the steps.
     ffmpeg -nostdin -v error -y -copyts -i "$pipe" -map 0:v:0 -vf "$(clean_filter grain)" \
