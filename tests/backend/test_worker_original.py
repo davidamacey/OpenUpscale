@@ -12,7 +12,8 @@ import pytest
 from app.models import utcnow
 from app.repositories import rounds as repo
 from app.services.rounds import original_path, review_path
-from app.worker import cleanup, excerpts, originals, recover, render
+from app.worker import cleanup, excerpts, originals, recover
+from conftest import render_round
 from test_worker_render import stored_round, streams
 
 
@@ -54,7 +55,7 @@ def mean_yuv(path: Path) -> list[float]:
 @pytest.mark.parametrize("motion", ["auto", "bob"])
 def test_the_original_is_the_source_in_step_with_the_versions(context, motion):
     round_id = stored_round(context, motion, ["lanczos"])
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     clip = clip_of(context, round_id)
     assert clip.original_status == "done"
     path = original_path(context.settings, round_id, clip.public_id)
@@ -72,7 +73,7 @@ def test_the_original_has_the_colours_of_the_versions(context):
     ffmpeg("-f", "lavfi", "-i", "color=0xC03018:size=160x120:rate=25:duration=4",
            "-c:v", "mpeg4", "-q:v", "4", str(source))  # fmt: skip
     round_id = stored_round(context, "progressive", ["lanczos"])
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     clip = clip_of(context, round_id)
     mine = mean_yuv(original_path(context.settings, round_id, clip.public_id))
     assert mine == pytest.approx(
@@ -87,7 +88,7 @@ def test_the_original_keeps_the_shape_of_dvd_pixels(context):
     ffmpeg("-f", "lavfi", "-i", "testsrc=size=720x480:rate=25:duration=4", "-vf", "setsar=8/9",
            "-c:v", "mpeg4", "-q:v", "4", str(source))  # fmt: skip
     round_id = stored_round(context, "progressive", ["lanczos"])
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     clip = clip_of(context, round_id)
     video = streams(original_path(context.settings, round_id, clip.public_id))["video"]
     assert (video["width"], video["height"]) == (720, 480)
@@ -96,7 +97,7 @@ def test_the_original_keeps_the_shape_of_dvd_pixels(context):
 
 def test_an_old_round_gets_its_original_from_the_source(context, queue):
     round_id = stored_round(context, "bob", ["lanczos"])
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     path = make_old(context, round_id)
 
     recover.gpu(context, queue, utcnow())
@@ -118,7 +119,7 @@ def test_an_old_round_gets_its_original_from_the_source(context, queue):
 def test_an_old_round_keeps_the_timing_it_was_judged_with(context, monkeypatch):
     """Motion detection may have changed since: the versions decide, not today's answer."""
     round_id = stored_round(context, "auto", ["lanczos"])
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     path = make_old(context, round_id)
     monkeypatch.setattr(excerpts, "detect", lambda *_args: ("bob", "tff"))
     originals.make_originals(context, round_id)
@@ -133,7 +134,7 @@ def test_a_failed_original_does_not_fail_the_round(context, monkeypatch, client,
     round_id = stored_round(context, "progressive", ["lanczos"])
     with monkeypatch.context() as patch:
         patch.setattr(excerpts, "make_original", failing)
-        render.render_round(context, round_id)
+        render_round(context, round_id)
     assert clip_of(context, round_id).original_status == "failed"
     shown = client.get(f"/api/rounds/{round_id}").json()
     assert shown["status"] == "ready"
@@ -146,7 +147,7 @@ def test_a_failed_original_does_not_fail_the_round(context, monkeypatch, client,
 
 def test_a_missing_source_leaves_the_round_as_it_was(context):
     round_id = stored_round(context, "progressive", ["lanczos"])
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     make_old(context, round_id)
     (context.settings.media_dir / "tv/Show/one.mkv").unlink()
     originals.make_originals(context, round_id)
@@ -158,7 +159,7 @@ def test_a_missing_source_leaves_the_round_as_it_was(context):
 
 def test_the_original_is_never_an_entry(context, client):
     round_id = stored_round(context, "progressive", ["lanczos"])
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     clip = client.get(f"/api/rounds/{round_id}").json()["clips"][0]
     assert [o["label"] for o in clip["outputs"]] == ["A"]
     assert clip["original"]["status"] == "done"

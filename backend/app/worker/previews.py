@@ -29,7 +29,7 @@ def run_waiting(context: Context) -> None:
 
 
 def make(context: Context, preview_id: UUID) -> None:
-    if not stored(context, lambda s: repo.claim(s, preview_id, utcnow())):
+    if not stored(context, lambda s: repo.claim(s, preview_id, context.worker, utcnow())):
         return
     preview = stored(context, lambda s: repo.get(s, preview_id))
     lease = Lease(context, lambda s, now: repo.renew(s, preview.id, now))

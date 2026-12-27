@@ -10,7 +10,6 @@ from app import schemas
 from app.repositories import state
 from app.services.errors import Invalid
 
-GPU_WORKER = "gpu"
 CANNOT = "the worker cannot encode it"
 
 # value: (label, help)
@@ -89,14 +88,14 @@ def _statuses(kind: type[schemas.Choice], values: tuple[str, ...]) -> list:
 
 
 def usable(session: Session) -> dict[str, list[int]] | None:
-    """The bit depths that passed their trial, by codec. None while no worker has said."""
-    worker = state.worker(session, GPU_WORKER)
-    if worker is None or worker.encoders is None:
+    """The bit depths that passed their trial on every card, by codec: any of them may get the job. None while no
+    worker has said."""
+    tried = [row.encoders for row in state.workers(session) if row.encoders is not None]
+    if not tried:
         return None
-    return {
-        codec: [e["bits"] for e in worker.encoders if e["codec"] == codec and e["works"]]
-        for codec in CODECS
-    }
+    works = [{(e["codec"], e["bits"]) for e in found if e["works"]} for found in tried]
+    both = set.intersection(*works)
+    return {codec: [bits for bits in BIT_DEPTHS if (codec, bits) in both] for codec in CODECS}
 
 
 def _codecs(session: Session) -> list[schemas.CodecChoice]:

@@ -136,3 +136,18 @@ def test_rounds_made_before_search_can_be_found(config: Config) -> None:
         found = connection.execute(text("SELECT search FROM rounds ORDER BY id")).scalars().all()
         assert found == ["Pilot Show/one.mkv", "Empty "]
         assert connection.execute(text("SELECT original_status FROM clips")).scalar() == "queued"
+
+
+@pytest.mark.db
+def test_every_installation_leaves_room_on_its_card(config: Config) -> None:
+    command.upgrade(config, "0013")
+    engine = create_engine(config.get_main_option("sqlalchemy.url"), poolclass=NullPool)
+    with engine.begin() as connection:
+        connection.execute(
+            text("INSERT INTO worker_state (name, gpus, seen_at) VALUES ('gpu', '[]', now())")
+        )
+    command.upgrade(config, "head")
+    with engine.connect() as connection:
+        needed = connection.execute(text("SELECT min_free_gpu_mb FROM preferences")).scalars()
+        assert set(needed) <= {5120}
+        assert connection.execute(text("SELECT count(*) FROM worker_state")).scalar() == 0

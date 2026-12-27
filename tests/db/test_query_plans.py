@@ -26,6 +26,7 @@ from app.repositories import (
     rounds,
     state,
 )
+from app.repositories.lease import Gone
 from sqlalchemy import Engine, create_engine, event, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -123,13 +124,14 @@ def calls(session: Session) -> dict[Callable, tuple]:
     now = utcnow()
     old = now - timedelta(minutes=2)
     stranger = uuid4()
+    gone = Gone("gpu0", old, old)
     file = {"root": "tv", "size_bytes": 1, "mtime_ns": 1, "height": 1, "upscaled": False}
     file |= {"show": None, "title": None, "season": None, "episode": None, "search": "", "sort": ""}
     return {
         jobs.get: (job.public_id,),
         jobs.live_by_targets: ([f"tv/{n}.mkv" for n in range(1, 501)],),
         jobs.page: (job.public_id, 25),
-        jobs.claim_next: ("gpu", now),
+        jobs.claim_next: ("gpu0", 0, now),
         jobs.waiting: (),
         jobs.waiting_by_recipe: (),
         jobs.recent_times: (200,),
@@ -137,7 +139,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         jobs.running: (),
         jobs.any_live_with: ("span",),
         jobs.renew: (stranger, now),
-        jobs.requeue_stale: ("gpu", old, old),
+        jobs.requeue_stale: (gone,),
         batches.get: (stranger,),
         batches.page: (None, 26, True),
         batches.counts: ([1, 2, 3],),
@@ -147,28 +149,30 @@ def calls(session: Session) -> dict[Callable, tuple]:
         rounds.page: (round_.public_id, 25),
         rounds.key_of: (round_.public_id,),
         rounds.any_rendering: (),
-        rounds.waiting_ids: (),
+        rounds.waiting_outputs: (),
+        rounds.any_waiting: (),
         rounds.unscored_part: ("tv", "Show/500.mkv", 0.0, 3.0),
         rounds.states: ([round_.public_id, *(uuid4() for _ in range(99))],),
         rounds.any_exist: (),
-        rounds.claim: (stranger, now),
-        rounds.renew: (-1, now),
+        rounds.claim_output: (stranger, "gpu0", now),
+        rounds.output_place: (output.public_id,),
+        rounds.renew_output: (-1, now),
+        rounds.lock: (-1,),
         rounds.output_for_video: (output.public_id,),
         rounds.clip_for_original: (rounds.get(session, round_.public_id).clips[0].public_id,),
         rounds.waiting_originals: (),
+        rounds.waits_for_original: (-1,),
         rounds.set_original: (-1, "done"),
-        rounds.claim_output: (-1,),
         rounds.set_frame_rate: (-1, 25.0),
         rounds.close_output: (-1, "done"),
         rounds.set_error: (-1, "x"),
-        rounds.fail: (-1, "x"),
-        rounds.requeue_stale: (old,),
+        rounds.requeue_stale: (gone,),
         rounds.results: (),
-        grades.claim: (stranger, now),
+        grades.claim: (stranger, "gpu0", now),
         grades.renew: (-1, now),
         grades.finish: (-1, "done", []),
         grades.waiting_ids: (),
-        grades.requeue_stale: (old,),
+        grades.requeue_stale: (gone,),
         grades.of_round: (round_.id,),
         grades.judged: ("v1",),
         grades.graded: ("v1",),
@@ -187,11 +191,11 @@ def calls(session: Session) -> dict[Callable, tuple]:
         previews.get: (preview.public_id,),
         previews.waiting_ids: (),
         previews.any_live_with: ("span",),
-        previews.claim: (stranger, now),
+        previews.claim: (stranger, "gpu0", now),
         previews.renew: (-1, now),
         previews.set_frame_rate: (-1, 25.0),
         previews.close: (-1, "done", None),
-        previews.requeue_stale: (old,),
+        previews.requeue_stale: (gone,),
         previews.newest_first: (),
         previews.remove: ([stranger],),
         presets.listing: (50,),
@@ -201,12 +205,13 @@ def calls(session: Session) -> dict[Callable, tuple]:
         state.profiles: (),
         state.save_profile: ("film", "span", None),
         state.task_run: ("smoke",),
-        state.claim_task: ("smoke", now),
+        state.claim_task: ("smoke", "gpu0", now),
         state.queue_if_due: ("index", now),
-        state.fail_stale_task: ("smoke", old, "x"),
-        state.worker: ("gpu",),
-        state.save_worker: ("gpu", [], now),
-        state.save_encoders: ("gpu", []),
+        state.fail_stale_task: ("smoke", gone, "x"),
+        state.workers: (),
+        state.worker: ("gpu0",),
+        state.save_worker: ("gpu0", 0, None, now),
+        state.save_encoders: ("gpu0", []),
     }
 
 
@@ -305,7 +310,7 @@ def test_workers_that_claim_at_once_never_take_the_same_job_nor_wait(engine: Eng
         with sessions.begin() as session:
             session.execute(select(1))
             ready.wait(30)
-            taken.append(jobs.claim_next(session, name, utcnow()))
+            taken.append(jobs.claim_next(session, name, 0, utcnow()))
             # Every row stays locked until all four have theirs.
             ready.wait(30)
 
@@ -316,7 +321,7 @@ def test_workers_that_claim_at_once_never_take_the_same_job_nor_wait(engine: Eng
         thread.join(60)
     assert len(set(taken) - {None}) == 4
     with sessions() as session:
-        assert jobs.claim_next(session, "gpu", utcnow()) is None
+        assert jobs.claim_next(session, "gpu0", 0, utcnow()) is None
 
 
 @pytest.mark.db
@@ -326,12 +331,13 @@ def test_the_sweep_releases_stale_work_and_a_grade_is_stored_once(engine: Engine
         connection.execute(text(SEED.replace("50000", "4000").replace("2000)", "501)")))
     with Session(engine) as session:
         before = jobs.waiting(session)
-        jobs.requeue_stale(session, "gpu", now, now)
+        gone = Gone("gpu0", now, now)
+        jobs.requeue_stale(session, gone)
         assert jobs.waiting(session) == before + 2
-        graded = grades.requeue_stale(session, now)
+        graded = grades.requeue_stale(session, gone)
         assert all(isinstance(key, UUID) for key in graded)
         assert len(graded) == 1
-        assert grades.claim(session, graded[0], now)
+        assert grades.claim(session, graded[0], "gpu0", now)
         round_ = rounds.get(session, graded[0])
         output = round_.clips[0].outputs[0]
         for _ in range(2):  # the answer to the first commit was lost
@@ -342,5 +348,5 @@ def test_the_sweep_releases_stale_work_and_a_grade_is_stored_once(engine: Engine
         assert len(session.scalars(stored).all()) == 1
         session.add(TaskRun(kind="smoke", status="running", log=""))
         session.flush()
-        state.fail_stale_task(session, "smoke", now, "x")
+        state.fail_stale_task(session, "smoke", gone, "x")
         assert state.task_run(session, "smoke").status == "failed"

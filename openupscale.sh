@@ -203,6 +203,7 @@ cmd_stack() { # cmd_stack <start|stop|status|logs> [service]
         start)
             ! database_not_copied || die "the database is still in PostgreSQL 17: run scripts/migrate_pg17_to_18.sh"
             [[ -s $(secrets_dir)/db_password ]] || "$ROOT/scripts/make_secrets.sh"
+            ! card_twice "$(app_cards)" || die "a card is named more than once in ${card_settings[*]} in .env"
             mkdir -p "$engine_cache"
             docker compose up -d "$@"
             ;;

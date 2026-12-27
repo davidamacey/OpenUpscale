@@ -14,6 +14,7 @@ from app.repositories import rounds as rounds_repo
 from app.services.dispatch import GPU_QUEUE, CeleryDispatcher
 from app.worker import excerpts, grade, maintenance, process, recover, render, upscale
 from app.worker.celery_app import make_celery
+from conftest import outputs_of, render_round
 from sqlalchemy import select, update
 from test_worker_jobs import published, submit
 from test_worker_render import stored_round
@@ -63,7 +64,7 @@ def test_a_job_whose_commit_was_lost_after_the_file_was_moved_is_still_done(clie
     context, _ = fake
     job = submit(client)
     with context.sessions.begin() as session:
-        assert jobs.claim_next(session, "gpu", utcnow())
+        assert jobs.claim_next(session, "gpu0", 0, utcnow())
         row = jobs.get(session, UUID(job["id"]))
     made = context.settings.output_dir / "made.mkv"
     made.write_text("x")
@@ -107,7 +108,7 @@ def test_a_round_survives_an_outage_while_an_engine_runs(shaky, monkeypatch):
         raise excerpts.RenderError("boom")
 
     monkeypatch.setattr(excerpts, "render_engine", engine)
-    render.render_round(shaky, round_id)
+    render_round(shaky, round_id)
     assert len(asked) == 2
     assert round_of(shaky, round_id).status == "failed"
 
@@ -129,8 +130,9 @@ def test_a_background_action_survives_an_outage(client, shaky, monkeypatch):
 def test_a_defect_fails_the_round_once_instead_of_for_ever(context, monkeypatch):
     round_id = stored_round(context, "progressive", ["lanczos", "lanczos"])
     monkeypatch.setattr(excerpts, "render_engine", lambda *_: [].pop())
-    with pytest.raises(IndexError):
-        render.render_round(context, round_id)
+    for output_id in outputs_of(context, round_id):
+        with pytest.raises(IndexError):
+            render.render_output(context, output_id)
     assert round_of(context, round_id).status == "failed"
 
 
@@ -142,19 +144,18 @@ def test_without_a_database_grading_goes_on(shaky):
 def test_the_sweep_queues_what_nobody_works_on_and_leaves_the_rest(client, context, queue):
     lost, alive = submit(client), submit(client, "Show/two.mkv")
     round_id = stored_round(context, "progressive", ["lanczos", "lanczos"])
+    abandoned, _ = outputs_of(context, round_id)
     with context.sessions.begin() as session:
         for job in (lost, alive):
-            assert jobs.claim_next(session, "gpu", utcnow())
+            assert jobs.claim_next(session, "gpu0", 0, utcnow())
         session.execute(
             update(Job).where(Job.public_id == UUID(lost["id"])).values(heartbeat_at=STALE)
         )
-        assert rounds_repo.claim(session, round_id, STALE)
-        output = rounds_repo.get(session, round_id).clips[0].outputs[0]
-        assert rounds_repo.claim_output(session, output.id)
+        assert rounds_repo.claim_output(session, abandoned, "gpu0", STALE)
     queue.sent.clear()
     queue.empty = False
     recover.gpu(context, queue, utcnow() - timedelta(minutes=2))
-    assert queue.sent == [("render_round", round_id)]
+    assert queue.sent == [("render_output", abandoned)]
     assert [status_of(context, job["id"]) for job in (lost, alive)] == ["queued", "running"]
     assert {o.status for o in round_of(context, round_id).clips[0].outputs} == {"queued"}
 
@@ -169,14 +170,18 @@ def test_a_message_that_was_lost_is_sent_again_only_when_the_queue_is_empty(clie
     assert queue.sent == []
     queue.empty = True
     recover.gpu(context, queue, utcnow())
-    assert queue.sent == [("render_round", round_id), ("smoke",), ("next_job",)]
+    assert queue.sent == [
+        *(("render_output", output) for output in outputs_of(context, round_id)),
+        ("smoke",),
+        ("next_job", 0),
+    ]
 
 
 def test_recovery_is_tried_until_the_database_answers(client, shaky, queue, monkeypatch):
     monkeypatch.setattr(recover, "RETRY_S", 0.1)
     submit(client)
     with shaky.sessions.begin() as session:
-        assert jobs.claim_next(session, "gpu", STALE)
+        assert jobs.claim_next(session, "gpu0", 0, STALE)
     queue.sent.clear()
     shaky.sessions.for_seconds(1)
     stop = threading.Event()
@@ -188,7 +193,7 @@ def test_recovery_is_tried_until_the_database_answers(client, shaky, queue, monk
         time.sleep(0.05)
     stop.set()
     worker.join(20)
-    assert queue.sent == [("next_job",)]
+    assert queue.sent == [("next_job", 0)]
 
 
 def test_only_old_heartbeats_are_stale_and_none_of_this_worker_right_after_an_outage():
@@ -220,7 +225,7 @@ def test_running_work_renews_its_heartbeat(client, fake, monkeypatch):
 def test_a_smoke_test_that_lost_its_worker_can_be_started_again(client, context, queue):
     client.post("/api/system/smoke")
     with context.sessions.begin() as session:
-        assert state.claim_task(session, "smoke", STALE)
+        assert state.claim_task(session, "smoke", "gpu0", STALE)
     recover.gpu(context, queue, utcnow())
     assert client.get("/api/system/smoke").json()["status"] == "failed"
     assert client.post("/api/system/smoke").json()["status"] == "queued"
@@ -229,5 +234,8 @@ def test_a_smoke_test_that_lost_its_worker_can_be_started_again(client, context,
 def test_the_queue_says_whether_it_is_empty():
     dispatcher = CeleryDispatcher(make_celery("memory://"))
     assert dispatcher.is_empty(GPU_QUEUE)
-    dispatcher.next_job()
+    dispatcher.smoke()
     assert not dispatcher.is_empty(GPU_QUEUE)
+    assert dispatcher.is_empty("gpu2")
+    dispatcher.next_job(2)
+    assert not dispatcher.is_empty("gpu2")

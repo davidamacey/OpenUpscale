@@ -9,9 +9,10 @@ from uuid import UUID, uuid4
 import pytest
 from app.models import Job, Preview, utcnow
 from app.repositories import previews as repo
+from app.services import cards
 from app.services.previews import folder_of, video_path
 from app.worker import cleanup, excerpts, previews, recover, tasks, upscale
-from conftest import install, make_video, queue_videos
+from conftest import gpu, install, make_video, on_card, queue_videos
 from sqlalchemy import select, update
 from test_api_blind import all_scores, make_ready, new_round, set_statuses
 from test_worker_render import streams
@@ -163,6 +164,11 @@ def test_cancelling_stops_it_and_leaves_no_files(client, context, monkeypatch):
     assert client.post(f"/api/previews/{uuid4()}/cancel").status_code == 404
 
 
+def keep_busy(context) -> None:
+    with context.sessions.begin() as session:
+        cards.record(session, 0, gpu(), busy=True)
+
+
 def test_it_goes_before_the_next_video_and_says_what_it_waits_for(client, context, quick):
     job = queue_videos(client)[0]
     preview = ask(client).json()
@@ -175,7 +181,10 @@ def test_it_goes_before_the_next_video_and_says_what_it_waits_for(client, contex
                 heartbeat_at=utcnow(), frames_done=0, frames_total=6000, fps=10.0,
             )
         )  # fmt: skip
+    keep_busy(context)
     assert "about 10 min" in get(client, preview)["waits_for"]
+    on_card(context, 2)
+    assert get(client, preview)["waits_for"] is None, "another card is free"
     previews.run_waiting(context)
     assert get(client, preview)["status"] == "done"
     assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "running"
@@ -186,15 +195,15 @@ def test_a_worker_makes_previews_before_a_round(client, context, monkeypatch):
     monkeypatch.setattr(tasks, "context", lambda: context)
     monkeypatch.setattr(tasks, "_wake", lambda: None)
     monkeypatch.setattr(tasks.previews, "run_waiting", lambda _: order.append("previews"))
-    monkeypatch.setattr(tasks.render, "render_round", lambda *_: order.append("round"))
-    tasks.render_round(str(uuid4()))
+    monkeypatch.setattr(tasks.render, "render_output", lambda *_: order.append("round"))
+    tasks.render_output(str(uuid4()))
     assert order == ["previews", "round"]
 
 
 def test_an_interrupted_preview_is_made_again(client, context, queue, quick):
     preview = ask(client).json()
     with context.sessions.begin() as session:
-        assert repo.claim(session, UUID(preview["id"]), utcnow() - timedelta(hours=1))
+        assert repo.claim(session, UUID(preview["id"]), "gpu0", utcnow() - timedelta(hours=1))
     queue.sent.clear()
     recover.gpu(context, queue, utcnow())
     assert queue.sent == [("previews",)]
@@ -304,6 +313,7 @@ def test_waiting_for_a_round_says_nothing_about_it(client, context):
     install(context.settings, context.sessions, "anime")
     preview = ask(client, path="Show/two.mkv", start_s=2.5, seconds=3)
     round_ = new_round(client)
+    keep_busy(context)
     text = get(client, preview.json())["waits_for"]
     assert text == "It starts after the blind round that is being rendered."
     assert round_["name"] not in text

@@ -39,9 +39,10 @@ class GradeError(Exception):
 
 
 def send_waiting(context: Context, dispatcher: Dispatcher) -> None:
-    """Queue every round that waits for a grade. A task too many is harmless: each one claims its round."""
+    """Queue every round that waits for a grade, unless a version has to be made first: grading gives way to it. A
+    task too many is harmless: each one claims its round."""
     with context.sessions() as session:
-        waiting = grades.waiting_ids(session)
+        waiting = [] if rounds_repo.any_waiting(session) else grades.waiting_ids(session)
     for round_id in waiting:
         try:
             dispatcher.grade_round(round_id)
@@ -51,7 +52,7 @@ def send_waiting(context: Context, dispatcher: Dispatcher) -> None:
 
 
 def grade_round(context: Context, round_id: UUID) -> None:
-    if not stored(context, lambda s: grades.claim(s, round_id, utcnow())):
+    if not stored(context, lambda s: grades.claim(s, round_id, context.worker, utcnow())):
         return
     round_ = stored(context, lambda s: rounds_repo.get(s, round_id))
     lease = Lease(context, lambda s, now: grades.renew(s, round_.id, now))
@@ -81,7 +82,7 @@ def _close(context: Context, round_: Round, status: str, found: list[OutputGrade
 
 
 def _round_waits(context: Context) -> bool:
-    return tried(context, rounds_repo.any_rendering, otherwise=False)
+    return tried(context, rounds_repo.any_waiting, otherwise=False)
 
 
 def _baseline(context: Context, round_: Round, clip: Clip, folder: Path) -> Path:

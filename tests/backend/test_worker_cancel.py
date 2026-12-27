@@ -12,7 +12,8 @@ import pytest
 from app.models import Round, utcnow
 from app.repositories import rounds as repo
 from app.services.rounds import review_path
-from app.worker import cleanup, excerpts, lease, process, render
+from app.worker import cleanup, excerpts, lease, process
+from conftest import render_round
 from sqlalchemy import update
 from test_api_blind import assert_blind, make_ready, new_round, outputs, set_statuses
 from test_worker_render import stored_round
@@ -28,7 +29,7 @@ def test_cancelling_stops_the_engine_and_the_round_stays_cancelled(client, conte
         excerpts.must(ctx, ["sleep", "60"], "upscaling")
 
     monkeypatch.setattr(excerpts, "render_engine", engine)
-    worker = threading.Thread(target=render.render_round, args=(context, round_id))
+    worker = threading.Thread(target=render_round, args=(context, round_id))
     began = time.monotonic()
     worker.start()
     assert started.wait(30)
@@ -41,7 +42,7 @@ def test_cancelling_stops_the_engine_and_the_round_stays_cancelled(client, conte
     assert shown["status"] == "cancelled"
     assert {o["status"] for o in outputs(shown)} == {"cancelled"}
     # A task delivered late does nothing.
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     assert client.get(f"/api/rounds/{round_id}").json()["status"] == "cancelled"
 
 
@@ -73,7 +74,7 @@ def test_a_failed_round_says_why_without_naming_an_engine(
         excerpts.must(ctx, ["sh", "-c", f"echo '{printed}'; exit 1"], f"upscaling with {name}")
 
     monkeypatch.setattr(excerpts, "render_engine", engine)
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     answer = client.get(f"/api/rounds/{round_id}")
     assert answer.json()["status"] == "failed"
     assert reason in answer.json()["error"]

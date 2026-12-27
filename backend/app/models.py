@@ -22,6 +22,7 @@ from sqlalchemy import (
     false,
     func,
     text,
+    true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -68,6 +69,14 @@ class Leased:
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class Shared(Leased):
+    """Work that any of several workers may take. Its own worker takes it over at once after a restart, another
+    one only when the lease has run out (repositories/lease.py)."""
+
+    # Who took it last.
+    worker: Mapped[str | None] = mapped_column(String(32))
+
+
 def _trigrams(table: str, column: str) -> Index:
     """For search: finds a word anywhere in the text."""
     return Index(
@@ -78,7 +87,9 @@ def _trigrams(table: str, column: str) -> Index:
     )
 
 
-class Round(Public, Timed, Leased, Base):
+class Round(Public, Timed, Shared, Base):
+    """Its lease is that of the grade. While it is rendered each output has its own."""
+
     __tablename__ = "rounds"
     # The worker's sweep reads the rounds still rendering, and those waiting for a grade.
     __table_args__ = (
@@ -132,7 +143,7 @@ class Clip(Public, Base):
     )
 
 
-class Output(Public, Base):
+class Output(Public, Shared, Base):
     __tablename__ = "outputs"
     __table_args__ = (UniqueConstraint("clip_id", "label"),)
 
@@ -167,7 +178,7 @@ class Batch(Public, Timed, Base):
     label: Mapped[str] = mapped_column(Text)
 
 
-class Job(Public, Timed, Leased, Base):
+class Job(Public, Timed, Shared, Base):
     __tablename__ = "jobs"
     __table_args__ = (
         # The worker's sweep reads jobs by status.
@@ -223,8 +234,8 @@ class Job(Public, Timed, Leased, Base):
     position: Mapped[int] = mapped_column(default=0, server_default="0")
     batch_id: Mapped[int | None] = mapped_column(BigKey, ForeignKey("batches.id"))
     batch: Mapped[Batch | None] = relationship()
-    # Who took it last. Another worker's job is only taken over when its lease has run out.
-    worker: Mapped[str | None] = mapped_column(String(32))
+    # The only graphics card that may take it, by its number; NULL: any.
+    card: Mapped[int | None]
     stage: Mapped[str | None] = mapped_column(String(16))
     frames_done: Mapped[int | None]
     frames_total: Mapped[int | None]
@@ -234,7 +245,7 @@ class Job(Public, Timed, Leased, Base):
     output_bytes: Mapped[int | None] = mapped_column(BigInteger)
 
 
-class Preview(Public, Timed, Leased, Base):
+class Preview(Public, Timed, Shared, Base):
     """A few seconds of a video with some settings, to look at before the whole is made."""
 
     __tablename__ = "previews"
@@ -341,8 +352,8 @@ class Preset(Public, Base):
     output_settings: Mapped[dict] = mapped_column(JSON)
 
 
-class TaskRun(Keyed, Leased, Base):
-    """Latest run of a background action: GPU smoke test or library index."""
+class TaskRun(Keyed, Shared, Base):
+    """Latest run of a background action: GPU smoke test, library index or clean-up."""
 
     __tablename__ = "task_runs"
 
@@ -371,12 +382,20 @@ class ModelFile(Keyed, Leased, Base):
 
 
 class WorkerState(Keyed, Base):
-    """What the GPU worker last reported: the API container has no GPU."""
+    """What the worker of a graphics card last reported: the API container has no GPU. One worker, one card."""
 
     __tablename__ = "worker_state"
 
     name: Mapped[str] = mapped_column(String(32), unique=True)
-    gpus: Mapped[list] = mapped_column(JSON)
+    # The number that nvidia-smi gives the card on the host. Inside a container the only card is always 0.
+    card: Mapped[int]
+    # Of nvidia-smi: uuid, name and memory. NULL while the card has not answered.
+    gpu: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    # Set in the app: off takes nothing new.
+    enabled: Mapped[bool] = mapped_column(default=True, server_default=true())
+    busy: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Why it takes nothing now, for people.
+    hold: Mapped[str | None] = mapped_column(Text)
     # NULL until they have been tried.
     encoders: Mapped[list | None] = mapped_column(JSON(none_as_null=True))
     seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -393,5 +412,5 @@ class Preferences(Base):
     min_free_disk_gb: Mapped[int] = mapped_column(default=10, server_default="10")
     # The id of a built-in or saved preset; NULL: by media folder.
     default_preset: Mapped[str | None] = mapped_column(String(36))
-    # 0: not looked at.
-    min_free_gpu_mb: Mapped[int] = mapped_column(default=0, server_default="0")
+    # The largest model measured needs 3 GB, and 2 GB are left to the others on the card.
+    min_free_gpu_mb: Mapped[int] = mapped_column(default=5120, server_default="5120")

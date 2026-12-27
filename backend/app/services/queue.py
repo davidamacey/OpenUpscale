@@ -1,6 +1,6 @@
-"""The queue as a whole: its order comes from the database, and a message only wakes the worker.
+"""The queue as a whole: its order comes from the database, and a message only wakes the worker of a card.
 
-One wake-up runs one job. Whatever else waits for the card goes first: previews, rounds, grades, originals and the smoke
+One wake-up runs one job. Whatever else waits for a card goes first: previews, rounds, grades, originals and the smoke
 test each have a message of their own, and wake the queue when they are through.
 """
 
@@ -14,12 +14,11 @@ from sqlalchemy.orm import Session
 
 from app import schemas
 from app.config import Settings
-from app.models import Preferences
 from app.repositories import grades, previews, rounds, state
 from app.repositories import jobs as repo
-from app.services.dispatch import GPU_QUEUE, Dispatcher
+from app.services import cards
+from app.services.dispatch import Dispatcher
 from app.services.errors import Unavailable
-from app.services.options import GPU_WORKER
 
 LOG = logging.getLogger("openupscale.queue")
 PAUSED = "the queue is paused"
@@ -31,8 +30,8 @@ def free_disk_gb(settings: Settings) -> float:
     return round(shutil.disk_usage(settings.output_dir).free / 1e9, 1)
 
 
-def hold(session: Session, settings: Settings) -> str | None:
-    """Why no job starts now, for people; None when the next one can."""
+def blocked(session: Session, settings: Settings) -> str | None:
+    """Why no job starts on any card, for people."""
     wanted = state.preferences(session)
     if wanted.queue_paused:
         return PAUSED
@@ -42,30 +41,20 @@ def hold(session: Session, settings: Settings) -> str | None:
             f"waiting for space: {free:g} GB are free in the output folder, "
             f"and {wanted.min_free_disk_gb} GB are to stay free"
         )
-    return _low_memory(session, wanted)
+    return None
 
 
-def _low_memory(session: Session, wanted: Preferences) -> str | None:
-    """Other programs may use the card too. The worker sees one card, and reports it with its heartbeat."""
-    worker = state.worker(session, GPU_WORKER) if wanted.min_free_gpu_mb else None
-    if worker is None or not worker.gpus:
-        return None
-    card = worker.gpus[0]
-    free = card["memory_total_mb"] - card["memory_used_mb"]
-    if free >= wanted.min_free_gpu_mb:
-        return None
-    return (
-        f"waiting for the graphics card: {free / 1024:.1f} GB of its memory are free, "
-        f"and a job starts from {wanted.min_free_gpu_mb / 1024:g} GB"
-    )
+def hold(session: Session, settings: Settings) -> str | None:
+    """The same, or what is wrong with every card; None when the next job can start."""
+    return blocked(session, settings) or cards.hold(session)
 
 
 def goes_first(session: Session) -> bool:
-    """Something with a message of its own waits for the card."""
+    """Something with a message of its own waits for a card."""
     smoke = state.task_run(session, "smoke")
     return bool(
         previews.waiting_ids(session)
-        or rounds.waiting_ids(session)
+        or rounds.any_waiting(session)
         or rounds.waiting_originals(session)
         or grades.waiting_ids(session)
         or (smoke and smoke.status == "queued")
@@ -73,14 +62,20 @@ def goes_first(session: Session) -> bool:
 
 
 def wake(session: Session, dispatcher: Dispatcher) -> None:
-    """Without a broker the worker's sweep does this a little later."""
+    """Every card at once: each takes another job, and one that can take none does nothing. Without a broker the
+    workers' sweeps do this a little later."""
     if not repo.waiting(session):
         return
     try:
-        if dispatcher.is_empty(GPU_QUEUE):
-            dispatcher.next_job()
+        for card in cards.listing(session):
+            wake_card(dispatcher, card.index)
     except Unavailable:
         LOG.warning("the queue could not be woken; the worker's next sweep will")
+
+
+def wake_card(dispatcher: Dispatcher, card: int) -> None:
+    if dispatcher.is_empty(cards.worker_name(card)):
+        dispatcher.next_job(card)
 
 
 def _time_left(session: Session) -> int | None:
@@ -94,7 +89,8 @@ def _time_left(session: Session) -> int | None:
         if not known:
             return None
         total += number * sum(known, timedelta()) / len(known)
-    return round(total.total_seconds())
+    working = sum(cards.is_open(card) for card in cards.listing(session))
+    return round(total.total_seconds() / max(1, working))
 
 
 def report(session: Session, settings: Settings) -> schemas.Queue:

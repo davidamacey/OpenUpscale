@@ -787,6 +787,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/gpus/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch Gpu */
+        put: operations["switch_gpu_api_system_gpus__index__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/smoke": {
         parameters: {
             query?: never;
@@ -1154,14 +1171,47 @@ export interface components {
         };
         /** Gpu */
         Gpu: {
-            /** Index */
+            /** Busy */
+            busy: boolean;
+            /**
+             * Enabled
+             * @description off: it finishes its file and takes nothing new
+             */
+            enabled: boolean;
+            /**
+             * Hold
+             * @description why it takes nothing new now
+             */
+            hold: string | null;
+            /**
+             * Index
+             * @description its number on the host, as nvidia-smi gives it
+             */
             index: number;
-            /** Memory Total Mb */
+            /**
+             * Memory Total Mb
+             * @description 0 until it has answered
+             */
             memory_total_mb: number;
             /** Memory Used Mb */
             memory_used_mb: number;
             /** Name */
             name: string;
+            /**
+             * Online
+             * @description its worker runs
+             */
+            online: boolean;
+            /**
+             * Uuid
+             * @description null until it has answered
+             */
+            uuid: string | null;
+        };
+        /** GpuRequest */
+        GpuRequest: {
+            /** Enabled */
+            enabled: boolean;
         };
         /**
          * Grade
@@ -1253,6 +1303,11 @@ export interface components {
             /** @description what it was queued with */
             batch: components["schemas"]["BatchName"] | null;
             /**
+             * Card
+             * @description the only card that may take it; null: any
+             */
+            card: number | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -1295,6 +1350,11 @@ export interface components {
             preset: string | null;
             /** @description only while it runs */
             progress: components["schemas"]["JobProgress"] | null;
+            /**
+             * Runs On
+             * @description the card that works on it
+             */
+            runs_on: number | null;
             /** Source */
             source: string;
             /** Started At */
@@ -1304,6 +1364,11 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "running" | "done" | "failed" | "cancelled";
+            /**
+             * Waits For
+             * @description what is wrong with the card it waits for
+             */
+            waits_for: string | null;
         };
         /** JobPreviewRequest */
         JobPreviewRequest: {
@@ -1342,6 +1407,11 @@ export interface components {
         };
         /** JobRequest */
         JobRequest: {
+            /**
+             * Card
+             * @description the number of a card; null: any
+             */
+            card?: number | null;
             /**
              * On Existing
              * @description what to do when a finished file has the name already
@@ -1425,6 +1495,11 @@ export interface components {
             /** @description what it was queued with */
             batch: components["schemas"]["BatchName"] | null;
             /**
+             * Card
+             * @description the only card that may take it; null: any
+             */
+            card: number | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -1465,6 +1540,11 @@ export interface components {
             preset: string | null;
             /** @description only while it runs */
             progress: components["schemas"]["JobProgress"] | null;
+            /**
+             * Runs On
+             * @description the card that works on it
+             */
+            runs_on: number | null;
             /** Source */
             source: string;
             /** Started At */
@@ -1474,6 +1554,11 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "running" | "done" | "failed" | "cancelled";
+            /**
+             * Waits For
+             * @description what is wrong with the card it waits for
+             */
+            waits_for: string | null;
         };
         /** MediaEntry */
         MediaEntry: {
@@ -1808,7 +1893,7 @@ export interface components {
             min_free_disk_gb: number;
             /**
              * Min Free Gpu Mb
-             * @description 0: not looked at
+             * @description a card with less takes no work and is waited for
              */
             min_free_gpu_mb: number;
         };
@@ -2453,7 +2538,10 @@ export interface components {
             plex: "off" | "connected" | "error";
             /** Version */
             version: string;
-            /** Worker Online */
+            /**
+             * Worker Online
+             * @description of any card
+             */
             worker_online: boolean;
         };
         /**
@@ -6600,6 +6688,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["System"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    switch_gpu_api_system_gpus__index__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GpuRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gpu"];
                 };
             };
             /** @description Bad Request */

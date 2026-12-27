@@ -6,19 +6,21 @@ from app.models import utcnow
 from app.repositories import jobs as jobs_repo
 from app.repositories import state
 from app.worker import heartbeat, maintenance, recover
-from conftest import queue_videos
+from conftest import on_card, queue_videos
 
 
 def test_gpus_come_from_the_worker(client, context, monkeypatch):
     before = client.get("/api/system").json()
-    assert (before["worker_online"], before["gpus"]) == (False, [])
-    monkeypatch.setattr(heartbeat, "QUERY", ["echo", "0, NVIDIA RTX A6000, 12, 49140"])
-    heartbeat.beat(context)
+    assert [gpu["index"] for gpu in before["gpus"]] == [0]
+    monkeypatch.setattr(heartbeat, "QUERY", ["echo", "GPU-7, NVIDIA RTX A6000, 12, 49140"])
+    # Its own container calls every card 0: the number is that of the host.
+    heartbeat.beat(on_card(context, 2))
     after = client.get("/api/system").json()
     assert after["worker_online"] is True
-    assert after["gpus"] == [
-        {"index": 0, "name": "NVIDIA RTX A6000", "memory_used_mb": 12, "memory_total_mb": 49140}
-    ]
+    assert after["gpus"][1] == {
+        "index": 2, "uuid": "GPU-7", "name": "NVIDIA RTX A6000", "memory_used_mb": 12,
+        "memory_total_mb": 49140, "online": True, "enabled": True, "busy": False, "hold": None,
+    }  # fmt: skip
     assert {f["name"] for f in after["folders"]} == {
         "tv",
         "movies",
@@ -60,10 +62,10 @@ def test_restart_queues_interrupted_work_again(client, context, queue):
     job = queue_videos(client)[0]
     client.post("/api/system/smoke")
     with context.sessions.begin() as session:
-        assert jobs_repo.claim_next(session, "gpu", utcnow())
-        assert state.claim_task(session, "smoke", utcnow())
+        assert jobs_repo.claim_next(session, "gpu0", 0, utcnow())
+        assert state.claim_task(session, "smoke", "gpu0", utcnow())
     queue.sent.clear()
     recover.gpu(context, queue, utcnow())
-    assert queue.sent == [("next_job",)]
+    assert queue.sent == [("next_job", 0)]
     assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "queued"
     assert client.get("/api/system/smoke").json()["status"] == "failed"

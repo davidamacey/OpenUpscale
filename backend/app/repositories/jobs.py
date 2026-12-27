@@ -5,10 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, and_, func, or_, select, tuple_, update
+from sqlalchemy import Select, func, or_, select, tuple_, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Job
+from app.repositories.lease import Gone
 from app.repositories.text import has, words
 
 LIVE = ("queued", "running")
@@ -80,9 +81,9 @@ def waiting(session: Session) -> int:
     return session.scalar(select(func.count()).select_from(Job).where(Job.status == "queued"))
 
 
-def running(session: Session) -> Job | None:
-    """The job that has run longest. Index: ix_jobs_status_id."""
-    return session.scalar(select(Job).where(Job.status == "running").order_by(Job.id).limit(1))
+def running(session: Session) -> list[Job]:
+    """At most one for each card. Index: ix_jobs_status_id."""
+    return list(session.scalars(select(Job).where(Job.status == "running").order_by(Job.id)))
 
 
 def any_live_with(session: Session, engine: str) -> bool:
@@ -113,16 +114,17 @@ def first_position(session: Session) -> int:
     return session.scalar(query) or 0
 
 
-def claim_next_query() -> Select:
+def claim_next_query(card: int) -> Select:
     """Two workers never wait for each other and never take the same row.
     https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE"""
-    query = select(Job).where(Job.status == "queued").order_by(Job.position, Job.id)
+    query = select(Job).where(Job.status == "queued", or_(Job.card.is_(None), Job.card == card))
+    query = query.order_by(Job.position, Job.id)
     return query.limit(1).with_for_update(skip_locked=True)
 
 
-def claim_next(session: Session, worker: str, now: datetime) -> UUID | None:
-    """The first job that waits, now this worker's. Index: ix_jobs_waiting."""
-    job = session.scalar(claim_next_query())
+def claim_next(session: Session, worker: str, card: int, now: datetime) -> UUID | None:
+    """The first job that waits for this card or for any, now this worker's. Index: ix_jobs_waiting."""
+    job = session.scalar(claim_next_query(card))
     if job is None:
         return None
     job.status, job.worker = "running", worker
@@ -146,20 +148,11 @@ def set_progress(session: Session, public_id: UUID, **values: str | float | None
     session.execute(update(Job).where(Job.public_id == public_id).values(**values))
 
 
-def requeue_stale(session: Session, worker: str, stale_before: datetime, expired: datetime) -> None:
-    """Queue again what nobody works on any more: this worker's own by stale_before, and another's only when its
-    lease has run out. Index: ix_jobs_status_id."""
-    own = or_(Job.worker.is_(None), Job.worker == worker)
+def requeue_stale(session: Session, gone: Gone) -> None:
+    """Index: ix_jobs_status_id."""
     session.execute(
         update(Job)
-        .where(
-            Job.status == "running",
-            or_(
-                Job.heartbeat_at.is_(None),
-                and_(own, Job.heartbeat_at < stale_before),
-                Job.heartbeat_at < expired,
-            ),
-        )
+        .where(Job.status == "running", gone.matches(Job))
         .values(status="queued", heartbeat_at=None, **NOT_STARTED)
         .execution_options(synchronize_session=False)
     )

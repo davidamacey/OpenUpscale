@@ -1,4 +1,4 @@
-"""Queries on profiles, background task runs and the GPU worker's report."""
+"""Queries on profiles, background task runs and what the workers of the cards report."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from app.models import Preferences, Profile, Round, TaskRun, WorkerState
+from app.repositories.lease import Gone
 
 
 def ping(session: Session) -> None:
@@ -30,11 +31,16 @@ def profiles(session: Session) -> list:
     return list(session.execute(query))
 
 
+def _insert(session: Session, table: type) -> postgresql.Insert | sqlite.Insert:
+    """An insert that can become an update."""
+    dialect = sqlite if session.get_bind().dialect.name == "sqlite" else postgresql
+    return dialect.insert(table)
+
+
 def save_profile(session: Session, source_kind: str, engine: str, round_key: int | None) -> None:
     """One statement, so two first saves at once both succeed. Index: uq_profiles_source_kind."""
     chosen = {"engine": engine, "round_id": round_key}
-    dialect = sqlite if session.get_bind().dialect.name == "sqlite" else postgresql
-    query = dialect.insert(Profile).values(source_kind=source_kind, **chosen)
+    query = _insert(session, Profile).values(source_kind=source_kind, **chosen)
     session.execute(query.on_conflict_do_update(index_elements=[Profile.source_kind], set_=chosen))
 
 
@@ -50,12 +56,12 @@ def add_task_run(session: Session, run: TaskRun) -> None:
     session.add(run)
 
 
-def claim_task(session: Session, kind: str, now: datetime) -> bool:
+def claim_task(session: Session, kind: str, worker: str, now: datetime) -> bool:
     """Index: uq_task_runs_kind."""
     result = session.execute(
         update(TaskRun)
         .where(TaskRun.kind == kind, TaskRun.status == "queued")
-        .values(status="running", heartbeat_at=now)
+        .values(status="running", worker=worker, heartbeat_at=now)
     )
     return result.rowcount == 1
 
@@ -82,31 +88,42 @@ def update_task(session: Session, kind: str, **values: str | datetime | None) ->
     session.execute(update(TaskRun).where(TaskRun.kind == kind).values(**values))
 
 
-def fail_stale_task(session: Session, kind: str, stale_before: datetime, log: str) -> None:
+def fail_stale_task(session: Session, kind: str, gone: Gone, log: str) -> None:
     """Index: uq_task_runs_kind."""
     session.execute(
         update(TaskRun)
-        .where(
-            TaskRun.kind == kind,
-            TaskRun.status == "running",
-            or_(TaskRun.heartbeat_at.is_(None), TaskRun.heartbeat_at < stale_before),
-        )
+        .where(TaskRun.kind == kind, TaskRun.status == "running", gone.matches(TaskRun))
         .values(status="failed", log=log, heartbeat_at=None)
     )
 
 
-def worker(session: Session, name: str) -> WorkerState | None:
+def workers(session: Session) -> list[WorkerState]:
+    """One for each graphics card that has ever had one: a handful, so read whole."""
+    query = select(WorkerState).order_by(WorkerState.card, WorkerState.id)
+    return list(session.scalars(query.execution_options(populate_existing=True)))
+
+
+def worker(session: Session, name: str, *, lock: bool = False) -> WorkerState | None:
     """Index: uq_worker_state_name."""
-    return session.scalar(select(WorkerState).where(WorkerState.name == name))
+    query = select(WorkerState).where(WorkerState.name == name)
+    if lock:
+        query = query.with_for_update()
+    return session.scalar(query.execution_options(populate_existing=True))
 
 
-def save_worker(session: Session, name: str, gpus: list, seen_at: datetime) -> None:
-    row = worker(session, name)
-    if row is None:
-        row = WorkerState(name=name)
-        session.add(row)
-    row.gpus = gpus
-    row.seen_at = seen_at
+def save_worker(
+    session: Session, name: str, card: int, gpu: dict | None, seen_at: datetime
+) -> WorkerState:
+    """The row stays locked. One statement, so the heartbeat and a task may both be the first. A card that does not
+    answer keeps what it said last. Index: uq_worker_state_name."""
+    seen = {"card": card, "seen_at": seen_at} | ({"gpu": gpu} if gpu else {})
+    query = _insert(session, WorkerState).values(name=name, **seen)
+    session.execute(query.on_conflict_do_update(index_elements=[WorkerState.name], set_=seen))
+    return session.scalars(
+        select(WorkerState)
+        .where(WorkerState.name == name)
+        .execution_options(populate_existing=True)
+    ).one()
 
 
 def save_encoders(session: Session, name: str, encoders: list) -> None:

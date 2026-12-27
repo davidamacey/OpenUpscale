@@ -95,6 +95,30 @@ x-data:
     target: /engines
     bind: {create_host_path: false}
 
+x-worker: &worker
+  <<: *app
+  image: openupscale-worker:local
+  environment: &worker-env
+    <<: *env
+    WORKER_ROLE: gpu
+    NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+  secrets: [db_password]
+  # Raw frames for the quality score and the libraries' caches; it counts as memory.
+  tmpfs: ["/tmp:exec,size=4g"]
+  volumes: [*media-tv, *media-movies, *media-home, *media-pictures, *output, *work, *models-ro, *engines]
+  stop_grace_period: 30s
+  healthcheck:
+    test: ["CMD-SHELL", "celery -A app.worker.tasks inspect ping -t 10 -d gpu$$WORKER_GPU@$$HOSTNAME"]
+    interval: 60s
+    timeout: 30s
+    retries: 3
+    start_period: 60s
+  depends_on:
+    api:
+      condition: service_healthy
+  mem_limit: ${WORKER_MEM_LIMIT:-24g}
+  pids_limit: 4096
+
 services:
   postgres:
     <<: *service
@@ -206,21 +230,21 @@ services:
     mem_limit: 2g
     pids_limit: 512
 
-  # The only service with a GPU. One task at a time.
+  # One worker for each graphics card, with one task at a time. Each takes from the queue of all cards and from its
+  # own. A card is named by its number on the host; inside its container it is always 0. Only the first has to be
+  # there: the others start when .env names their card.
   worker:
-    <<: *app
-    image: openupscale-worker:local
+    <<: *worker
     build:
       context: .
       dockerfile: backend/worker.Dockerfile
+    command:
+      ["celery", "-A", "app.worker.tasks", "worker", "-Q", "gpu,gpu${WORKER_GPU:-0}", "--pool=threads",
+       "--concurrency=1", "--hostname=gpu${WORKER_GPU:-0}@%h"]
     environment:
-      <<: *env
-      WORKER_ROLE: gpu
-      NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
-    secrets: [db_password]
-    # Raw frames for the quality score and the libraries' caches; it counts as memory.
-    tmpfs: ["/tmp:exec,size=4g"]
-    volumes: [*media-tv, *media-movies, *media-home, *media-pictures, *output, *work, *models-ro, *engines]
+      <<: *worker-env
+      WORKER_GPU: ${WORKER_GPU:-0}
+    # https://docs.docker.com/compose/how-tos/gpu-support/
     deploy:
       resources:
         reservations:
@@ -228,18 +252,44 @@ services:
             - driver: nvidia
               device_ids: ["${WORKER_GPU:-0}"]
               capabilities: [gpu]
-    stop_grace_period: 30s
-    healthcheck:
-      test: ["CMD-SHELL", "celery -A app.worker.tasks inspect ping -t 10 -d gpu@$$HOSTNAME"]
-      interval: 60s
-      timeout: 30s
-      retries: 3
-      start_period: 60s
-    depends_on:
-      api:
-        condition: service_healthy
-    mem_limit: ${WORKER_MEM_LIMIT:-24g}
-    pids_limit: 4096
+
+  worker-2:
+    <<: *worker
+    pull_policy: never # the image that `worker` builds
+    command:
+      ["celery", "-A", "app.worker.tasks", "worker", "-Q", "gpu,gpu${WORKER_GPU_2:-}", "--pool=threads",
+       "--concurrency=1", "--hostname=gpu${WORKER_GPU_2:-}@%h"]
+    environment:
+      <<: *worker-env
+      WORKER_GPU: ${WORKER_GPU_2:-}
+    deploy:
+      # 1 when the card is set, otherwise 0.
+      replicas: 0${WORKER_GPU_2:+1}
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${WORKER_GPU_2:-}"]
+              capabilities: [gpu]
+
+  worker-3:
+    <<: *worker
+    pull_policy: never # the image that `worker` builds
+    command:
+      ["celery", "-A", "app.worker.tasks", "worker", "-Q", "gpu,gpu${WORKER_GPU_3:-}", "--pool=threads",
+       "--concurrency=1", "--hostname=gpu${WORKER_GPU_3:-}@%h"]
+    environment:
+      <<: *worker-env
+      WORKER_GPU: ${WORKER_GPU_3:-}
+    deploy:
+      # 1 when the card is set, otherwise 0.
+      replicas: 0${WORKER_GPU_3:+1}
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${WORKER_GPU_3:-}"]
+              capabilities: [gpu]
 
   # The only service that may write the model store. It also indexes the media folders for search, which reads
   # their files' headers.

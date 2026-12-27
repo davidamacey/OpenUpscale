@@ -67,7 +67,7 @@ def assert_blind(response) -> None:
 
 def test_no_engine_reaches_the_browser_before_scores(client, context, queue):
     created = new_round(client)
-    assert queue.sent == [("render_round", UUID(created["id"]))]
+    assert queue.sent == [("render_output", UUID(output["id"])) for output in outputs(created)]
     for output in outputs(created):
         assert output["engine"] is None
 

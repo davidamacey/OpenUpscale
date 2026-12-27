@@ -13,6 +13,7 @@ export const api = {
   signOut: () => http.delete<void>('/session'),
   options: () => get<T.Options>('/options'),
   system: () => get<T.System>('/system'),
+  switchGpu: (index: number, enabled: boolean) => put<T.Gpu>(`/system/gpus/${index}`, { enabled }),
   smoke: () => get<T.Task>('/system/smoke'),
   startSmoke: () => post<T.Task>('/system/smoke'),
   engines: () => get<T.Engine[]>('/engines'),

@@ -23,6 +23,7 @@ from app.worker.lease import closed_on_error, stored, tried
 
 LOG = logging.getLogger("openupscale.library")
 KIND = "index"
+WORKER = "download"
 READ_AT_ONCE = 4
 BATCH = 40
 KNOWN_PAGE = 1000
@@ -33,7 +34,7 @@ MADE = re.compile(r"^(.+)\.\d+p(?:\.[^.]+){0,3}\.(?:mkv|mp4)$")
 
 
 def index(context: Context) -> None:
-    if not stored(context, lambda s: state.claim_task(s, KIND, utcnow())):
+    if not stored(context, lambda s: state.claim_task(s, KIND, WORKER, utcnow())):
         return
 
     def progress(count: int) -> None:

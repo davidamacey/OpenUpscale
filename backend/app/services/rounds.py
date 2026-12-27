@@ -67,7 +67,8 @@ def create(
     repo.add(session, round_)
     session.commit()
     try:
-        dispatcher.render_round(round_.public_id)
+        for output in (output for clip in round_.clips for output in clip.outputs):
+            dispatcher.render_output(output.public_id)
     except Unavailable:
         round_.status, round_.error = "failed", "the job queue was not reachable"
         session.commit()

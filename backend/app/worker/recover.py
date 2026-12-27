@@ -2,7 +2,7 @@
 
 Left behind by a worker that was stopped, a database that was away for long, or an API that stopped between
 storing work and sending it. A task delivered twice is harmless: each one claims its row before working.
-There is one GPU worker and one download worker, and each sweeps its own work.
+Each worker takes back its own work at once, and that of another only when its lease has run out.
 """
 
 from __future__ import annotations
@@ -16,16 +16,18 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.models import utcnow
 from app.repositories import grades, jobs, previews, rounds, state
+from app.repositories.lease import Gone
+from app.services import queue
 from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, Dispatcher
 from app.services.errors import Unavailable
-from app.services.options import GPU_WORKER
-from app.worker import cleanup, model_files
+from app.worker import cleanup, library, model_files
 from app.worker.context import Context
 from app.worker.lease import EXPIRES_AFTER
 
 LOG = logging.getLogger("openupscale.recover")
 INTERRUPTED = "the worker was restarted, start it again"
 EVERY_S = 30
+CLEAN = "clean"
 RETRY_S = 5
 CLEAN_EVERY = timedelta(hours=1)
 INDEX_EVERY = timedelta(hours=1)
@@ -35,23 +37,26 @@ GRACE = timedelta(minutes=1)
 Sweep = Callable[[Context, Dispatcher, datetime], None]
 
 
+def gone(worker: str, stale_before: datetime) -> Gone:
+    return Gone(worker, stale_before, min(stale_before, utcnow() - EXPIRES_AFTER))
+
+
 def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> None:
+    lost = gone(context.worker, stale_before)
     with context.sessions.begin() as session:
-        jobs.requeue_stale(
-            session, GPU_WORKER, stale_before, min(stale_before, utcnow() - EXPIRES_AFTER)
-        )
-        previews.requeue_stale(session, stale_before)
-        found_rounds = rounds.requeue_stale(session, stale_before)
-        found_grades = grades.requeue_stale(session, stale_before)
-        state.fail_stale_task(session, "smoke", stale_before, INTERRUPTED)
+        jobs.requeue_stale(session, lost)
+        previews.requeue_stale(session, lost)
+        found_outputs = rounds.requeue_stale(session, lost)
+        found_grades = grades.requeue_stale(session, lost)
+        for kind in ("smoke", CLEAN):
+            state.fail_stale_task(session, kind, lost, INTERRUPTED)
     found_originals = []
-    smoke = job = preview = False
+    smoke = preview = False
     if dispatcher.is_empty(GPU_QUEUE):
         # Whatever is still marked as queued was never sent, or its message was lost.
         with context.sessions() as session:
             found_originals = rounds.waiting_originals(session)
-            found_rounds = rounds.waiting_ids(session)
-            job = jobs.waiting(session) > 0
+            found_outputs = rounds.waiting_outputs(session)
             preview = bool(previews.waiting_ids(session))
             found_grades = grades.waiting_ids(session)
             smoke = _is_queued(session, "smoke")
@@ -60,19 +65,32 @@ def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> Non
         dispatcher.previews()
     for round_id in found_originals:
         dispatcher.make_originals(round_id)
-    for round_id in found_rounds:
-        dispatcher.render_round(round_id)
+    for output_id in found_outputs:
+        dispatcher.render_output(output_id)
     for round_id in found_grades:
         dispatcher.grade_round(round_id)
     if smoke:
         dispatcher.smoke()
+    with context.sessions() as session:
+        job = jobs.waiting(session) > 0
     if job:
-        dispatcher.next_job()
+        queue.wake_card(dispatcher, context.card)
+
+
+def clean_if_due(context: Context, now: datetime) -> None:
+    """Once an hour, by one of the workers."""
+    with context.sessions.begin() as session:
+        state.queue_if_due(session, CLEAN, now - CLEAN_EVERY)
+        mine = state.claim_task(session, CLEAN, context.worker, now)
+    if mine:
+        cleanup.clean(context, now)
+        with context.sessions.begin() as session:
+            state.update_task(session, CLEAN, status="done", heartbeat_at=now)
 
 
 def downloader(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> None:
     with context.sessions.begin() as session:
-        state.fail_stale_task(session, "index", stale_before, INTERRUPTED)
+        state.fail_stale_task(session, "index", gone(library.WORKER, stale_before), INTERRUPTED)
         state.queue_if_due(session, "index", utcnow() - INDEX_EVERY)
         index = _is_queued(session, "index")
     files = model_files.look(context, stale_before)
@@ -103,15 +121,14 @@ def run(
     context: Context, dispatcher: Dispatcher, sweep: Sweep, started: datetime, stop: threading.Event
 ) -> None:
     """Sweep until stopped. The first pass is tried until the database and the queue answer."""
-    failed = cleaned = None
+    failed = None
     while not stop.is_set():
         now = utcnow()
         pause = EVERY_S
         try:
             sweep(context, dispatcher, stale_before(now, started, failed))
-            if sweep is gpu and (cleaned is None or now - cleaned > CLEAN_EVERY):
-                cleanup.clean(context, now)
-                cleaned = now
+            if sweep is gpu:
+                clean_if_due(context, now)
         except (SQLAlchemyError, Unavailable, OSError):
             LOG.exception("unfinished work could not be looked up, trying again")
             failed = utcnow()

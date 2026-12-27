@@ -36,5 +36,5 @@ COPY backend/alembic.ini /app/backend/
 COPY backend/app /app/backend/app
 WORKDIR /app/backend
 USER 1000:1000
+# The command is in docker-compose.yml: it names the card.
 ENTRYPOINT []
-CMD ["celery", "-A", "app.worker.tasks", "worker", "-Q", "gpu", "--pool=threads", "--concurrency=1", "--hostname=gpu@%h"]

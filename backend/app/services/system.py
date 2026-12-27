@@ -4,23 +4,18 @@ from __future__ import annotations
 
 import os
 import shutil
-from datetime import timedelta
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import schemas
 from app.config import Settings
-from app.models import TaskRun, utcnow
+from app.models import TaskRun
 from app.repositories import state
-from app.services import media, weights
+from app.services import cards, media, weights
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, Unavailable
-from app.services.options import GPU_WORKER
 from app.services.plex import Status
-from app.services.wire import aware
-
-ONLINE_WITHIN = timedelta(seconds=60)
 
 
 def check_database(session: Session) -> None:
@@ -28,8 +23,6 @@ def check_database(session: Session) -> None:
 
 
 def report(session: Session, settings: Settings, plex: Status) -> schemas.System:
-    worker = state.worker(session, GPU_WORKER)
-    online = worker is not None and utcnow() - aware(worker.seen_at) < ONLINE_WITHIN
     paths = {
         **settings.media_roots(),
         "output": settings.output_dir,
@@ -47,12 +40,12 @@ def report(session: Session, settings: Settings, plex: Status) -> schemas.System
         for name, path in paths.items()
         if path.is_dir()
     ]
-    gpus = [schemas.Gpu(**gpu) for gpu in worker.gpus] if online else []
+    gpus = cards.listing(session)
     return schemas.System(
         version=(settings.repo_root / "VERSION").read_text().strip(),
         gpus=gpus,
         folders=folders,
-        worker_online=online,
+        worker_online=any(gpu.online for gpu in gpus),
         plex=plex,
         grading=weights.grading(session, settings),
     )

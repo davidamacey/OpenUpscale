@@ -6,7 +6,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from app.models import Job, WorkerState, utcnow
+from app.models import Job, utcnow
 from app.repositories import jobs as repo
 from app.repositories import state
 from app.services import media
@@ -56,7 +56,7 @@ def test_the_order_is_the_oldest_first_and_a_job_can_go_to_the_top(client, fake)
 
 
 def test_two_workers_skip_what_the_other_has_locked():
-    query = str(repo.claim_next_query().compile(dialect=postgresql.dialect()))
+    query = str(repo.claim_next_query(0).compile(dialect=postgresql.dialect()))
     assert query.endswith("FOR UPDATE SKIP LOCKED")
 
 
@@ -71,32 +71,18 @@ def test_pausing_keeps_the_next_job_and_survives_a_restart(client, fake, queue):
     assert shown(client, job)["status"] == "queued"
     queue.sent.clear()
     assert client.put("/api/queue", json={"paused": False}).json()["hold"] is None
-    assert queue.sent == [("next_job",)]
+    assert queue.sent == [("next_job", 0)]
     assert upscale.run_next(context) is True
 
 
-def test_a_job_waits_for_space_and_for_memory_of_the_card(client, fake, monkeypatch):
+def test_a_job_waits_for_space(client, fake):
     context, _ = fake
     queue_videos(client)
     prefer(context, min_free_disk_gb=10**9)
     assert "waiting for space" in client.get("/api/queue").json()["hold"]
     assert upscale.run_next(context) is False
-    prefer(context, min_free_disk_gb=0, min_free_gpu_mb=4096)
-    card = {"index": 0, "name": "x", "memory_total_mb": 24000}
-    used = [23000]
-
-    def beat(_context) -> None:
-        gpus = [{**card, "memory_used_mb": used[0]}]
-        with context.sessions.begin() as session:
-            state.save_worker(session, "gpu", gpus, utcnow())
-
-    monkeypatch.setattr(upscale.heartbeat, "beat", beat)
-    assert upscale.run_next(context) is False
-    assert "1.0 GB of its memory are free" in client.get("/api/queue").json()["hold"]
-    used[0] = 100
+    prefer(context, min_free_disk_gb=0)
     assert upscale.run_next(context) is True
-    with context.sessions() as session:
-        assert session.query(WorkerState).count() == 1
 
 
 def test_a_round_that_waits_goes_before_the_jobs(client, fake):
@@ -113,7 +99,7 @@ def test_a_batch_is_counted_and_cancelled_as_one(client, context):
     assert (batch["label"], batch["queued"], answer["already"]) == ("tv/Show", 2, 0)
     other = client.post("/api/jobs", json=job_body("Show/one.mkv", height=720)).json()["batch"]
     with context.sessions.begin() as session:
-        repo.claim_next(session, "gpu", utcnow())
+        repo.claim_next(session, "gpu0", 0, utcnow())
     listed = client.get("/api/batches", params={"active": True}).json()["items"]
     assert [(b["label"], b["queued"], b["running"]) for b in listed] == [
         ("tv/Show/one.mkv", 1, 0),
@@ -145,7 +131,7 @@ def test_a_failed_job_is_tried_again_with_its_settings(client, fake, queue):
         "",
         None,
     )
-    assert queue.sent == [("next_job",)]
+    assert queue.sent == [("next_job", 0)]
     upscale.run_next(context)
     done = shown(client, job)
     assert (done["status"], done["output_settings"]["quality"]) == ("done", "best")
@@ -156,7 +142,7 @@ def test_a_failed_job_is_tried_again_with_its_settings(client, fake, queue):
 def test_a_cancelled_job_is_tried_again_once_the_worker_has_let_go(client, context):
     (job,) = queue_videos(client)
     with context.sessions.begin() as session:
-        repo.claim_next(session, "gpu", utcnow())
+        repo.claim_next(session, "gpu0", 0, utcnow())
     client.post(f"/api/jobs/{job['id']}/cancel")
     refused = client.post(f"/api/jobs/{job['id']}/retry")
     assert (refused.status_code, "still being stopped" in refused.json()["detail"]) == (409, True)
@@ -176,8 +162,8 @@ def test_trying_again_is_refused_while_another_job_makes_the_file(client):
 def test_a_restart_queues_only_what_is_its_own_or_long_abandoned(client, context, queue):
     mine, others = queue_videos(client, "Show")
     with context.sessions.begin() as session:
-        repo.claim_next(session, "gpu", utcnow())
-        repo.claim_next(session, "gpu-2", utcnow())
+        repo.claim_next(session, "gpu0", 0, utcnow())
+        repo.claim_next(session, "gpu2", 2, utcnow())
     recover.gpu(context, queue, utcnow() + timedelta(seconds=1))
     assert [shown(client, job)["status"] for job in (mine, others)] == ["queued", "running"]
     change(context, others, heartbeat_at=utcnow() - timedelta(minutes=3))

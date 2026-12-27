@@ -116,7 +116,7 @@ EOF
 
 The web app, after ./setup-openupscale.sh --web. start runs it in the background, stop keeps its data,
 status lists the services, logs shows the last 200 lines. Services: postgres, redis, api, worker, downloader,
-frontend. Then open http://127.0.0.1:5480 (APP_PORT in .env).
+frontend, and worker-2 and worker-3 for more cards. Then open http://127.0.0.1:5480 (APP_PORT in .env).
 EOF
             ;;
         *) die "no help for $1 (try ./openupscale.sh help)" ;;

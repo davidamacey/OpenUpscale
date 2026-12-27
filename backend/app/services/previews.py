@@ -19,7 +19,7 @@ from app.models import Preview, PreviewOutput
 from app.repositories import jobs as jobs_repo
 from app.repositories import previews as repo
 from app.repositories import rounds
-from app.services import engines, jobs, media, options, presets, probe
+from app.services import cards, engines, jobs, media, options, presets, probe
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, Invalid, NotFound, Unavailable
 from app.services.wire import aware
@@ -224,12 +224,13 @@ def queue(
 
 
 def _waits_for(session: Session, preview: Preview) -> str | None:
-    """What the card is doing meanwhile. Of a round only that there is one."""
-    if preview.status != "queued":
+    """What the cards are doing meanwhile. Of a round only that there is one."""
+    if preview.status != "queued" or cards.any_idle(session):
         return None
-    if job := jobs_repo.running(session):
-        progress = jobs.progress(job)
-        left = progress.left_s if progress else None
+    if running := jobs_repo.running(session):
+        known = [found.left_s for job in running if (found := jobs.progress(job))]
+        # The first card that is free takes it.
+        left = None if None in known else min(known)
         about = f", in about {max(1, round(left / 60))} min" if left is not None else ""
         return f"It starts after the video that is being upscaled{about}."
     if rounds.any_rendering(session):

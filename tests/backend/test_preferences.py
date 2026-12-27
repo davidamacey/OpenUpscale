@@ -7,7 +7,7 @@ from app.config import load_settings
 from pydantic import ValidationError
 from test_presets import OWN
 
-FIRST = {"default_preset": None, "min_free_disk_gb": 0, "min_free_gpu_mb": 0}
+FIRST = {"default_preset": None, "min_free_disk_gb": 0, "min_free_gpu_mb": 5120}
 
 
 def test_preferences_are_kept_and_wake_the_queue(client, queue):
@@ -17,7 +17,7 @@ def test_preferences_are_kept_and_wake_the_queue(client, queue):
     chosen = {"default_preset": "film", "min_free_disk_gb": 50, "min_free_gpu_mb": 4096}
     assert client.put("/api/preferences", json=chosen).json() == chosen
     assert client.get("/api/preferences").json() == chosen
-    assert queue.sent == [("next_job",)]
+    assert queue.sent == [("next_job", 0)]
     # The pause is of the queue, and saving the rest leaves it alone.
     client.put("/api/queue", json={"paused": True})
     client.put("/api/preferences", json=FIRST)
@@ -29,6 +29,7 @@ def test_preferences_are_kept_and_wake_the_queue(client, queue):
     [
         ({"min_free_disk_gb": -1}, 422),
         ({"min_free_gpu_mb": 10**7}, 422),
+        ({"min_free_gpu_mb": 0}, 422),
         ({"default_preset": "nonsense"}, 404),
     ],
 )

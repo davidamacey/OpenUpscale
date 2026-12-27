@@ -5,21 +5,22 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, or_, select, update
+from sqlalchemy import Select, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Clip, Output, OutputGrade, Round
+from app.repositories.lease import Gone
 
 # Newest outputs first; far more than one person will judge.
 MAX_JUDGED = 20_000
 
 
-def claim(session: Session, public_id: UUID, now: datetime) -> bool:
+def claim(session: Session, public_id: UUID, worker: str, now: datetime) -> bool:
     """Compare-and-set, so a task delivered twice grades once. Index: uq_rounds_public_id."""
     result = session.execute(
         update(Round)
         .where(Round.public_id == public_id, Round.grade_status == "queued")
-        .values(grade_status="running", heartbeat_at=now)
+        .values(grade_status="running", worker=worker, heartbeat_at=now)
     )
     return result.rowcount == 1
 
@@ -51,14 +52,11 @@ def waiting_ids(session: Session) -> list[UUID]:
     return list(session.scalars(query))
 
 
-def requeue_stale(session: Session, stale_before: datetime) -> list[UUID]:
+def requeue_stale(session: Session, gone: Gone) -> list[UUID]:
     """Queue again what nobody works on any more. Index: ix_rounds_grade_status_id."""
     query = (
         update(Round)
-        .where(
-            Round.grade_status == "running",
-            or_(Round.heartbeat_at.is_(None), Round.heartbeat_at < stale_before),
-        )
+        .where(Round.grade_status == "running", gone.matches(Round))
         .values(grade_status="queued", heartbeat_at=None)
         .returning(Round.public_id)
         .execution_options(synchronize_session=False)

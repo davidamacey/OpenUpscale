@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { systemStore } from '#lib/stores/system.svelte.js';
 import SettingsPage from '../routes/settings/+page.svelte';
-import { answer, changes, SYSTEM } from './server';
+import { answer, changes, gpu, SYSTEM } from './server';
 
 beforeEach(() => {
   systemStore.data = SYSTEM;
@@ -24,6 +24,24 @@ describe('the Settings page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     const sent = { default_preset: 'film', min_free_disk_gb: 50, min_free_gpu_mb: 4096 };
     expect(changes).toEqual([['PUT /preferences', sent]]);
+  });
+
+  it('says what each card does, and switches one off', async () => {
+    const full = gpu(2, { hold: 'waiting for memory on card 2: 1 GB are free' });
+    let first = gpu(0, { busy: true });
+    answer('GET /system', () => ({ ...SYSTEM, gpus: [first, full, gpu(3, { online: false })] }));
+    answer('PUT /system/gpus/0', () => (first = gpu(0, { busy: true, enabled: false })));
+    await systemStore.load();
+    render(SettingsPage);
+    expect(screen.getByText('Working')).toBeVisible();
+    expect(screen.getByText('waiting for memory on card 2: 1 GB are free')).toBeVisible();
+    expect(screen.getByText('Not running')).toBeVisible();
+    const use = screen.getByRole('checkbox', { name: /Use card 0/ });
+    expect(use).toBeChecked();
+    await userEvent.click(use);
+    expect(changes).toEqual([['PUT /system/gpus/0', { enabled: false }]]);
+    await waitFor(() => expect(screen.getByText('Finishing its work')).toBeVisible());
+    expect(use).not.toBeChecked();
   });
 
   it('names the version, and copies a report without folders', async () => {

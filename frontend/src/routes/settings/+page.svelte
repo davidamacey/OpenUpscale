@@ -1,5 +1,6 @@
 <script lang="ts">
   import About from '#lib/components/settings/About.svelte';
+  import GraphicsCards from '#lib/components/settings/GraphicsCards.svelte';
   import PreferencesForm from '#lib/components/settings/PreferencesForm.svelte';
   import TaskPanel from '#lib/components/TaskPanel.svelte';
   import ErrorState from '#lib/components/ui/ErrorState.svelte';
@@ -7,7 +8,6 @@
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import Skeleton from '#lib/components/ui/Skeleton.svelte';
   import { api } from '#lib/api/index.js';
-  import { formatMb } from '#lib/format.js';
   import { systemStore } from '#lib/stores/system.svelte.js';
 
   const PLEX = {
@@ -31,33 +31,7 @@
     {/if}
     {#if systemStore.data}
       {@const system = systemStore.data}
-      <section class="surface space-y-2 p-4">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-title font-semibold">Graphics cards</h2>
-          <span class="chip {system.worker_online ? 'chip-success' : 'chip-danger'}">
-            Worker {system.worker_online ? 'online' : 'offline'}
-          </span>
-        </div>
-        {#each system.gpus as gpu (gpu.index)}
-          <div>
-            <p class="text-body">
-              {gpu.index}: {gpu.name}, {formatMb(gpu.memory_used_mb)} of
-              {formatMb(gpu.memory_total_mb)} in use
-            </p>
-            <progress
-              class="progress"
-              aria-label="Memory of GPU {gpu.index}"
-              max={gpu.memory_total_mb}
-              value={gpu.memory_used_mb}
-            ></progress>
-          </div>
-        {:else}
-          <p class="text-body text-fg-2">No graphics card reported.</p>
-        {/each}
-        <p class="text-meta text-fg-3">
-          Set in the .env file: <code>WORKER_GPU</code>, then restart.
-        </p>
-      </section>
+      <GraphicsCards gpus={system.gpus} />
 
       <TaskPanel
         title="Smoke test"

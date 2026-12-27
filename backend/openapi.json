@@ -704,11 +704,34 @@
       },
       "Gpu": {
         "properties": {
+          "busy": {
+            "title": "Busy",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "off: it finishes its file and takes nothing new",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it takes nothing new now",
+            "title": "Hold"
+          },
           "index": {
+            "description": "its number on the host, as nvidia-smi gives it",
             "title": "Index",
             "type": "integer"
           },
           "memory_total_mb": {
+            "description": "0 until it has answered",
             "title": "Memory Total Mb",
             "type": "integer"
           },
@@ -719,15 +742,50 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "online": {
+            "description": "its worker runs",
+            "title": "Online",
+            "type": "boolean"
+          },
+          "uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null until it has answered",
+            "title": "Uuid"
           }
         },
         "required": [
           "index",
+          "uuid",
           "name",
           "memory_used_mb",
-          "memory_total_mb"
+          "memory_total_mb",
+          "online",
+          "enabled",
+          "busy",
+          "hold"
         ],
         "title": "Gpu",
+        "type": "object"
+      },
+      "GpuRequest": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "GpuRequest",
         "type": "object"
       },
       "Grade": {
@@ -943,6 +1001,18 @@
             ],
             "description": "what it was queued with"
           },
+          "card": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the only card that may take it; null: any",
+            "title": "Card"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1054,6 +1124,18 @@
             ],
             "description": "only while it runs"
           },
+          "runs_on": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the card that works on it",
+            "title": "Runs On"
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -1080,6 +1162,18 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "waits_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what is wrong with the card it waits for",
+            "title": "Waits For"
           }
         },
         "required": [
@@ -1097,6 +1191,9 @@
           "output",
           "output_bytes",
           "note",
+          "card",
+          "runs_on",
+          "waits_for",
           "created_at",
           "started_at",
           "finished_at",
@@ -1202,6 +1299,19 @@
       },
       "JobRequest": {
         "properties": {
+          "card": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the number of a card; null: any",
+            "title": "Card"
+          },
           "on_existing": {
             "default": "skip",
             "description": "what to do when a finished file has the name already",
@@ -1363,6 +1473,18 @@
             ],
             "description": "what it was queued with"
           },
+          "card": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the only card that may take it; null: any",
+            "title": "Card"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1470,6 +1592,18 @@
             ],
             "description": "only while it runs"
           },
+          "runs_on": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the card that works on it",
+            "title": "Runs On"
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -1496,6 +1630,18 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "waits_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what is wrong with the card it waits for",
+            "title": "Waits For"
           }
         },
         "required": [
@@ -1513,6 +1659,9 @@
           "output",
           "output_bytes",
           "note",
+          "card",
+          "runs_on",
+          "waits_for",
           "created_at",
           "started_at",
           "finished_at"
@@ -2420,9 +2569,9 @@
             "type": "integer"
           },
           "min_free_gpu_mb": {
-            "description": "0: not looked at",
+            "description": "a card with less takes no work and is waited for",
             "maximum": 1000000.0,
-            "minimum": 0.0,
+            "minimum": 1024.0,
             "title": "Min Free Gpu Mb",
             "type": "integer"
           }
@@ -3816,6 +3965,7 @@
             "type": "string"
           },
           "worker_online": {
+            "description": "of any card",
             "title": "Worker Online",
             "type": "boolean"
           }
@@ -9088,6 +9238,108 @@
           }
         },
         "summary": "System Report",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/system/gpus/{index}": {
+      "put": {
+        "operationId": "switch_gpu_api_system_gpus__index__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GpuRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Gpu"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Switch Gpu",
         "tags": [
           "system"
         ]

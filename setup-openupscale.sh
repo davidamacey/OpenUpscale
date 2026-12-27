@@ -20,7 +20,8 @@ downloaded. It asks when run in a terminal, and never needs a file edited by han
   -y, --yes          never ask; needed to download from a script
   --rebuild          build the images again, after updating OpenUpscale
   --dry-run          show what would be downloaded and written, change nothing
-  --gpu N            GPU to check, and the one the web app uses (default 0, or OPENUPSCALE_GPU)
+  --gpu N[,N,N]      GPU to check, and the one the web app uses (default 0, or OPENUPSCALE_GPU). The web app can
+                     use up to three, like 0,2: each makes a video of its own at the same time
   --models-dir DIR   where model weights are kept (default: ./weights)
 
 Web app (media folders are mounted read-only):
@@ -67,7 +68,10 @@ while (($#)); do
     esac
     shift
 done
-[[ -z $gpu || $gpu =~ ^[0-9]+$ ]] || die "--gpu must be a GPU number"
+# valid_cards <list>: one to three numbers, like 0,2.
+valid_cards() { [[ $1 =~ ^[0-9]+(,[0-9]+){0,2}$ ]] && ! card_twice "$1"; }
+cards_rule="must be a GPU number, or up to three different ones like 0,2"
+[[ -z $gpu ]] || valid_cards "$gpu" || die "--gpu $cards_rule"
 [[ -z $port ]] || { [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && ((port <= 65535)); } \
     || die "--port must be a number from 1 to 65535"
 [[ -z $media_root || -d $media_root ]] || die "--media is not a folder: $media_root"
@@ -87,17 +91,24 @@ if [[ -z $web ]]; then
     fi
 fi
 
-# The card asked for, else the one the web app already uses.
+# The cards asked for, else those the web app already uses.
 gpu_flag=$gpu
 if [[ -z $gpu ]]; then
-    ((! web)) || gpu=$(env_value WORKER_GPU)
-    [[ $gpu =~ ^[0-9]+$ ]] || gpu=${OPENUPSCALE_GPU:-0}
+    ((! web)) || gpu=$(app_cards)
+    [[ -n $gpu ]] || gpu=${OPENUPSCALE_GPU:-0}
 fi
 
 echo "Checking this machine"
 check_tools
 check_docker "$( ((web)) && echo web)"
-check_gpu "$gpu"
+list_gpus
+if ((web && interactive && ${#gpu_free[@]} > 1)) && [[ -z $gpu_flag ]] && ! web_is_set_up; then
+    read -r -p "Which cards may the web app use? One, or several like 0,2 [$gpu]: " answer
+    [[ -z $answer ]] || gpu=${answer// /}
+    valid_cards "$gpu" || die "this $cards_rule"
+fi
+((! web)) || echo "      WORKER_GPU = $gpu"
+check_gpus "$gpu"
 check_nvenc
 ((problems == 0)) || die "fix the FAIL lines above, then run this again"
 
@@ -179,13 +190,21 @@ set_env() { # set_env <file> <name> <value>
     fi
 }
 
+set_cards() { # set_cards <file> <list>
+    local index chosen
+    IFS=, read -r -a chosen <<< "$2"
+    for index in "${!card_settings[@]}"; do
+        set_env "$1" "${card_settings[$index]}" "${chosen[$index]:-}"
+    done
+}
+
 # The settings as they will be, written aside: .env changes only when everything has worked.
 draft_env() {
     local kind
     draft=$(mktemp "$ROOT/.env.new.XXXXXX") # mode 600
     if web_is_set_up; then
         cat "$ROOT/.env" > "$draft"
-        [[ -z $gpu_flag ]] || set_env "$draft" WORKER_GPU "$gpu_flag"
+        [[ -z $gpu_flag ]] || set_cards "$draft" "$gpu_flag"
         [[ -z $models_dir && -n $(env_value MODEL_STORE_DIR "$draft") ]] \
             || set_env "$draft" MODEL_STORE_DIR "$model_store"
     else
@@ -193,7 +212,7 @@ draft_env() {
         set_env "$draft" PUID "$(id -u)"
         set_env "$draft" PGID "$(id -g)"
         set_env "$draft" MODEL_STORE_DIR "$model_store"
-        set_env "$draft" WORKER_GPU "$gpu"
+        set_cards "$draft" "$gpu"
     fi
     for kind in "${!media[@]}"; do
         set_env "$draft" "MEDIA_${kind^^}" "${media[$kind]}"
@@ -333,8 +352,11 @@ fi
 MODEL_STORE_DIR="$model_store" "$ROOT/scripts/fetch_models.sh" core
 ((! build_runner)) || MODEL_STORE_DIR="$model_store" "$ROOT/scripts/build_runner.sh"
 # nvidia-smi is put into the container by the NVIDIA Container Toolkit.
-docker run --rm --gpus "device=$gpu" --entrypoint nvidia-smi "$runner_image" -L \
-    || die "a container cannot use the GPU: check the NVIDIA Container Toolkit ($toolkit_url)"
+IFS=, read -r -a chosen <<< "$gpu"
+for card in "${chosen[@]}"; do
+    docker run --rm --gpus "device=$card" --entrypoint nvidia-smi "$runner_image" -L \
+        || die "a container cannot use GPU $card: check the NVIDIA Container Toolkit ($toolkit_url)"
+done
 ((! build_web)) || (cd "$ROOT" && docker compose --env-file "$draft" build)
 
 # Everything worked: keep the settings.

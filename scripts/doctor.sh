@@ -32,7 +32,7 @@ check_app() {
         ok "web app is not set up (optional: ./setup-openupscale.sh --web)"
         return 0
     fi
-    local name folder image port bind running service stopped=()
+    local name folder image port bind running service services stopped=()
     for name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES OUTPUT_DIR WORK_DIR MODEL_STORE_DIR; do
         folder=$(env_value "$name")
         # An unused media folder is empty.
@@ -54,7 +54,10 @@ check_app() {
         warn "web app is not running" "./openupscale.sh start"
         return 0
     fi
-    for service in postgres redis api worker downloader frontend; do
+    services=(postgres redis api worker downloader frontend)
+    [[ -z $(env_value WORKER_GPU_2) ]] || services+=(worker-2)
+    [[ -z $(env_value WORKER_GPU_3) ]] || services+=(worker-3)
+    for service in "${services[@]}"; do
         grep -qx "$service" <<< "$running" || stopped+=("$service")
     done
     ((${#stopped[@]} == 0)) \
@@ -74,12 +77,13 @@ cmd_doctor() {
     : "${model_store:?}" "${problems:?}" "${warnings:?}"
     check_tools
     check_docker "$(web_is_set_up && echo web)"
-    # The web app has its own card, saved in .env; check that one unless another was asked for.
+    # The web app has its own cards, saved in .env; check those unless another was asked for.
     local card=${gpu:?} saved
-    saved=$(env_value WORKER_GPU)
-    [[ -n ${gpu_given:-} || -n ${OPENUPSCALE_GPU:-} || ! $saved =~ ^[0-9]+$ ]] || card=$saved
-    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=$card check_nvenc
-    check_gpu "$card"
+    saved=$(app_cards)
+    [[ -n ${gpu_given:-} || -n ${OPENUPSCALE_GPU:-} || -z $saved ]] || card=$saved
+    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=${card%%,*} check_nvenc
+    list_gpus
+    check_gpus "$card"
     check_images
     check_weights
     check_disk "the output folder" "${out_dir:?}"

@@ -5,7 +5,20 @@ import QueueForm from '#lib/components/media/QueueForm.svelte';
 import type { Batch, Job } from '#lib/api/types.js';
 import QueuePage from '../routes/queue/+page.svelte';
 import { openAt } from './navigation.svelte';
-import { answer, changes, ENGINES, job, page, PRESETS, QUEUE, refuse, WRITTEN } from './server';
+import { systemStore } from '#lib/stores/system.svelte.js';
+import {
+  answer,
+  changes,
+  ENGINES,
+  gpu,
+  job,
+  page,
+  PRESETS,
+  QUEUE,
+  refuse,
+  SYSTEM,
+  WRITTEN,
+} from './server';
 
 vi.mock('$app/state', () => import('./navigation.svelte'));
 vi.mock('$app/navigation', () => import('./navigation.svelte'));
@@ -31,7 +44,7 @@ const queued = (number: number) => ({
   finished: 0,
   skipped: 0,
 });
-const asked = { root: 'tv', path: 'Show', overrides: {}, on_existing: 'skip' };
+const asked = { root: 'tv', path: 'Show', overrides: {}, on_existing: 'skip', card: null };
 
 describe('queueing', () => {
   it('queues a whole folder only after a confirmation', async () => {
@@ -81,6 +94,18 @@ describe('queueing', () => {
     await queue();
     const overrides = { aspect: '4:3' };
     expect(changes).toEqual([['POST /jobs', { ...asked, preset_id: 'live-action', overrides }]]);
+  });
+
+  it('offers a card only where there is a choice', async () => {
+    systemStore.data = SYSTEM;
+    form(false);
+    expect(screen.queryByLabelText('Graphics card')).toBeNull();
+    systemStore.data = { ...SYSTEM, gpus: [gpu(0), gpu(2)] };
+    answer('POST /jobs', () => queued(1));
+    await userEvent.click(screen.getByText('Change settings'));
+    await userEvent.selectOptions(await screen.findByLabelText('Graphics card'), '2');
+    await queue();
+    expect(changes).toEqual([['POST /jobs', { ...asked, preset_id: 'live-action', card: 2 }]]);
   });
 
   it('warns of a missing model and of a small picture', async () => {
@@ -172,8 +197,17 @@ describe('the Queue page', () => {
     const progress = { stage: 'upscaling' as const, frames_done: 250, frames_total: 1000, fps: 25 };
     answer('GET /batches', () => page([batch(2, { done: 3, failed: 1 })]));
     views(
-      [job('runs', 'running', { aspect: '16:9', progress: { ...progress, left_s: 30 } })],
-      [job('w1', 'queued', together), job('w2', 'queued', together)],
+      [
+        job('runs', 'running', {
+          aspect: '16:9',
+          runs_on: 2,
+          progress: { ...progress, left_s: 30 },
+        }),
+      ],
+      [
+        job('w1', 'queued', { ...together, card: 1, waits_for: 'card 1 is switched off' }),
+        job('w2', 'queued', together),
+      ],
       [
         job('ok', 'done', { output: 'tv/ok.mkv', output_bytes: 2e9 }),
         job('bad', 'failed', { note: 'the disk is full' }),
@@ -184,6 +218,9 @@ describe('the Queue page', () => {
     );
     expect(screen.getByRole('progressbar', { name: 'Progress of runs.mkv' })).toBeVisible();
     expect(screen.getByText('16:9')).toBeVisible();
+    expect(screen.getByText('On card 2')).toBeVisible();
+    expect(screen.getByText('Only card 1')).toBeVisible();
+    expect(screen.getByText('Waiting: card 1 is switched off.')).toBeVisible();
     expect(screen.getByText('Waiting: 2, about 2 h 10 min')).toBeVisible();
     expect(names()).toEqual([
       'runs.mkv',

@@ -78,18 +78,18 @@
           </span>
         </label>
         <label class="block text-meta text-fg-2">
-          Card memory a video needs free (GB)
+          Card memory to find free (GB)
           <input
             class="input mt-1 w-full"
             type="number"
-            min="0"
+            min="1"
             max="900"
             step="any"
             required
             bind:value={gpuGb}
           />
           <span class="mt-1 block text-fg-3">
-            For a card that other programs use too. 0 does not look.
+            A card with less takes no work until other programs have left it.
           </span>
         </label>
       </div>

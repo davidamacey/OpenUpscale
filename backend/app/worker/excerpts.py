@@ -7,9 +7,10 @@ the excerpt with only its motion repaired, in its own size.
 
 from __future__ import annotations
 
+import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from fractions import Fraction
 from pathlib import Path
 
@@ -74,6 +75,17 @@ class Excerpt:
     @property
     def seconds(self) -> Fraction:
         return self.frames / self.rate
+
+    def save(self, target: Path) -> None:
+        """For the workers that make the other versions. Whole or not there."""
+        partial = target.with_suffix(".part")
+        partial.write_text(json.dumps(asdict(self), default=str))
+        partial.replace(target)
+
+    @classmethod
+    def load(cls, source: Path) -> Excerpt:
+        kept = json.loads(source.read_text())
+        return cls(**kept | {"file": Path(kept["file"]), "rate": Fraction(kept["rate"])})
 
 
 def must(context: Context, command: list[str], what: str, env: dict[str, str] | None = None) -> str:

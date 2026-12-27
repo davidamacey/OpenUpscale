@@ -107,7 +107,6 @@ def test_a_codec_that_failed_its_trial_is_not_offered(client, context, monkeypat
     )
     script.chmod(0o755)
     own = context.settings.model_copy(update={"repo_root": tmp_path})
-    monkeypatch.setattr(heartbeat, "QUERY", ["true"])
     heartbeat.beat(context)
     heartbeat.try_encoders(type(context)(own, context.sessions))
     heartbeat.beat(context)

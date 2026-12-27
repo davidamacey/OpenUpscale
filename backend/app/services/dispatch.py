@@ -10,17 +10,19 @@ from celery import Celery
 from kombu.exceptions import ChannelError, OperationalError
 from redis.exceptions import RedisError
 
+from app.services.cards import worker_name
 from app.services.errors import Unavailable
 
 LOG = logging.getLogger("openupscale.dispatch")
+# Any card's worker takes from this one. Each also has a queue of its own (cards.worker_name) for the jobs, whose
+# order and card are in the database.
 GPU_QUEUE = "gpu"
 DOWNLOAD_QUEUE = "download"
 TASK_QUEUES = {
-    "openupscale.render_round": GPU_QUEUE,
+    "openupscale.render_output": GPU_QUEUE,
     "openupscale.grade_round": GPU_QUEUE,
     "openupscale.make_originals": GPU_QUEUE,
     "openupscale.previews": GPU_QUEUE,
-    "openupscale.next_job": GPU_QUEUE,
     "openupscale.smoke": GPU_QUEUE,
     "openupscale.model_files": DOWNLOAD_QUEUE,
     "openupscale.index_library": DOWNLOAD_QUEUE,
@@ -28,7 +30,9 @@ TASK_QUEUES = {
 
 
 class Dispatcher(Protocol):
-    def render_round(self, round_id: UUID) -> None: ...
+    def render_output(self, output_id: UUID) -> None:
+        """One version of one clip of a round, so that every free card makes one."""
+        ...
 
     def grade_round(self, round_id: UUID) -> None: ...
 
@@ -38,8 +42,8 @@ class Dispatcher(Protocol):
         """Call the worker for the previews that wait."""
         ...
 
-    def next_job(self) -> None:
-        """Wake the worker for the first job of the queue (services/queue.py)."""
+    def next_job(self, card: int) -> None:
+        """Wake the worker of a card for the first job it may take (services/queue.py)."""
         ...
 
     def smoke(self) -> None: ...
@@ -59,12 +63,12 @@ class CeleryDispatcher:
     def __init__(self, app: Celery) -> None:
         self.app = app
 
-    def _send(self, name: str, *args: str) -> None:
+    def _send(self, name: str, *args: str, queue: str | None = None) -> None:
         try:
             self.app.send_task(
                 name,
                 args=args,
-                queue=TASK_QUEUES[name],
+                queue=queue or TASK_QUEUES[name],
                 retry=True,
                 retry_policy={"max_retries": 2, "interval_start": 0.2, "interval_max": 1},
             )
@@ -72,8 +76,8 @@ class CeleryDispatcher:
             LOG.error("could not queue %s: %s", name, error)
             raise Unavailable("the job queue is not reachable, try again") from error
 
-    def render_round(self, round_id: UUID) -> None:
-        self._send("openupscale.render_round", str(round_id))
+    def render_output(self, output_id: UUID) -> None:
+        self._send("openupscale.render_output", str(output_id))
 
     def grade_round(self, round_id: UUID) -> None:
         self._send("openupscale.grade_round", str(round_id))
@@ -84,8 +88,8 @@ class CeleryDispatcher:
     def previews(self) -> None:
         self._send("openupscale.previews")
 
-    def next_job(self) -> None:
-        self._send("openupscale.next_job")
+    def next_job(self, card: int) -> None:
+        self._send("openupscale.next_job", queue=worker_name(card))
 
     def smoke(self) -> None:
         self._send("openupscale.smoke")
