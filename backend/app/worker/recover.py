@@ -15,11 +15,11 @@ from datetime import datetime, timedelta
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.models import utcnow
-from app.repositories import grades, jobs, rounds, state
+from app.repositories import grades, jobs, previews, rounds, state
 from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, Dispatcher
 from app.services.errors import Unavailable
 from app.services.options import GPU_WORKER
-from app.worker import cleanup
+from app.worker import cleanup, model_files
 from app.worker.context import Context
 from app.worker.lease import EXPIRES_AFTER
 
@@ -40,20 +40,24 @@ def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> Non
         jobs.requeue_stale(
             session, GPU_WORKER, stale_before, min(stale_before, utcnow() - EXPIRES_AFTER)
         )
+        previews.requeue_stale(session, stale_before)
         found_rounds = rounds.requeue_stale(session, stale_before)
         found_grades = grades.requeue_stale(session, stale_before)
         state.fail_stale_task(session, "smoke", stale_before, INTERRUPTED)
     found_originals = []
-    smoke = job = False
+    smoke = job = preview = False
     if dispatcher.is_empty(GPU_QUEUE):
         # Whatever is still marked as queued was never sent, or its message was lost.
         with context.sessions() as session:
             found_originals = rounds.waiting_originals(session)
             found_rounds = rounds.waiting_ids(session)
             job = jobs.waiting(session) > 0
+            preview = bool(previews.waiting_ids(session))
             found_grades = grades.waiting_ids(session)
             smoke = _is_queued(session, "smoke")
-    # First: quick, and somebody may be judging.
+    # First: quick, and somebody may be looking.
+    if preview:
+        dispatcher.previews()
     for round_id in found_originals:
         dispatcher.make_originals(round_id)
     for round_id in found_rounds:
@@ -68,14 +72,13 @@ def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> Non
 
 def downloader(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> None:
     with context.sessions.begin() as session:
-        state.fail_stale_task(session, "download", stale_before, INTERRUPTED)
         state.fail_stale_task(session, "index", stale_before, INTERRUPTED)
-        download = _is_queued(session, "download")
         state.queue_if_due(session, "index", utcnow() - INDEX_EVERY)
         index = _is_queued(session, "index")
-    if (download or index) and dispatcher.is_empty(DOWNLOAD_QUEUE):
-        if download:
-            dispatcher.download()
+    files = model_files.look(context, stale_before)
+    if (files or index) and dispatcher.is_empty(DOWNLOAD_QUEUE):
+        if files:
+            dispatcher.model_files()
         if index:
             dispatcher.index_library()
 

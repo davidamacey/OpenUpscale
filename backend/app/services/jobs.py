@@ -41,11 +41,20 @@ class Recipe:
     output_settings: dict
 
 
-def _recipe(session: Session, settings: Settings, request: schemas.JobRequest) -> Recipe:
-    preset, own = presets.get(session, settings, request.preset_id), request.overrides
+@dataclass(frozen=True)
+class Place:
+    """A video or a folder, and whether to make another file beside one that is finished."""
+
+    root: str
+    path: str
+    keep_both: bool
+
+
+def recipe(session: Session, settings: Settings, preset_id: str, own: schemas.Overrides) -> Recipe:
+    preset = presets.get(session, settings, preset_id)
     written = own.output_settings or preset.output_settings
     engine = own.engine or preset.uses
-    engines.require_installed(settings, [engine])
+    engines.require_installed(session, settings, [engine])
     options.require_encoder(session, written)
     return Recipe(
         preset=preset.name,
@@ -119,19 +128,25 @@ def _placed(
 def create(
     session: Session, settings: Settings, dispatcher: Dispatcher, request: schemas.JobRequest
 ) -> schemas.QueuedBatch:
+    wanted = recipe(session, settings, request.preset_id, request.overrides)
+    place = Place(request.root, request.path, request.on_existing == "keep_both")
+    return queue_videos(session, settings, dispatcher, wanted, place)
+
+
+def queue_videos(
+    session: Session, settings: Settings, dispatcher: Dispatcher, recipe: Recipe, place: Place
+) -> schemas.QueuedBatch:
     """One job per video. A video already queued or running is counted, not queued twice."""
-    recipe = _recipe(session, settings, request)
-    found, skipped = media.videos_in(settings, request.root, request.path)
-    targets = _targets(settings, request.root, recipe, found)
-    keep_both = request.on_existing == "keep_both"
-    placed = list(_placed(session, settings, recipe, targets, keep_both))
+    found, skipped = media.videos_in(settings, place.root, place.path)
+    targets = _targets(settings, place.root, recipe, found)
+    placed = list(_placed(session, settings, recipe, targets, place.keep_both))
     new = [(path, target) for path, target, live in placed if live is None]
-    batch = Batch(label=str(PurePosixPath(request.root, request.path))) if new else None
+    batch = Batch(label=str(PurePosixPath(place.root, place.path))) if new else None
     if batch:
         batches_repo.add(session, batch)
     for path, target in new:
         job = Job(
-            root=request.root,
+            root=place.root,
             path=path,
             batch=batch,
             **asdict(recipe),
@@ -220,7 +235,7 @@ def move_to_top(session: Session, job_id: UUID) -> schemas.Job:
     return to_wire(job)
 
 
-def _progress(job: Job) -> schemas.JobProgress | None:
+def progress(job: Job) -> schemas.JobProgress | None:
     if job.status != "running":
         return None
     left = None
@@ -249,7 +264,7 @@ def _fields(job: Job) -> dict:
         "motion": job.motion,
         "status": job.status,
         "output_settings": job.output_settings,
-        "progress": _progress(job),
+        "progress": progress(job),
         "output": job.target if job.status == "done" else None,
         "output_bytes": job.output_bytes,
         "note": job.note,

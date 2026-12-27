@@ -65,6 +65,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
   for help. Media folders that are not used may stay unset, and empty ones are not shown.
 - Changed: `.env` is the only settings file. The model store in `config.local` is no longer read; run
   `./setup-openupscale.sh` once, which moves it. The placeholder database password is refused.
+- Preview: 3 to 15 seconds of a video with up to three settings, beside a plain resize and the original, played in
+  step with a slider. It goes before the next video, says roughly what the whole file would take, and queues it with
+  exactly those settings. **Check the result** compares a finished file the same way. A part of a video that is in an
+  unscored blind round is refused and hidden. Previews are kept for a week, and at most 20 GB of them.
+- Models page: what each model is for and weak at, its terms and size, and its state. Download, check and remove one
+  at a time, with progress. Only a file whose checksum is right counts as ready; the app removes only files that it
+  downloaded itself. After an update the downloader checks the files that are there once, which takes a few seconds.
 - Read-only library inventory, media profile and model list.
 - Blind engine comparison, plain-resize control engine and a GPU smoke test.
 - Earlier attempts imported with their history under `legacy/`.

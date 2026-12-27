@@ -12,7 +12,7 @@ import pytest
 from app.models import Round, utcnow
 from app.repositories import rounds as repo
 from app.services.rounds import review_path
-from app.worker import cleanup, lease, process, render
+from app.worker import cleanup, excerpts, lease, process, render
 from sqlalchemy import update
 from test_api_blind import assert_blind, make_ready, new_round, outputs, set_statuses
 from test_worker_render import stored_round
@@ -25,9 +25,9 @@ def test_cancelling_stops_the_engine_and_the_round_stays_cancelled(client, conte
 
     def engine(ctx, *_):
         started.set()
-        render._must(ctx, ["sleep", "60"], "upscaling")
+        excerpts.must(ctx, ["sleep", "60"], "upscaling")
 
-    monkeypatch.setattr(render, "render_engine", engine)
+    monkeypatch.setattr(excerpts, "render_engine", engine)
     worker = threading.Thread(target=render.render_round, args=(context, round_id))
     began = time.monotonic()
     worker.start()
@@ -70,9 +70,9 @@ def test_a_failed_round_says_why_without_naming_an_engine(
     round_id = stored_round(context, "progressive", ["lanczos", "span"])
 
     def engine(ctx, _excerpt, name, *_):
-        render._must(ctx, ["sh", "-c", f"echo '{printed}'; exit 1"], f"upscaling with {name}")
+        excerpts.must(ctx, ["sh", "-c", f"echo '{printed}'; exit 1"], f"upscaling with {name}")
 
-    monkeypatch.setattr(render, "render_engine", engine)
+    monkeypatch.setattr(excerpts, "render_engine", engine)
     render.render_round(context, round_id)
     answer = client.get(f"/api/rounds/{round_id}")
     assert answer.json()["status"] == "failed"

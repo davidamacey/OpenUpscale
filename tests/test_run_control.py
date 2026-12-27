@@ -104,7 +104,14 @@ def test_interrupt_publishes_nothing_and_stops_the_folder(tmp_path: Path) -> Non
     out, marker = tmp_path / "out", tmp_path / "marker"
     env = environment(tmp_path, SWALLOW_INTERRUPT)
     command = [str(a) for a in upscale_args(tmp_path / "in", out)]
-    with subprocess.Popen(command, env=env, start_new_session=True) as process:
+    # Whatever started the tests may ignore Ctrl-C (a background job of a script does), and children inherit that.
+    # A signal that is handled here, rather than ignored, is back to its default in the child.
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    try:
+        process = subprocess.Popen(command, env=env, start_new_session=True)
+    finally:
+        signal.signal(signal.SIGINT, before)
+    with process:
         deadline = time.monotonic() + 30
         while not marker.exists() and time.monotonic() < deadline:
             time.sleep(0.05)

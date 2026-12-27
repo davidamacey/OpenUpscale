@@ -4,7 +4,7 @@ before the scores."""
 from __future__ import annotations
 
 import random
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -38,7 +38,7 @@ def create(
 ) -> schemas.Round:
     if len(set(request.engines)) != len(request.engines):
         raise Invalid("each engine can be in a round only once")
-    engines.require_installed(settings, request.engines)
+    engines.require_installed(session, settings, request.engines)
     round_ = Round(
         name=request.name,
         search=" ".join([request.name, *(clip.path for clip in request.clips)]),
@@ -57,7 +57,8 @@ def create(
             Clip(
                 position=position,
                 root=clip.root,
-                path=clip.path,
+                # One spelling of each path: previews look for it (services/previews.py).
+                path=PurePosixPath(clip.path).as_posix(),
                 start_s=clip.start_s,
                 seconds=clip.seconds,
                 outputs=[Output(label=LABELS[i], engine=name) for i, name in enumerate(order)],

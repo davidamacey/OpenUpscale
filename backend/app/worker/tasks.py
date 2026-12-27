@@ -14,7 +14,18 @@ from app.config import load_settings
 from app.db import make_sessions
 from app.services import queue
 from app.services.dispatch import CeleryDispatcher
-from app.worker import grade, heartbeat, library, maintenance, originals, recover, render, upscale
+from app.worker import (
+    grade,
+    heartbeat,
+    library,
+    maintenance,
+    model_files,
+    originals,
+    previews,
+    recover,
+    render,
+    upscale,
+)
 from app.worker.celery_app import make_celery
 from app.worker.context import Context
 
@@ -34,8 +45,10 @@ def _wake() -> None:
 
 @contextmanager
 def _before_jobs() -> Iterator[None]:
-    """For what goes before the jobs: they have stood aside for it, so call them afterwards."""
+    """For what goes before the jobs: they have stood aside for it, so call them afterwards. Previews are the
+    first of all: somebody is waiting for them."""
     try:
+        previews.run_waiting(context())
         yield
     finally:
         _wake()
@@ -62,6 +75,12 @@ def make_originals(round_id: str) -> None:
         originals.make_originals(context(), UUID(round_id))
 
 
+@app.task(name="openupscale.previews")
+def make_previews() -> None:
+    with _before_jobs():
+        """Nothing else to do."""
+
+
 @app.task(name="openupscale.next_job")
 def next_job() -> None:
     # One that is held back does not wake itself again: the sweep asks every half minute.
@@ -75,9 +94,9 @@ def smoke() -> None:
         maintenance.smoke(context())
 
 
-@app.task(name="openupscale.download")
-def download() -> None:
-    maintenance.download(context())
+@app.task(name="openupscale.model_files")
+def run_model_files() -> None:
+    model_files.run_waiting(context())
 
 
 @app.task(name="openupscale.index_library")

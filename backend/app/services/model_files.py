@@ -1,0 +1,125 @@
+"""Ask for a model to be downloaded, checked or removed. The downloader, the only one that may write the model
+store, does it (worker/model_files.py)."""
+
+from __future__ import annotations
+
+import logging
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app import schemas
+from app.config import Settings
+from app.models import ModelFile
+from app.repositories import jobs, previews, rounds
+from app.repositories import model_files as repo
+from app.services import engines, presets, weights
+from app.services.dispatch import Dispatcher
+from app.services.errors import Conflict, Invalid, NotFound, Unavailable
+
+LOG = logging.getLogger("openupscale.model_files")
+
+
+def in_use(session: Session, engine: str) -> str | None:
+    """Why the model has to stay, or None. For every model alike while a blind round is rendered: an answer for
+    one model would tell what is in the round."""
+    if rounds.any_rendering(session):
+        return "a blind round is being rendered: no model can be removed until it is done"
+    if jobs.any_live_with(session, engine):
+        return "a video in the queue needs it"
+    if previews.any_live_with(session, engine):
+        return "a preview needs it"
+    return None
+
+
+def _described(engine_id: str) -> engines.Described:
+    engine = engines.catalogue().get(engine_id)
+    if engine is None:
+        raise NotFound(f"unknown engine: {engine_id}")
+    if engine.weights is None:
+        raise Invalid(f"{engine.name} is built in: it has no file")
+    return engine
+
+
+def _ask(session: Session, name: str, task: str) -> None:
+    """Asking twice starts it once."""
+    row = repo.get(session, name, lock=True)
+    if row is None:
+        row = ModelFile(name=name, managed=False)
+        repo.add(session, row)
+    elif row.status in repo.BUSY:
+        if row.task != task:
+            raise Conflict("something else is being done with this model: try again in a moment")
+        return
+    row.status, row.task, row.bytes_done, row.note = "queued", task, 0, None
+
+
+def _start(session: Session, dispatcher: Dispatcher) -> None:
+    try:
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        raise Conflict("that was asked for at the same moment, try again") from error
+    try:
+        dispatcher.model_files()
+    except Unavailable:
+        LOG.warning("the downloader could not be called; its next sweep finds the work")
+
+
+def _card(session: Session, settings: Settings, engine_id: str) -> schemas.Engine:
+    return next(e for e in engines.listing(session, settings) if e.id == engine_id)
+
+
+def download(
+    session: Session, settings: Settings, dispatcher: Dispatcher, engine_id: str
+) -> schemas.Engine:
+    engine = _described(engine_id)
+    if _card(session, settings, engine_id).state != "ready":
+        _ask(session, engine.weights, "download")
+        _start(session, dispatcher)
+    return _card(session, settings, engine_id)
+
+
+def download_suggested(
+    session: Session, settings: Settings, dispatcher: Dispatcher
+) -> list[schemas.Engine]:
+    """The models that the presets start with, and what the AI grade needs."""
+    suggested = {engines.catalogue()[row.engine].weights for row in presets.built_in().values()}
+    rows = repo.listing(session)
+    for item in weights.in_groups(settings, *weights.wanted_groups(settings)):
+        wanted = item.group != weights.CORE or item.name in suggested
+        row = rows.get(item.name)
+        busy = row is not None and row.status in repo.BUSY
+        if wanted and not busy and weights.state(settings, item, row) != "ready":
+            _ask(session, item.name, "download")
+    _start(session, dispatcher)
+    return engines.listing(session, settings)
+
+
+def verify(
+    session: Session, settings: Settings, dispatcher: Dispatcher, engine_id: str
+) -> schemas.Engine:
+    engine = _described(engine_id)
+    if _card(session, settings, engine_id).state in ("missing", "failed"):
+        raise Conflict(f"{engine.name} is not downloaded")
+    _ask(session, engine.weights, "check")
+    _start(session, dispatcher)
+    return _card(session, settings, engine_id)
+
+
+def remove(
+    session: Session, settings: Settings, dispatcher: Dispatcher, engine_id: str
+) -> schemas.Engine:
+    engine = _described(engine_id)
+    card = _card(session, settings, engine_id)
+    if card.state not in ("ready", "damaged"):
+        raise Conflict(f"there is no file of {engine.name} to remove now")
+    if not card.removable:
+        raise Conflict(
+            f"the file of {engine.name} was not downloaded by this app, and another may use it"
+        )
+    if why := in_use(session, engine_id):
+        raise Conflict(why)
+    _ask(session, engine.weights, "remove")
+    _start(session, dispatcher)
+    return _card(session, settings, engine_id)

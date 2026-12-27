@@ -106,6 +106,7 @@
           {root}
           path={entry.path}
           lines={info.height}
+          duration={info.duration_s}
           {engines}
           {preferred}
           bind:presets

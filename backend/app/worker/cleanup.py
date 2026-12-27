@@ -1,7 +1,9 @@
-"""Delete what a round no longer needs from the work folder.
+"""Delete what rounds and previews no longer need from the work folder.
 
 The excerpt and the lossless masters go once the round is rendered and no grade is waiting; the review copies
 stay. A failed or cancelled round shows no video, so its whole folder goes. So does a folder without a row.
+
+Previews are kept for a week, and the newest for as long as they fit.
 """
 
 from __future__ import annotations
@@ -12,7 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
-from app.repositories import rounds
+from app.repositories import previews, rounds
 from app.services.wire import aware
 from app.worker.context import Context
 from app.worker.lease import EXPIRES_AFTER
@@ -21,10 +23,12 @@ LOG = logging.getLogger("openupscale.cleanup")
 # A folder without a row may belong to a database that is being restored.
 UNKNOWN_KEPT_FOR = timedelta(days=7)
 BATCH = 500
+PREVIEWS_KEPT_FOR = timedelta(days=7)
+PREVIEWS_MAX_BYTES = 20_000_000_000
 
 
 def _folders(parent: Path) -> dict[UUID, Path]:
-    """Real folders named as rounds are. Anything else is not ours to delete."""
+    """Real folders named as rounds and previews are. Anything else is not ours to delete."""
     found = {}
     if parent.is_dir():
         for path in parent.iterdir():
@@ -56,7 +60,36 @@ def _clean_round(folder: Path, status: str, grade_status: str) -> None:
                 _delete(path)
 
 
+def _size(folder: Path) -> int:
+    return sum(path.stat().st_size for path in folder.rglob("*") if path.is_file())
+
+
+def _clean_previews(context: Context, now: datetime) -> None:
+    folders = _folders(context.settings.work_dir / "previews")
+    room, gone = PREVIEWS_MAX_BYTES, []
+    with context.sessions.begin() as session:
+        rows = previews.newest_first(session)
+        for preview_id, status, created_at in rows:
+            if status in previews.LIVE:
+                continue
+            folder = folders.get(preview_id)
+            room -= _size(folder) if folder else 0
+            if room < 0 or now - aware(created_at) > PREVIEWS_KEPT_FOR:
+                gone.append(preview_id)
+        for first in range(0, len(gone), BATCH):
+            previews.remove(session, gone[first : first + BATCH])
+    known = {preview_id for preview_id, *_ in rows}
+    for preview_id, folder in folders.items():
+        if preview_id in gone or (preview_id not in known and _is_old(folder, now)):
+            _delete(folder)
+
+
 def clean(context: Context, now: datetime) -> None:
+    _clean_previews(context, now)
+    _clean_rounds(context, now)
+
+
+def _clean_rounds(context: Context, now: datetime) -> None:
     folders = _folders(context.settings.work_dir / "rounds")
     names = list(folders)
     states: dict[UUID, tuple] = {}

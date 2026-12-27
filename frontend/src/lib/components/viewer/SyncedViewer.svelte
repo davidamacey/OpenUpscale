@@ -1,10 +1,10 @@
 <!--
-  Every output of one clip, played from one transport. The videos stay mounted when the layout or the
-  shown output changes, so nothing restarts. Outputs are known here by label only. The original is beside
-  them to compare with; it is no output and is not scored.
+  Every output of one clip, played from one transport, for a blind round and for a preview. The videos stay
+  mounted when the layout or the shown output changes, so nothing restarts. Outputs are known here by label
+  only. The original is beside them to compare with; it is no output and is not scored.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Icon from '../ui/Icon.svelte';
   import VideoPane from './VideoPane.svelte';
   import ViewerControls from './ViewerControls.svelte';
@@ -14,18 +14,28 @@
   import { commandFor, type Command } from '#lib/viewer/keys.js';
   import { Transport } from '#lib/viewer/transport.js';
   import { FIT, panBy, zoomAt, zoomTransform } from '#lib/viewer/zoom.js';
-  import type { Clip } from '#lib/api/types.js';
-
-  let {
-    clip,
-    broken = $bindable(),
-  }: {
-    clip: Clip;
-    /** By output ID, and by clip ID for the original: the video could not be played. */
-    broken: Record<string, boolean>;
-  } = $props();
+  import type { Clip, Output } from '#lib/api/types.js';
 
   type Layout = 'one' | 'side' | 'wipe';
+  type Viewed = Pick<Clip, 'id' | 'frame_rate' | 'original'> & {
+    outputs: Pick<Output, 'id' | 'label' | 'video_url'>[];
+  };
+
+  let {
+    label,
+    clip,
+    broken = $bindable(),
+    start = {},
+  }: {
+    label: string;
+    clip: Viewed;
+    /** By output ID, and by clip ID for the original: the video could not be played. */
+    broken: Record<string, boolean>;
+    /** How it opens: by default the first output alone, and a wipe from the original. */
+    start?: { shown?: number; layout?: Layout; against?: string };
+  } = $props();
+
+  const id = $props.id();
   const LAYOUTS = [
     ['one', 'One at a time', 'square'],
     ['side', 'Side by side', 'columns-2'],
@@ -36,11 +46,13 @@
   const original = $derived(clip.original.video_url);
   const videos: Record<string, HTMLVideoElement> = {};
   let ratio = $state(16 / 9);
-  let shown = $state(0);
-  let layout = $state<Layout>('one');
+  let shown = $state(untrack(() => start.shown ?? 0));
+  let layout = $state<Layout>(untrack(() => start.layout ?? 'one'));
   /** With one at a time: the original instead of the output. */
   let onOriginal = $state(false);
-  /** Where a wipe changes from the original, on the left, to the output. */
+  /** The ID of what a wipe starts from, on the left: the original, or another output. */
+  let against = $state(untrack(() => start.against ?? clip.id));
+  /** Where a wipe changes to the output. */
   let split = $state(0.5);
   let truePixels = $state(false);
   let zoom = $state(FIT);
@@ -54,6 +66,17 @@
       .filter((id) => videos[id] && !broken[id])
       .map((id) => videos[id]);
   const transport = new Transport(playable);
+  /** What the wipe can start from. The output itself is never on both sides. */
+  const lefts = $derived([
+    ...(original ? [{ id: clip.id, label: 'Original' }] : []),
+    ...outputs.filter((_, i) => i !== shown),
+  ]);
+  const left = $derived(lefts.find((one) => one.id === against)?.id ?? lefts[0]?.id);
+  const partOf = (one: string, isShown: boolean) => {
+    if (layout !== 'wipe') return undefined;
+    if (one === left) return { from: 0, to: split };
+    return isShown ? { from: split, to: 1 } : undefined;
+  };
   const alone = $derived(layout === 'one' && onOriginal && !!original);
   const fps = $derived(clip.frame_rate || DEFAULT_FPS);
 
@@ -154,7 +177,7 @@
 <section
   {@attach keepFocus}
   class="surface space-y-3 p-3 outline-none"
-  aria-label="Blind viewer"
+  aria-label={label}
   tabindex="-1"
 >
   <div class="flex flex-wrap items-center gap-2">
@@ -221,8 +244,8 @@
         url={original}
         {ratio}
         stacked={layout !== 'side'}
-        active={layout === 'wipe' || alone}
-        clip={layout === 'wipe' ? { from: 0, to: split } : undefined}
+        active={(layout === 'wipe' && left === clip.id) || alone}
+        clip={partOf(clip.id, false)}
         {truePixels}
         showSize
         transform={zoomTransform(zoom)}
@@ -242,8 +265,8 @@
         url={output.video_url}
         {ratio}
         stacked={layout !== 'side'}
-        active={i === shown && !alone}
-        clip={layout === 'wipe' ? { from: split, to: 1 } : undefined}
+        active={(i === shown && !alone) || (layout === 'wipe' && left === output.id)}
+        clip={partOf(output.id, i === shown)}
         transform={zoomTransform(zoom)}
         zoomed={zoom.scale > 1}
         failed={broken[output.id] ?? false}
@@ -273,11 +296,18 @@
     {/if}
   </div>
   {#if layout === 'wipe'}
-    <label class="flex items-center gap-3 text-body text-fg-2">
-      Original
+    <div class="flex flex-wrap items-center gap-3 text-body text-fg-2">
+      <label class="sr-only" for="{id}-left">Compare with</label>
+      <select
+        id="{id}-left"
+        class="select w-auto max-w-full"
+        bind:value={() => left, (chosen) => (against = chosen ?? clip.id)}
+      >
+        {#each lefts as one (one.id)}<option value={one.id}>{one.label}</option>{/each}
+      </select>
       <input
         type="range"
-        class="range"
+        class="range min-w-40 flex-1"
         aria-label="Wipe position"
         min="0"
         max="1"
@@ -286,7 +316,7 @@
         {@attach rangeFill(split)}
       />
       {outputs[shown].label}
-    </label>
+    </div>
   {/if}
 
   <ViewerControls

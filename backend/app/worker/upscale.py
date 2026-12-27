@@ -23,6 +23,7 @@ from app.services.errors import ServiceError
 from app.services.options import GPU_WORKER
 from app.worker import heartbeat, process, progress
 from app.worker.context import Context
+from app.worker.excerpts import output_args
 from app.worker.lease import Lease, closed_on_error, stored, tried
 
 JOB_TIMEOUT_S = 48 * 3600
@@ -111,8 +112,7 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
         [
             str(settings.openupscale), "upscale", str(source), "-o", str(staging),
             "--height", str(job.height), "--motion", job.motion, "--model", job.engine,
-            "--codec", written.codec, "--quality", written.quality, "--bits", str(written.bit_depth),
-            "--container", written.container, "--audio", written.audio,
+            *output_args(written),
         ],
         timeout_s=JOB_TIMEOUT_S,
         env={"MODEL_STORE_DIR": str(settings.model_store_dir)},

@@ -80,6 +80,17 @@ def waiting(session: Session) -> int:
     return session.scalar(select(func.count()).select_from(Job).where(Job.status == "queued"))
 
 
+def running(session: Session) -> Job | None:
+    """The job that has run longest. Index: ix_jobs_status_id."""
+    return session.scalar(select(Job).where(Job.status == "running").order_by(Job.id).limit(1))
+
+
+def any_live_with(session: Session, engine: str) -> bool:
+    """A job with this model waits or runs. Index: ix_jobs_status_id."""
+    query = select(Job.id).where(Job.status.in_(LIVE), Job.engine == engine).limit(1)
+    return session.scalar(query) is not None
+
+
 def waiting_by_recipe(session: Session) -> list:
     """(model, height, number of jobs waiting). Index: ix_jobs_status_id."""
     query = select(Job.engine, Job.height, func.count()).where(Job.status == "queued")

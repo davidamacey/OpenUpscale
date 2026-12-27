@@ -12,7 +12,7 @@ from uuid import UUID
 from app.models import Clip, Round
 from app.repositories import rounds as repo
 from app.services.errors import ServiceError
-from app.worker import render
+from app.worker import excerpts, render
 from app.worker.context import Context
 from app.worker.lease import closed_on_error, stored
 
@@ -36,9 +36,9 @@ def _make(context: Context, round_: Round, clip: Clip) -> None:
     try:
         with closed_on_error(failed):
             try:
-                excerpt = render.cut_excerpt(context, clip, round_.motion, folder)
+                excerpt = excerpts.cut_excerpt(context, clip, round_.motion, folder)
             except (
-                render.RenderError,
+                excerpts.RenderError,
                 ServiceError,
                 OSError,
                 KeyError,

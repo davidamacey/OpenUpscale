@@ -16,8 +16,11 @@ export const api = {
   smoke: () => get<T.Task>('/system/smoke'),
   startSmoke: () => post<T.Task>('/system/smoke'),
   engines: () => get<T.Engine[]>('/engines'),
-  download: () => get<T.Task>('/engines/download'),
-  startDownload: () => post<T.Task>('/engines/download'),
+  downloadSuggested: () => post<T.Engine[]>('/engines/download'),
+  downloadEngine: (engineId: string) => post<T.Engine>(`/engines/${id(engineId)}/download`),
+  verifyEngine: (engineId: string) => post<T.Engine>(`/engines/${id(engineId)}/verify`),
+  removeEngine: async (engineId: string) =>
+    (await http.delete<T.Engine>(`/engines/${id(engineId)}/weights`)).data,
   roots: () => get<string[]>('/media/roots'),
   browse: (root: string, path: string, cursor: string | null) =>
     get<T.Page<T.MediaEntry>>('/media/browse', { root, path, cursor, limit: 100 }),
@@ -36,6 +39,12 @@ export const api = {
     put<T.Round>(`/rounds/${id(roundId)}/scores`, body),
   results: () => get<T.Result[]>('/results'),
   agreement: () => get<T.Agreement[]>('/results/agreement'),
+  createPreview: (body: T.PreviewRequest) => post<T.Preview>('/previews', body),
+  previewJob: (jobId: string) => post<T.Preview>(`/jobs/${id(jobId)}/preview`, {}),
+  preview: (previewId: string) => get<T.Preview>(`/previews/${id(previewId)}`),
+  cancelPreview: (previewId: string) => post<T.Preview>(`/previews/${id(previewId)}/cancel`),
+  queuePreview: (previewId: string, outputId: string) =>
+    post<T.QueuedBatch>(`/previews/${id(previewId)}/outputs/${id(outputId)}/queue`, {}),
   presets: () => get<T.Preset[]>('/presets'),
   createPreset: (body: T.PresetRequest) => post<T.Preset>('/presets', body),
   updatePreset: (presetId: string, body: T.PresetRequest) =>

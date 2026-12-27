@@ -13,7 +13,7 @@ import pytest
 from app.models import Clip, Output, Round
 from app.repositories import rounds as repo
 from app.services.rounds import review_path
-from app.worker import render
+from app.worker import excerpts, render
 
 
 @pytest.fixture(autouse=True)
@@ -85,18 +85,18 @@ def test_review_copies_of_a_clip_are_in_step(context, motion, frames, rate):
 def test_a_failed_engine_fails_the_round_but_not_the_others(context):
     # span's weight file here is not a model, and there is no GPU runner to call.
     round_id = stored_round(context, "progressive", ["lanczos", "span"])
-    original = render.render_engine
+    original = excerpts.render_engine
 
     def failing(ctx, excerpt, engine, height, folder):
         if engine == "span":
-            raise render.RenderError("boom")
+            raise excerpts.RenderError("boom")
         return original(ctx, excerpt, engine, height, folder)
 
-    render.render_engine = failing
+    excerpts.render_engine = failing
     try:
         render.render_round(context, round_id)
     finally:
-        render.render_engine = original
+        excerpts.render_engine = original
     with context.sessions() as session:
         round_ = repo.get(session, round_id)
     assert round_.status == "failed"
