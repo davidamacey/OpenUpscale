@@ -20,3 +20,4 @@ frontend/src/tests/queue.test.ts::starts from the model saved on Judge for the k
 tests/backend/test_job_model.py::test_a_chosen_model_that_is_not_downloaded_is_named	tests/backend/test_presets.py::test_a_model_that_is_missing_is_named
 tests/backend/test_job_model.py::test_the_model_chosen_for_a_kind_of_source_is_the_one_its_jobs_use	tests/backend/test_presets.py::test_the_model_judged_best_goes_before_the_suggestion
 tests/backend/test_job_model.py::test_without_a_chosen_model_the_answer_says_so	without a judged model the preset gives a suggestion: tests/backend/test_presets.py::test_the_model_judged_best_goes_before_the_suggestion
+tests/test_fetch_models.py::test_the_environment_goes_before_config_local	tests/test_fetch_models.py::test_the_environment_goes_before_the_settings_file

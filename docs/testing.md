@@ -66,7 +66,7 @@ resize on a generated clip; picture quality is not judged by it). Until motion d
 | `vsr`, `vsr-ultra` | NVIDIA Video Super Resolution, quality High and Ultra | runner |
 
 The `anime` and `realesr-animevideov3` engines use the same model in two runtimes. The weight folder is
-`MODEL_STORE_DIR`, set in `config.local` (ignored by git); it defaults to `weights/`.
+`MODEL_STORE_DIR`, set in `.env` (ignored by git); it defaults to `weights/`.
 
 ## Inventory
 

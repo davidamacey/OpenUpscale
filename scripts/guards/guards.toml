@@ -10,4 +10,6 @@ exclude = [
 
 [docs_vs_code]
 # Environment variable prefixes docs may name; each must be read by code. Example: ["APP_"]
-env_prefixes = []
+env_prefixes = [
+  "AI_", "APP_", "DB_", "GATE_", "MEDIA_", "MODEL_", "OPENUPSCALE_", "PLEX_", "POSTGRES_", "SESSION_", "SUITE_", "WORKER_",
+]

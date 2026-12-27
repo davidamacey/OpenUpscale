@@ -181,6 +181,7 @@ class Folder(BaseModel):
     path: str
     writable: bool
     free_gb: float
+    empty: bool = Field(description="holds nothing: not used, or a share that is away")
 
 
 class Grading(BaseModel):
@@ -191,6 +192,7 @@ class Grading(BaseModel):
 
 
 class System(BaseModel):
+    version: str
     gpus: list[Gpu]
     folders: list[Folder]
     worker_online: bool
@@ -537,6 +539,14 @@ class QueuedBatch(BaseModel):
 
 class MoveRequest(BaseModel):
     to: Literal["top"]
+
+
+class Preferences(BaseModel):
+    default_preset: str | None = Field(
+        description="what Videos starts with; null: the preset made for the media folder"
+    )
+    min_free_disk_gb: int = Field(ge=0, le=100_000, description="in the output folder")
+    min_free_gpu_mb: int = Field(ge=0, le=1_000_000, description="0: not looked at")
 
 
 class Queue(BaseModel):

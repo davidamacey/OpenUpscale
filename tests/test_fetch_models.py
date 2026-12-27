@@ -19,7 +19,7 @@ def repo(tmp_path) -> Path:
     """A copy of the script, so that no test can reach the real model store."""
     (tmp_path / "scripts").mkdir()
     (tmp_path / "models").mkdir()
-    for name in ("fetch_models.sh", "checks.sh"):
+    for name in ("fetch_models.sh", "checks.sh", "env_file.sh"):
         shutil.copy(ROOT / "scripts" / name, tmp_path / "scripts" / name)
     (tmp_path / "source.pth").write_bytes(GOOD)
     listed(tmp_path, GOOD)
@@ -68,8 +68,8 @@ def test_a_damaged_file_stays_when_the_new_one_is_wrong_too(repo):
     assert (repo / "weights/span.pth").read_bytes() == b"of another project"
 
 
-def test_the_environment_goes_before_config_local(repo):
-    (repo / "config.local").write_text(f"MODEL_STORE_DIR={repo}/configured\n")
+def test_the_environment_goes_before_the_settings_file(repo):
+    (repo / ".env").write_text("MODEL_STORE_DIR=./configured  # weights\n")
     assert fetch(repo, MODEL_STORE_DIR=str(repo / "given")).returncode == 0
     assert (repo / "given/span.pth").is_file()
     assert not (repo / "configured").exists()
@@ -78,7 +78,7 @@ def test_the_environment_goes_before_config_local(repo):
 
 
 def test_the_command_line_uses_the_same_order(repo):
-    (repo / "config.local").write_text("MODEL_STORE_DIR=/configured\n")
+    (repo / ".env").write_text("MODEL_STORE_DIR=/configured\n")
     script = f'ROOT={repo}; source "$ROOT/scripts/checks.sh"; echo "$model_store"'
     for env, expected in (({"MODEL_STORE_DIR": "/given"}, "/given"), ({}, "/configured")):
         done = subprocess.run(

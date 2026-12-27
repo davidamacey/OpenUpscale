@@ -9,9 +9,11 @@ import type {
   Output,
   OutputSettings,
   Page,
+  Preferences,
   Preset,
   Queue,
   Round,
+  System,
 } from '#lib/api/types.js';
 
 interface Request {
@@ -129,13 +131,8 @@ export function resetServer(): void {
   changes = [];
   answers = {
     'GET /session': () => ({ mode: 'open', signed_in: true, sign_out_url: null }),
-    'GET /system': () => ({
-      gpus: [],
-      folders: [],
-      worker_online: true,
-      plex: 'off',
-      grading: { status: 'off', faces: 'off' },
-    }),
+    'GET /system': () => SYSTEM,
+    'GET /preferences': () => PREFERENCES,
     'GET /options': () => OPTIONS,
     'GET /engines': () => ENGINES,
     'GET /presets': () => PRESETS,
@@ -216,6 +213,27 @@ export function scoredRound(): Round {
   );
   return round;
 }
+
+const folder = (name: string, empty: boolean) => ({
+  name,
+  path: `/media/${name}`,
+  writable: false,
+  free_gb: 100,
+  empty,
+});
+export const SYSTEM: System = {
+  version: '0.1.0',
+  gpus: [{ index: 0, name: 'Test card', memory_used_mb: 2000, memory_total_mb: 24000 }],
+  folders: [folder('tv', false), folder('movies', true)],
+  worker_online: true,
+  plex: 'off',
+  grading: { status: 'off', faces: 'off' },
+};
+const PREFERENCES: Preferences = {
+  default_preset: null,
+  min_free_disk_gb: 10,
+  min_free_gpu_mb: 0,
+};
 
 export const QUEUE: Queue = {
   paused: false,

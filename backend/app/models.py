@@ -311,5 +311,7 @@ class Preferences(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False, default=1)
     queue_paused: Mapped[bool] = mapped_column(default=False, server_default=false())
     min_free_disk_gb: Mapped[int] = mapped_column(default=10, server_default="10")
+    # The id of a built-in or saved preset; NULL: by media folder.
+    default_preset: Mapped[str | None] = mapped_column(String(36))
     # 0: not looked at.
     min_free_gpu_mb: Mapped[int] = mapped_column(default=0, server_default="0")

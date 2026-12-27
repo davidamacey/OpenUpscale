@@ -26,6 +26,7 @@
   let roots = $state<string[] | null>(null);
   let engines = $state<Engine[]>([]);
   let presets = $state<Preset[]>([]);
+  let preferred = $state<string | null>(null);
   let root = $state('');
   let path = $state('');
   /** The chosen video, and the media folder it is in. */
@@ -80,8 +81,15 @@
   async function load() {
     error = '';
     try {
-      [roots, engines, presets] = await Promise.all([api.roots(), api.engines(), api.presets()]);
-      root ||= roots[0] ?? '';
+      const [found, models, all, preferences] = await Promise.all([
+        api.roots(),
+        api.engines(),
+        api.presets(),
+        api.preferences(),
+      ]);
+      [roots, engines, presets] = [found, models, all];
+      preferred = preferences.default_preset;
+      root ||= found[0] ?? '';
     } catch (err) {
       error = errorText(err);
     }
@@ -94,7 +102,14 @@
   {#key `${root}/${entry.path}`}
     <FileDetails {root} {entry}>
       {#snippet children(info)}
-        <QueueForm {root} path={entry.path} lines={info.height} {engines} bind:presets />
+        <QueueForm
+          {root}
+          path={entry.path}
+          lines={info.height}
+          {engines}
+          {preferred}
+          bind:presets
+        />
       {/snippet}
     </FileDetails>
   {/key}
@@ -113,7 +128,7 @@
     <EmptyState
       icon="folder"
       title="No media folders"
-      description="Set the media folders in the .env file and restart."
+      description="No media folder has anything in it. Set them in the .env file and restart."
     />
   {:else if roots}
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -196,7 +211,7 @@
         {:else}
           <p class="text-body text-fg-2">Select a video to see it, or queue the whole folder.</p>
           {#key root}
-            <QueueForm {root} {path} {engines} bind:presets folder />
+            <QueueForm {root} {path} {engines} {preferred} bind:presets folder />
           {/key}
         {/if}
       </aside>

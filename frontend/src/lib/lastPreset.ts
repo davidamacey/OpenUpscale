@@ -2,11 +2,12 @@ import type { Preset } from '#lib/api/types.js';
 
 const key = (root: string) => `openupscale:preset:${root}`;
 
-/** The preset used last for this media folder; at first the one made for it. */
+/** The preset used last for this media folder; at first the preferred one, or the one made for the folder. */
 export function startPreset(
   presets: Preset[],
   root: string,
-  storage: Pick<Storage, 'getItem'>
+  storage: Pick<Storage, 'getItem'>,
+  preferred: string | null = null
 ): Preset | undefined {
   let last: string | null = null;
   try {
@@ -16,6 +17,7 @@ export function startPreset(
   }
   return (
     presets.find((preset) => preset.id === last) ??
+    presets.find((preset) => preset.id === preferred) ??
     presets.find((preset) => preset.roots.includes(root)) ??
     presets[0]
   );

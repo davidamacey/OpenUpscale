@@ -28,15 +28,16 @@ check_secrets() {
 }
 
 check_app() {
-    if [[ ! -f $ROOT/.env ]]; then
+    if ! web_is_set_up; then
         ok "web app is not set up (optional: ./setup-openupscale.sh --web)"
         return 0
     fi
     local name folder image port bind running service stopped=()
     for name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES OUTPUT_DIR WORK_DIR MODEL_STORE_DIR; do
         folder=$(env_value "$name")
-        # Relative folders are relative to the repository, as Compose reads them.
-        [[ $folder == /* ]] || folder="$ROOT/${folder#./}"
+        # An unused media folder is empty.
+        [[ -n $folder || $name != MEDIA_* ]] || continue
+        folder=$(from_root "$folder")
         [[ -d $folder ]] \
             || bad "web app: the $name folder does not exist: $folder" "./setup-openupscale.sh --web (see --help)"
     done
@@ -73,10 +74,10 @@ cmd_doctor() {
     : "${model_store:?}" "${problems:?}" "${warnings:?}"
     check_tools
     check_nvenc
-    check_docker "$([[ -f $ROOT/.env ]] && echo web)"
+    check_docker "$(web_is_set_up && echo web)"
     # The web app has its own card, saved in .env; check that one unless another was asked for.
-    local card=${gpu:?} saved=""
-    [[ ! -f $ROOT/.env ]] || saved=$(env_value WORKER_GPU)
+    local card=${gpu:?} saved
+    saved=$(env_value WORKER_GPU)
     [[ -n ${gpu_given:-} || -n ${OPENUPSCALE_GPU:-} || ! $saved =~ ^[0-9]+$ ]] || card=$saved
     check_gpu "$card"
     check_images

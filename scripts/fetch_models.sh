@@ -3,13 +3,11 @@
 # Usage: scripts/fetch_models.sh [group ...]   (default: core; also: grading, grading-faces, seedvr2)
 set -euo pipefail
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# config.local fills in what the environment does not say.
-given_store=${MODEL_STORE_DIR:-}
-# shellcheck source=/dev/null
-[[ -f $root/config.local ]] && source "$root/config.local"
-store=${given_store:-${MODEL_STORE_DIR:-$root/weights}}
-manifest=${MODEL_MANIFEST:-$root/models/manifest.tsv}
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/env_file.sh
+source "$ROOT/scripts/env_file.sh"
+store=$model_store
+manifest=${MODEL_MANIFEST:-$ROOT/models/manifest.tsv}
 groups=("${@:-core}")
 
 matches() { echo "$1  $2" | sha256sum --check --status; } # <checksum> <file>

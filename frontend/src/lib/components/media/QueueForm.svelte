@@ -22,6 +22,7 @@
     folder = false,
     lines = null,
     engines,
+    preferred = null,
     presets = $bindable(),
   }: {
     root: string;
@@ -30,6 +31,8 @@
     /** The height of the video, where it is known. */
     lines?: number | null;
     engines: Engine[];
+    /** The preset of the preferences. */
+    preferred?: string | null;
     presets: Preset[];
   } = $props();
 
@@ -41,7 +44,7 @@
   });
   type Draft = ReturnType<typeof draftOf>;
 
-  const first = untrack(() => startPreset(presets, root, localStorage) ?? presets[0]);
+  const first = untrack(() => startPreset(presets, root, localStorage, preferred) ?? presets[0]);
   let presetId = $state(first.id);
   let draft = $state<Draft>(draftOf(first));
   let onExisting = $state<OnExisting>(defaultOf(optionsStore.all.on_existing));
@@ -124,7 +127,7 @@
       const { id, name } = preset;
       await api.deletePreset(id);
       const left = presets.filter((p) => p.id !== id);
-      choose(startPreset(left, root, localStorage) ?? left[0]);
+      choose(startPreset(left, root, localStorage, preferred) ?? left[0]);
       presets = left;
       return `Deleted ${name}`;
     });

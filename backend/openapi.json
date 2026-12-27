@@ -517,6 +517,11 @@
       },
       "Folder": {
         "properties": {
+          "empty": {
+            "description": "holds nothing: not used, or a share that is away",
+            "title": "Empty",
+            "type": "boolean"
+          },
           "free_gb": {
             "title": "Free Gb",
             "type": "number"
@@ -538,7 +543,8 @@
           "name",
           "path",
           "writable",
-          "free_gb"
+          "free_gb",
+          "empty"
         ],
         "title": "Folder",
         "type": "object"
@@ -2168,6 +2174,43 @@
         "title": "Page[RoundSummary]",
         "type": "object"
       },
+      "Preferences": {
+        "properties": {
+          "default_preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what Videos starts with; null: the preset made for the media folder",
+            "title": "Default Preset"
+          },
+          "min_free_disk_gb": {
+            "description": "in the output folder",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Min Free Disk Gb",
+            "type": "integer"
+          },
+          "min_free_gpu_mb": {
+            "description": "0: not looked at",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Min Free Gpu Mb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "default_preset",
+          "min_free_disk_gb",
+          "min_free_gpu_mb"
+        ],
+        "title": "Preferences",
+        "type": "object"
+      },
       "Preset": {
         "description": "Everything a job needs, for one kind of source.",
         "properties": {
@@ -3203,12 +3246,17 @@
             "title": "Plex",
             "type": "string"
           },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
           "worker_online": {
             "title": "Worker Online",
             "type": "boolean"
           }
         },
         "required": [
+          "version",
           "gpus",
           "folders",
           "worker_online",
@@ -5466,6 +5514,176 @@
         "summary": "Output Video",
         "tags": [
           "judge"
+        ]
+      }
+    },
+    "/api/preferences": {
+      "get": {
+        "operationId": "get_preferences_api_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Preferences",
+        "tags": [
+          "preferences"
+        ]
+      },
+      "put": {
+        "operationId": "save_preferences_api_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Save Preferences",
+        "tags": [
+          "preferences"
         ]
       }
     },

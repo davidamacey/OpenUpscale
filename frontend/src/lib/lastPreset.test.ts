@@ -10,8 +10,10 @@ it('starts with the preset of the folder, then with the one used there last', ()
   };
   expect(startPreset(PRESETS, 'home', storage)?.id).toBe('home-video');
   expect(startPreset(PRESETS, 'elsewhere', storage)?.id).toBe(PRESETS[0].id);
+  expect(startPreset(PRESETS, 'home', storage, 'plain-resize')?.id).toBe('plain-resize');
+  expect(startPreset(PRESETS, 'home', storage, 'gone')?.id).toBe('home-video');
   rememberPreset(storage, 'home', 'film');
-  expect(startPreset(PRESETS, 'home', storage)?.id).toBe('film');
+  expect(startPreset(PRESETS, 'home', storage, 'plain-resize')?.id).toBe('film');
   expect(startPreset(PRESETS, 'tv', storage)?.id).toBe('live-action');
   // One that was deleted since.
   rememberPreset(storage, 'home', 'gone');

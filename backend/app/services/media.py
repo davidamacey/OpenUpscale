@@ -19,8 +19,18 @@ VIDEO_RE = re.compile(r"\.(avi|mkv|mp4|m4v|mov|mpg|mpeg|ts|wmv)$", re.IGNORECASE
 MAX_FOLDER_JOBS = 2000
 
 
+def is_empty(folder: Path) -> bool:
+    """Hidden files do not count: one keeps the folder that Compose mounts for an unused root."""
+    try:
+        with os.scandir(folder) as entries:
+            return all(entry.name.startswith(".") for entry in entries)
+    except OSError:
+        return True
+
+
 def roots(settings: Settings) -> list[str]:
-    return list(settings.media_roots())
+    """The media folders with something in them."""
+    return [name for name, path in settings.media_roots().items() if not is_empty(path)]
 
 
 def root_dir(settings: Settings, root: str) -> Path:

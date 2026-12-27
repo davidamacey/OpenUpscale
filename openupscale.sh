@@ -146,7 +146,7 @@ cmd_info() {
 cmd_stack() { # cmd_stack <start|stop|status|logs> [service]
     local action=$1
     shift
-    [[ -f $ROOT/.env ]] || die "the web app is not set up: run ./setup-openupscale.sh --web"
+    web_is_set_up || die "the web app is not set up: run ./setup-openupscale.sh --web"
     need docker
     cd "$ROOT"
     case $action in

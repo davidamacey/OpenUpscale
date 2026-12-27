@@ -13,7 +13,7 @@ from app import schemas
 from app.config import Settings
 from app.models import TaskRun, utcnow
 from app.repositories import state
-from app.services import weights
+from app.services import media, weights
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, Unavailable
 from app.services.options import GPU_WORKER
@@ -42,12 +42,14 @@ def report(session: Session, settings: Settings, plex: Status) -> schemas.System
             path=str(path),
             writable=os.access(path, os.W_OK),
             free_gb=round(shutil.disk_usage(path).free / 1e9, 1),
+            empty=media.is_empty(path),
         )
         for name, path in paths.items()
         if path.is_dir()
     ]
     gpus = [schemas.Gpu(**gpu) for gpu in worker.gpus] if online else []
     return schemas.System(
+        version=(settings.repo_root / "VERSION").read_text().strip(),
         gpus=gpus,
         folders=folders,
         worker_online=online,

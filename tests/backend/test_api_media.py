@@ -82,7 +82,7 @@ def test_errors_have_one_shape_and_pages_a_limit(client):
 
 
 def test_browse_pages_by_cursor_and_reads_info(client):
-    assert client.get("/api/media/roots").json() == ["tv", "movies", "home"]
+    assert client.get("/api/media/roots").json() == ["tv"]
     top = client.get("/api/media/browse", params={"root": "tv"}).json()
     assert [(e["path"], e["is_dir"]) for e in top["items"]] == [("Show", True)]
     query = {"root": "tv", "path": "Show", "limit": 1}

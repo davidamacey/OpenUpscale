@@ -45,6 +45,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Presets: say what a video is and press Queue. Each uses the model judged best for its kind of source, or until then
   one that is labelled a suggestion; save your own. Queued work keeps the settings it was queued with.
 - Fixed: the model chosen on Judge was never used by the queue.
+- Settings page: preferences that are kept in the database, cards, folders and space, connections, and a report to copy
+  for help. Media folders that are not used may stay unset, and empty ones are not shown.
+- Changed: `.env` is the only settings file. The model store in `config.local` is no longer read; run
+  `./setup-openupscale.sh` once, which moves it. The placeholder database password is refused.
 - Read-only library inventory, media profile and model list.
 - Blind engine comparison, plain-resize control engine and a GPU smoke test.
 - Earlier attempts imported with their history under `legacy/`.
