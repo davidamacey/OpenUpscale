@@ -1,0 +1,122 @@
+"""The worker's entry points on Celery's in-memory broker: what is sent, to which queue, what it runs."""
+
+from __future__ import annotations
+
+import importlib
+import re
+import time
+from pathlib import Path
+from queue import Empty
+from uuid import uuid4
+
+import pytest
+from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, CeleryDispatcher
+
+ROOT = Path(__file__).resolve().parents[2]
+WAIT_S = 5
+
+
+@pytest.fixture
+def tasks(context, monkeypatch):
+    """The module a worker runs, on this test's settings and with empty queues."""
+    monkeypatch.setenv("CELERY_BROKER_URL", "memory://")
+    module = importlib.import_module("app.worker.tasks")
+    monkeypatch.setattr(module, "context", lambda: context)
+    monkeypatch.setattr(module.heartbeat, "start", lambda _context: None)
+    for queue in (GPU_QUEUE, DOWNLOAD_QUEUE):
+        received(module.app, queue, wait_s=0)
+    return module
+
+
+def received(app, queue: str, wait_s: float = WAIT_S) -> list[tuple]:
+    """Takes what waits in a queue: the task names with their arguments."""
+    found = []
+    with app.connection_for_read() as connection, connection.SimpleQueue(queue) as waiting:
+        until = time.monotonic() + wait_s
+        while not found and time.monotonic() <= until:
+            try:
+                while True:
+                    message = waiting.get(block=False)
+                    message.ack()
+                    found.append((message.headers["task"], *message.payload[0]))
+            except Empty:
+                time.sleep(0.02)
+    return found
+
+
+WORK = {
+    "render_round": (GPU_QUEUE, "render", "render_round"),
+    "grade_round": (GPU_QUEUE, "grade", "grade_round"),
+    "upscale_job": (GPU_QUEUE, "upscale", "run_job"),
+    "smoke": (GPU_QUEUE, "maintenance", "smoke"),
+    "download": (DOWNLOAD_QUEUE, "maintenance", "download"),
+}
+
+
+@pytest.mark.parametrize("name", WORK)
+def test_a_task_reaches_its_queue_and_runs_its_own_work(tasks, context, monkeypatch, name):
+    queue, module, function = WORK[name]
+    ran = []
+    monkeypatch.setattr(getattr(tasks, module), function, lambda *args: ran.append(args))
+    ids = [uuid4()] if name.endswith(("round", "job")) else []
+    getattr(CeleryDispatcher(tasks.app), name)(*ids)
+    ((task, *arguments),) = received(tasks.app, queue)
+    assert arguments == [str(i) for i in ids]
+    tasks.app.tasks[task](*arguments)
+    assert ran == [(context, *ids)]
+
+
+def test_every_queue_that_is_sent_to_has_a_worker():
+    """A worker takes from the queues after -Q; anything else would wait for ever."""
+    taken = [
+        queue
+        for file in ("docker-compose.yml", "backend/worker.Dockerfile")
+        for queue in re.findall(r'"-Q", "([^"]+)"', (ROOT / file).read_text())
+    ]
+    assert sorted(taken) == sorted([GPU_QUEUE, DOWNLOAD_QUEUE])
+
+
+def test_a_grade_is_sent_after_a_render_that_failed(tasks, monkeypatch):
+    waiting = []
+
+    def crash(*_args):
+        raise RuntimeError("out of memory")
+
+    monkeypatch.setattr(tasks.render, "render_round", crash)
+    monkeypatch.setattr(tasks.grade, "send_waiting", lambda *_args: waiting.append(True))
+    with pytest.raises(RuntimeError, match="out of memory"):
+        tasks.render_round(str(uuid4()))
+    assert waiting == [True]
+
+
+@pytest.mark.parametrize(
+    ("role", "beats", "expected"), [("gpu", 1, ["openupscale.upscale_job"]), ("download", 0, [])]
+)
+def test_only_the_gpu_worker_picks_up_jobs_at_start(
+    tasks, client, monkeypatch, role, beats, expected
+):
+    started = []
+    monkeypatch.setattr(tasks.heartbeat, "start", started.append)
+    monkeypatch.setenv("WORKER_ROLE", role)
+    body = {"root": "tv", "path": "Show/one.mkv", "engine": "lanczos"}
+    client.post("/api/jobs", json=body).raise_for_status()
+    tasks.on_ready()
+    sent = received(tasks.app, GPU_QUEUE, wait_s=WAIT_S if expected else 0.5)
+    assert [name for name, *_ in sent] == expected
+    assert len(started) == beats
+
+
+@pytest.mark.parametrize(
+    ("command", "log"),
+    [(["sh", "-c", "echo no space; exit 3"], "no space"), (["/nowhere/fetch"], "/nowhere/fetch")],
+)
+def test_a_command_that_fails_is_reported_as_failed(client, context, monkeypatch, command, log):
+    from app.worker import maintenance
+
+    client.post("/api/engines/download")
+    real = maintenance.process.run
+    monkeypatch.setattr(maintenance.process, "run", lambda _cmd, **kw: real(command, **kw))
+    maintenance.download(context)
+    task = client.get("/api/engines/download").json()
+    assert task["status"] == "failed"
+    assert log in task["log"]

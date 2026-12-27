@@ -22,3 +22,10 @@ runs = ".venv/bin/pytest tests/db"
 needs = ["docker"]
 paths = ["tests/db/**"]
 markers = ["db"]
+
+[tier.motion-grid]
+description = "Motion detection on all 48 kinds of lossy clip; a plain run takes 12 of them. For changes to scripts/motion.sh."
+runs = ".venv/bin/pytest -m motion_grid tests/test_motion.py"
+needs = ["ffmpeg"]
+paths = ["tests/test_motion.py"]
+markers = ["motion_grid"]
