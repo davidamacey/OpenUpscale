@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 
 import pytest
+from conftest import job_body
 
 
 @pytest.fixture
@@ -35,7 +36,7 @@ def test_a_path_outside_its_root_is_refused(client, queue, secret, path):
     query = {"root": "tv", "path": path}
     assert client.get("/api/media/info", params=query).status_code == 400
     assert client.get("/api/media/browse", params=query).status_code == 400
-    job = client.post("/api/jobs", json={**query, "engine": "lanczos"})
+    job = client.post("/api/jobs", json=job_body(path))
     assert job.status_code == 400
     clip = {**query, "start_s": 0, "seconds": 2}
     body = {"name": "x", "source_kind": "film", "clips": [clip], "engines": ["lanczos", "span"]}
@@ -46,7 +47,7 @@ def test_a_path_outside_its_root_is_refused(client, queue, secret, path):
 def test_folder_jobs_and_listings_leave_outward_links_out(client, secret):
     listed = client.get("/api/media/browse", params={"root": "tv", "path": "Show"}).json()
     assert [e["name"] for e in listed["items"]] == ["inside.mkv", "one.mkv", "two.mkv"]
-    jobs = client.post("/api/jobs", json={"root": "tv", "path": "Show", "engine": "lanczos"})
+    jobs = client.post("/api/jobs", json=job_body("Show"))
     assert [j["source"] for j in jobs.json()["jobs"]] == [
         "tv/Show/inside.mkv",
         "tv/Show/one.mkv",
@@ -62,7 +63,7 @@ def test_unknown_root_and_non_video(client, settings):
 
 
 def test_an_empty_path_queues_the_whole_root(client):
-    jobs = client.post("/api/jobs", json={"root": "tv", "path": "", "engine": "lanczos"})
+    jobs = client.post("/api/jobs", json=job_body(""))
     assert [j["source"] for j in jobs.json()["jobs"]] == ["tv/Show/one.mkv", "tv/Show/two.mkv"]
 
 

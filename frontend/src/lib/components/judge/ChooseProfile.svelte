@@ -2,6 +2,7 @@
 <script lang="ts">
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
+  import { followers } from '#lib/lastPreset.js';
   import { labelOf } from '#lib/choices.js';
   import { optionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
@@ -19,7 +20,9 @@
   async function save() {
     try {
       await api.setProfile(round.source_kind, { engine: chosen, round_id: round.id });
-      toast.success(`Saved the model for ${kind}`);
+      const name = engines.find((e) => e.id === chosen)?.name;
+      const used = followers(await api.presets(), round.source_kind);
+      toast.success(`${name} is now used by the preset ${used}`);
     } catch (err) {
       toast.error(errorText(err));
     }

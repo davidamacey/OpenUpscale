@@ -14,8 +14,8 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from app.models import Job, MediaFile, OutputGrade, Profile, Round, TaskRun, utcnow
-from app.repositories import grades, jobs, library, rounds, state
+from app.models import Job, MediaFile, OutputGrade, Preset, Profile, Round, TaskRun, utcnow
+from app.repositories import grades, jobs, library, presets, rounds, state
 from sqlalchemy import Engine, create_engine, event, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -96,6 +96,9 @@ def calls(session: Session) -> dict[Callable, tuple]:
     round_ = session.scalars(select(Round).where(Round.status == "scored").limit(1)).one()
     job = session.scalars(select(Job).limit(1)).one()
     output = rounds.get(session, round_.public_id).clips[0].outputs[0]
+    saved = Preset(name="x", source_kind="film", height=480, motion="auto", output_settings={})
+    session.add(saved)
+    session.flush()
     now = utcnow()
     old = now - timedelta(minutes=2)
     stranger = uuid4()
@@ -146,9 +149,11 @@ def calls(session: Session) -> dict[Callable, tuple]:
         library.was_upscaled: ("tv", "Show 1/1.mkv"),
         library.names: (100, 500),
         library.rename: ([{"id": 1, "title": "x"}],),
+        presets.listing: (50,),
+        presets.get: (uuid4(),),
+        presets.remove: (saved,),
         state.ping: (),
         state.profiles: (),
-        state.profile_engine: ("film",),
         state.save_profile: ("film", "span", None),
         state.task_run: ("smoke",),
         state.claim_task: ("smoke", now),
@@ -163,7 +168,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
 def every_query() -> set[Callable]:
     """Public functions, without those that only build a statement or add a row."""
     found = set()
-    for module in (grades, jobs, library, rounds, state):
+    for module in (grades, jobs, library, presets, rounds, state):
         for name, function in inspect.getmembers(module, inspect.isfunction):
             own = function.__module__ == module.__name__ and not name.startswith("_")
             if own and not name.endswith("_query") and not name.startswith("add"):

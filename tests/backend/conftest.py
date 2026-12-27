@@ -79,6 +79,15 @@ class Outage:
         self.down = False
 
 
+def job_body(
+    path: str, *, preset_id: str = "plain-resize", on_existing: str = "skip", **choices
+) -> dict:
+    """A request for jobs. The choices are what differs from the preset."""
+    overrides = choices.pop("overrides", {}) | choices
+    asked = {"root": "tv", "path": path, "preset_id": preset_id, "on_existing": on_existing}
+    return asked | {"overrides": overrides}
+
+
 def readings(delta: float = 0.0, **changed) -> dict:
     """What the grader reports for one version: every measurement moved by delta, unless given."""
     every = {

@@ -39,7 +39,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
   AAC sound; on the Videos page and as `--codec`, `--quality`, `--bits`, `--container` and `--audio`. The worker tries
   its encoders and only offers what works. HDR sources, and picture subtitles in MP4, are refused before the model
   runs. A finished file is skipped or kept beside the new one, never replaced.
-- Fixed: a queued job uses the model chosen for its kind of source when none is named.
+- Presets: say what a video is and press Queue. Each uses the model judged best for its kind of source, or until then
+  one that is labelled a suggestion; save your own. Queued work keeps the settings it was queued with.
+- Fixed: the model chosen on Judge was never used by the queue.
 - Read-only library inventory, media profile and model list.
 - Blind engine comparison, plain-resize control engine and a GPU smoke test.
 - Earlier attempts imported with their history under `legacy/`.

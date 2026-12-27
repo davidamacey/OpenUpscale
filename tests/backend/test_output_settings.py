@@ -8,6 +8,7 @@ from uuid import UUID
 import pytest
 from app.repositories import jobs as repo
 from app.worker import heartbeat, process, upscale
+from conftest import job_body
 from test_worker_jobs import published, submit
 
 DEFAULTS = {
@@ -63,7 +64,7 @@ def test_every_choice_of_the_contract_has_a_label(client):
     ],
 )
 def test_what_cannot_work_is_refused_before_it_is_queued(client, queue, chosen, message):
-    body = {"root": "tv", "path": "Show/one.mkv", "engine": "lanczos", "output_settings": chosen}
+    body = job_body("Show/one.mkv", output_settings=chosen)
     answer = client.post("/api/jobs", json=body)
     assert answer.status_code == 422
     assert message in answer.json()["detail"]
@@ -117,9 +118,8 @@ def test_a_codec_that_failed_its_trial_is_not_offered(client, context, monkeypat
         False,
         "the worker cannot encode it",
     )
-    body = {"root": "tv", "path": "Show/one.mkv", "engine": "lanczos"}
     for chosen in ({"codec": "av1"}, {"bit_depth": 10}):
-        answer = client.post("/api/jobs", json={**body, "output_settings": chosen})
+        answer = client.post("/api/jobs", json=job_body("Show/one.mkv", output_settings=chosen))
         assert answer.status_code == 400
         assert "the worker cannot encode" in answer.json()["detail"]
 
@@ -128,13 +128,12 @@ def test_a_finished_file_is_left_alone_and_the_answer_says_so(client, context, q
     finished = context.settings.output_dir / "tv/Show/one.1080p.lanczos.mkv"
     finished.parent.mkdir(parents=True)
     finished.write_text("precious")
-    body = {"root": "tv", "path": "Show", "engine": "lanczos"}
-    answer = client.post("/api/jobs", json=body).json()
+    answer = client.post("/api/jobs", json=job_body("Show")).json()
     assert ([job["source"] for job in answer["jobs"]], answer["finished"]) == (
         ["tv/Show/two.mkv"],
         1,
     )
-    both = client.post("/api/jobs", json={**body, "on_existing": "keep_both"}).json()
+    both = client.post("/api/jobs", json=job_body("Show", on_existing="keep_both")).json()
     assert both["finished"] == 0
     with context.sessions() as session:
         targets = {repo.get(session, UUID(job["id"])).target for job in both["jobs"]}

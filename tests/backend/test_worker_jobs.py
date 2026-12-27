@@ -9,11 +9,11 @@ from pathlib import Path
 from uuid import UUID
 
 from app.worker import lease, process, upscale
+from conftest import job_body
 
 
 def submit(client, path: str = "Show/one.mkv", **choices) -> dict:
-    body = {"root": "tv", "path": path, "engine": "lanczos", **choices}
-    answer = client.post("/api/jobs", json=body)
+    answer = client.post("/api/jobs", json=job_body(path, **choices))
     assert answer.status_code == 200, answer.text
     return answer.json()["jobs"][0]
 
@@ -102,7 +102,7 @@ def test_the_same_video_is_not_queued_twice_and_stems_do_not_collide(client, que
     first = submit(client)
     assert submit(client)["id"] == first["id"]
     assert len(queue.sent) == 1
-    both = client.post("/api/jobs", json={"root": "tv", "path": "Show", "engine": "lanczos"})
+    both = client.post("/api/jobs", json=job_body("Show"))
     assert len({job["id"] for job in both.json()["jobs"]}) == 3
     with client.app.state.sessions() as session:
         from app.repositories import jobs as repo
@@ -132,7 +132,7 @@ def test_an_engine_that_prints_nul_leaves_a_log_that_can_be_stored(tmp_path):
 
 
 def test_job_pages_go_newest_first(client):
-    client.post("/api/jobs", json={"root": "tv", "path": "Show", "engine": "lanczos"})
+    client.post("/api/jobs", json=job_body("Show"))
     first = client.get("/api/jobs", params={"limit": 1}).json()
     rest = client.get("/api/jobs", params={"limit": 5, "cursor": first["next_cursor"]}).json()
     assert [first["items"][0]["source"], rest["items"][0]["source"]] == [

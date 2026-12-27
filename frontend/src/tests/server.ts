@@ -9,6 +9,7 @@ import type {
   Output,
   OutputSettings,
   Page,
+  Preset,
   Round,
 } from '#lib/api/types.js';
 
@@ -48,6 +49,7 @@ export const ENGINES: Engine[] = ['lanczos', 'span', 'vsr'].map((id) => ({
   description: '',
   licence: 'MIT',
   installed: id !== 'vsr',
+  min_lines: id === 'lanczos' ? 0 : 360,
 }));
 
 const choices = <V extends string | number>(...values: V[]): Choice<V>[] =>
@@ -95,6 +97,32 @@ export const WRITTEN: OutputSettings = {
   audio: 'copy',
 };
 
+const preset = (id: string, kind: Preset['source_kind'], uses: string, root?: string): Preset => {
+  const name = id.charAt(0).toUpperCase() + id.slice(1);
+  return {
+    id,
+    name,
+    built_in: true,
+    source_kind: kind,
+    engine: kind ? null : uses,
+    height: 1080,
+    motion: 'auto',
+    output_settings: WRITTEN,
+    uses,
+    basis: 'suggested',
+    basis_label: 'Suggested, not judged yet',
+    installed: uses !== 'vsr',
+    summary: `Engine ${uses} to 1080p`,
+    roots: root ? [root] : [],
+  };
+};
+export const PRESETS: Preset[] = [
+  preset('live-action', 'live-action', 'span', 'tv'),
+  preset('film', 'film', 'span', 'movies'),
+  preset('home-video', 'home-video', 'vsr', 'home'),
+  preset('plain-resize', null, 'lanczos'),
+];
+
 export function resetServer(): void {
   changes = [];
   answers = {
@@ -108,6 +136,7 @@ export function resetServer(): void {
     }),
     'GET /options': () => OPTIONS,
     'GET /engines': () => ENGINES,
+    'GET /presets': () => PRESETS,
     'GET /profiles': () => [],
     'GET /results': () => [],
     'GET /results/agreement': () => [],
@@ -187,6 +216,7 @@ export function scoredRound(): Round {
 export const job = (id: string, status: Job['status'] = 'done'): Job => ({
   id,
   source: `${id}.mkv`,
+  preset: 'Film',
   engine: 'span',
   height: 1080,
   motion: 'auto',

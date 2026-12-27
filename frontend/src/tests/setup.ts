@@ -64,6 +64,7 @@ window.matchMedia = (query) => {
 
 beforeEach(() => {
   resetServer();
+  localStorage.clear();
   optionsStore.data = OPTIONS;
 });
 afterEach(() => {

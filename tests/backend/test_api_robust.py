@@ -11,6 +11,7 @@ import pytest
 from app.main import create_app
 from app.repositories import state
 from app.services import stills
+from conftest import job_body
 from fastapi.testclient import TestClient
 from test_api_blind import make_ready, new_round, outputs
 
@@ -198,12 +199,12 @@ def test_a_nul_character_is_refused_before_it_is_stored(client, context):
 def test_a_file_name_that_is_not_utf8_is_left_out_and_counted(client, settings):
     show = settings.media_dir / "tv/Show"
     os.link(show / "one.mkv", os.fsencode(show) + b"/caf\xe9.mkv")
-    answer = client.post("/api/jobs", json={"root": "tv", "path": "Show", "engine": "lanczos"})
+    answer = client.post("/api/jobs", json=job_body("Show"))
     assert answer.status_code == 200
     assert (len(answer.json()["jobs"]), answer.json()["skipped"]) == (2, 1)
     (settings.media_dir / "tv/Odd").mkdir()
     os.link(show / "one.mkv", os.fsencode(settings.media_dir) + b"/tv/Odd/caf\xe9.mkv")
-    refused = client.post("/api/jobs", json={"root": "tv", "path": "Odd", "engine": "lanczos"})
+    refused = client.post("/api/jobs", json=job_body("Odd"))
     assert refused.status_code == 400
     assert "not valid UTF-8" in refused.json()["detail"]
 

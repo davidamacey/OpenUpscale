@@ -12,6 +12,7 @@ from uuid import uuid4
 import pytest
 from app.models import utcnow
 from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, CeleryDispatcher
+from conftest import job_body
 
 ROOT = Path(__file__).resolve().parents[2]
 WAIT_S = 5
@@ -110,8 +111,7 @@ def test_only_the_gpu_worker_picks_up_jobs_at_start(
     started = []
     monkeypatch.setattr(tasks.heartbeat, "start", started.append)
     monkeypatch.setenv("WORKER_ROLE", role)
-    body = {"root": "tv", "path": "Show/one.mkv", "engine": "lanczos"}
-    client.post("/api/jobs", json=body).raise_for_status()
+    client.post("/api/jobs", json=job_body("Show/one.mkv")).raise_for_status()
     tasks.on_ready()
     sent = received(tasks.app, GPU_QUEUE, wait_s=WAIT_S if expected else 0.5)
     assert [name for name, *_ in sent] == expected

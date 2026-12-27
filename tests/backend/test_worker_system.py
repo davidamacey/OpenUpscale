@@ -8,6 +8,7 @@ from app.models import utcnow
 from app.repositories import jobs as jobs_repo
 from app.repositories import state
 from app.worker import heartbeat, maintenance, recover
+from conftest import job_body
 
 
 def test_gpus_come_from_the_worker(client, context, monkeypatch):
@@ -57,9 +58,7 @@ def test_a_background_action_is_queued_once_and_reports(client, context, queue, 
 
 
 def test_restart_queues_interrupted_work_again(client, context, queue):
-    job = client.post(
-        "/api/jobs", json={"root": "tv", "path": "Show/one.mkv", "engine": "lanczos"}
-    ).json()["jobs"][0]
+    job = client.post("/api/jobs", json=job_body("Show/one.mkv")).json()["jobs"][0]
     client.post("/api/system/smoke")
     with context.sessions.begin() as session:
         assert jobs_repo.claim(session, UUID(job["id"]), utcnow())

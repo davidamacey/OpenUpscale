@@ -22,6 +22,7 @@
 <article class="surface space-y-2 p-3">
   <div class="flex flex-wrap items-center gap-2">
     <h2 class="min-w-0 flex-1 text-body font-semibold break-all">{job.source}</h2>
+    {#if job.preset}<span class="chip">{job.preset}</span>{/if}
     <span class="chip">{engine}</span>
     <span class="chip">{job.height}p</span>
     {#if job.motion !== 'auto'}

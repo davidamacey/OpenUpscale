@@ -411,6 +411,11 @@
             "title": "Licence",
             "type": "string"
           },
+          "min_lines": {
+            "description": "fewest lines of a source it is advised for",
+            "title": "Min Lines",
+            "type": "integer"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -421,7 +426,8 @@
           "name",
           "description",
           "licence",
-          "installed"
+          "installed",
+          "min_lines"
         ],
         "title": "Engine",
         "type": "object"
@@ -754,6 +760,18 @@
           "output_settings": {
             "$ref": "#/components/schemas/OutputSettings"
           },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the name of the preset it was queued with",
+            "title": "Preset"
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -773,6 +791,7 @@
         "required": [
           "id",
           "source",
+          "preset",
           "engine",
           "height",
           "motion",
@@ -785,41 +804,6 @@
       },
       "JobRequest": {
         "properties": {
-          "engine": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "null: the model chosen for this kind of source",
-            "title": "Engine"
-          },
-          "height": {
-            "default": 1080,
-            "enum": [
-              480,
-              720,
-              1080,
-              2160
-            ],
-            "title": "Height",
-            "type": "integer"
-          },
-          "motion": {
-            "default": "auto",
-            "enum": [
-              "auto",
-              "progressive",
-              "ivtc",
-              "match",
-              "bob"
-            ],
-            "title": "Motion",
-            "type": "string"
-          },
           "on_existing": {
             "default": "skip",
             "description": "what to do when a finished file has the name already",
@@ -830,48 +814,28 @@
             "title": "On Existing",
             "type": "string"
           },
-          "output_settings": {
-            "$ref": "#/components/schemas/OutputSettings",
-            "default": {
-              "audio": "copy",
-              "bit_depth": 8,
-              "codec": "hevc",
-              "container": "mkv",
-              "quality": "balanced"
-            }
+          "overrides": {
+            "$ref": "#/components/schemas/Overrides",
+            "default": {}
           },
           "path": {
             "description": "a video file, or a folder to queue every video in it",
             "title": "Path",
             "type": "string"
           },
+          "preset_id": {
+            "title": "Preset Id",
+            "type": "string"
+          },
           "root": {
             "title": "Root",
             "type": "string"
-          },
-          "source_kind": {
-            "anyOf": [
-              {
-                "enum": [
-                  "live-action",
-                  "film",
-                  "interlaced",
-                  "black-and-white",
-                  "animation",
-                  "home-video"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Kind"
           }
         },
         "required": [
           "root",
-          "path"
+          "path",
+          "preset_id"
         ],
         "title": "JobRequest",
         "type": "object"
@@ -1561,6 +1525,69 @@
         "title": "OutputSettings",
         "type": "object"
       },
+      "Overrides": {
+        "description": "What to do differently from the preset, for these videos only.",
+        "properties": {
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "enum": [
+                  480,
+                  720,
+                  1080,
+                  2160
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "progressive",
+                  "ivtc",
+                  "match",
+                  "bob"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "output_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "Overrides",
+        "type": "object"
+      },
       "Page_Job_": {
         "properties": {
           "items": {
@@ -1667,6 +1694,213 @@
           "items"
         ],
         "title": "Page[RoundSummary]",
+        "type": "object"
+      },
+      "Preset": {
+        "description": "Everything a job needs, for one kind of source.",
+        "properties": {
+          "basis": {
+            "enum": [
+              "judged",
+              "suggested",
+              "chosen"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "basis_label": {
+            "title": "Basis Label",
+            "type": "string"
+          },
+          "built_in": {
+            "description": "cannot be changed",
+            "title": "Built In",
+            "type": "boolean"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the model judged best for this kind of source",
+            "title": "Engine"
+          },
+          "height": {
+            "default": 1080,
+            "enum": [
+              480,
+              720,
+              1080,
+              2160
+            ],
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "installed": {
+            "description": "that model is downloaded",
+            "title": "Installed",
+            "type": "boolean"
+          },
+          "motion": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "progressive",
+              "ivtc",
+              "match",
+              "bob"
+            ],
+            "title": "Motion",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "output_settings": {
+            "$ref": "#/components/schemas/OutputSettings",
+            "default": {
+              "audio": "copy",
+              "bit_depth": 8,
+              "codec": "hevc",
+              "container": "mkv",
+              "quality": "balanced"
+            }
+          },
+          "roots": {
+            "description": "the media folders that start with this preset",
+            "items": {
+              "type": "string"
+            },
+            "title": "Roots",
+            "type": "array"
+          },
+          "source_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "live-action",
+                  "film",
+                  "interlaced",
+                  "black-and-white",
+                  "animation",
+                  "home-video"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Kind"
+          },
+          "summary": {
+            "description": "what will be made, in one line",
+            "title": "Summary",
+            "type": "string"
+          },
+          "uses": {
+            "description": "the model a job queued now gets",
+            "title": "Uses",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "source_kind",
+          "id",
+          "built_in",
+          "uses",
+          "basis",
+          "basis_label",
+          "installed",
+          "summary",
+          "roots"
+        ],
+        "title": "Preset",
+        "type": "object"
+      },
+      "PresetRequest": {
+        "properties": {
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the model judged best for this kind of source",
+            "title": "Engine"
+          },
+          "height": {
+            "default": 1080,
+            "enum": [
+              480,
+              720,
+              1080,
+              2160
+            ],
+            "title": "Height",
+            "type": "integer"
+          },
+          "motion": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "progressive",
+              "ivtc",
+              "match",
+              "bob"
+            ],
+            "title": "Motion",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "output_settings": {
+            "$ref": "#/components/schemas/OutputSettings",
+            "default": {
+              "audio": "copy",
+              "bit_depth": 8,
+              "codec": "hevc",
+              "container": "mkv",
+              "quality": "balanced"
+            }
+          },
+          "source_kind": {
+            "enum": [
+              "live-action",
+              "film",
+              "interlaced",
+              "black-and-white",
+              "animation",
+              "home-video"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "source_kind"
+        ],
+        "title": "PresetRequest",
         "type": "object"
       },
       "Profile": {
@@ -4250,6 +4484,365 @@
         "summary": "Output Video",
         "tags": [
           "judge"
+        ]
+      }
+    },
+    "/api/presets": {
+      "get": {
+        "operationId": "list_presets_api_presets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Preset"
+                  },
+                  "title": "Response List Presets Api Presets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Presets",
+        "tags": [
+          "presets"
+        ]
+      },
+      "post": {
+        "operationId": "create_preset_api_presets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Preset",
+        "tags": [
+          "presets"
+        ]
+      }
+    },
+    "/api/presets/{preset_id}": {
+      "delete": {
+        "operationId": "delete_preset_api_presets__preset_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Delete Preset",
+        "tags": [
+          "presets"
+        ]
+      },
+      "put": {
+        "operationId": "update_preset_api_presets__preset_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Update Preset",
+        "tags": [
+          "presets"
         ]
       }
     },

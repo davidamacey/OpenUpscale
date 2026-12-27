@@ -23,6 +23,7 @@
   import type {
     Agreement,
     Engine,
+    Preset,
     Profile,
     Result,
     RoundSummary,
@@ -48,6 +49,7 @@
   let results = $state<Result[]>([]);
   let agreement = $state<Agreement[]>([]);
   let profiles = $state<Profile[]>([]);
+  let presets = $state<Preset[]>([]);
   let listError = $state('');
   let loaded = $state(false);
   let error = $state('');
@@ -63,16 +65,18 @@
   async function load() {
     error = '';
     try {
-      const [e, r, p, a] = await Promise.all([
+      const [e, r, p, a, s] = await Promise.all([
         api.engines(),
         api.results(),
         api.profiles(),
         api.agreement(),
+        api.presets(),
       ]);
       engines = e;
       results = r;
       profiles = p;
       agreement = a;
+      presets = s;
       loaded = true;
     } catch (err) {
       error = errorText(err);
@@ -181,7 +185,7 @@
         {/if}
       </section>
 
-      <Results {results} {agreement} {profiles} {engines} onchoose={choose} />
+      <Results {results} {agreement} {profiles} {presets} {engines} onchoose={choose} />
     </div>
   {/if}
 </PageShell>

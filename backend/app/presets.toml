@@ -1,0 +1,54 @@
+# Built-in presets: read-only, checked at start. `engine` is a suggestion from reading (section 7 of
+# docs/research/models-2026-12.md), not a result: the model judged best for the source kind goes first.
+# `roots` are the media folders that start with the preset. The model of a preset without a source kind is fixed.
+
+[[preset]]
+id = "live-action"
+name = "Live-action TV or DVD rip"
+source_kind = "live-action"
+engine = "span"
+height = 1080
+roots = ["tv"]
+
+[[preset]]
+id = "film"
+name = "Film"
+source_kind = "film"
+engine = "span"
+height = 1080
+roots = ["movies"]
+
+[[preset]]
+id = "cartoon"
+name = "Cartoon"
+source_kind = "animation"
+engine = "anime"
+height = 1080
+
+[[preset]]
+id = "black-and-white"
+name = "Black and white"
+source_kind = "black-and-white"
+engine = "span"
+height = 1080
+
+[[preset]]
+id = "interlaced"
+name = "Interlaced TV or camcorder"
+source_kind = "interlaced"
+engine = "vsr"
+height = 1080
+
+[[preset]]
+id = "home-video"
+name = "Home video"
+source_kind = "home-video"
+engine = "vsr"
+height = 720
+roots = ["home", "pictures"]
+
+[[preset]]
+id = "plain-resize"
+name = "Plain resize"
+engine = "lanczos"
+height = 1080

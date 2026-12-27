@@ -174,6 +174,8 @@ class Job(Public, Timed, Leased, Base):
 
     root: Mapped[str] = mapped_column(String(32))
     path: Mapped[str] = mapped_column(Text)
+    # The name of the preset it was queued with; what follows is what that meant then.
+    preset: Mapped[str | None] = mapped_column(String(120))
     engine: Mapped[str] = mapped_column(String(32))
     height: Mapped[int]
     motion: Mapped[str] = mapped_column(String(16))
@@ -229,6 +231,20 @@ class Profile(Keyed, Base):
     source_kind: Mapped[str] = mapped_column(String(32), unique=True)
     engine: Mapped[str] = mapped_column(String(32))
     round_id: Mapped[int | None] = mapped_column(BigKey, ForeignKey("rounds.id"))
+
+
+class Preset(Public, Base):
+    """Saved by a person. The built-in ones are in presets.toml."""
+
+    __tablename__ = "presets"
+
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+    source_kind: Mapped[str] = mapped_column(String(32))
+    # NULL: the model judged best for the kind of source.
+    engine: Mapped[str | None] = mapped_column(String(32))
+    height: Mapped[int]
+    motion: Mapped[str] = mapped_column(String(16))
+    output_settings: Mapped[dict] = mapped_column(JSON)
 
 
 class TaskRun(Keyed, Leased, Base):

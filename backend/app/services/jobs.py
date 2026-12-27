@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterator
+from dataclasses import asdict, dataclass
 from itertools import batched, count
 from pathlib import PurePosixPath
 from uuid import UUID
@@ -15,33 +16,48 @@ from app import schemas
 from app.config import Settings
 from app.models import Job
 from app.repositories import jobs as repo
-from app.repositories import state
-from app.services import engines, media, options
+from app.services import engines, media, options, presets
 from app.services.dispatch import Dispatcher
-from app.services.errors import Conflict, Invalid, NotFound, Unavailable
+from app.services.errors import Conflict, NotFound, Unavailable
 from app.services.wire import aware
 
 LOOKED_UP_AT_ONCE = 500
 
 
-def _engine(session: Session, settings: Settings, request: schemas.JobRequest) -> str:
-    engine = request.engine or state.profile_engine(session, request.source_kind)
-    if engine is None:
-        raise Invalid(f"no model is chosen for {request.source_kind} yet: name one")
+@dataclass(frozen=True)
+class Recipe:
+    """What a job does, worked out when it is queued: a later change of the preset does not reach it."""
+
+    preset: str
+    engine: str
+    height: int
+    motion: str
+    output_settings: dict
+
+
+def _recipe(session: Session, settings: Settings, request: schemas.JobRequest) -> Recipe:
+    preset, own = presets.get(session, settings, request.preset_id), request.overrides
+    written = own.output_settings or preset.output_settings
+    engine = own.engine or preset.uses
     engines.require_installed(settings, [engine])
-    return engine
+    options.require_encoder(session, written)
+    return Recipe(
+        preset=preset.name,
+        engine=engine,
+        height=own.height or preset.height,
+        motion=own.motion or preset.motion,
+        output_settings=written.model_dump(),
+    )
 
 
-def _targets(
-    settings: Settings, request: schemas.JobRequest, engine: str, found: list[str]
-) -> dict[str, str]:
+def _targets(settings: Settings, root: str, recipe: Recipe, found: list[str]) -> dict[str, str]:
     """Source path to the output file it will become, relative to the output folder and without its
     extension.
 
     The engine and a chosen motion are in the name, so the result of another choice is never taken for
     this one. Videos that differ only in extension keep it in the name, so they do not overwrite each other.
     """
-    base = media.root_dir(settings, request.root)
+    base = media.root_dir(settings, root)
     shared: Counter[str] = Counter()
     for folder in {PurePosixPath(path).parent for path in found}:
         shared.update(
@@ -53,9 +69,9 @@ def _targets(
     for path in found:
         source = PurePosixPath(path)
         stem = source.stem if shared[str(source.parent / source.stem)] < 2 else source.name
-        motion = "" if request.motion == "auto" else f".{request.motion}"
-        name = f"{stem}.{request.height}p.{engine}{motion}"
-        result[path] = str(PurePosixPath(request.root, source.parent, name))
+        motion = "" if recipe.motion == "auto" else f".{recipe.motion}"
+        name = f"{stem}.{recipe.height}p.{recipe.engine}{motion}"
+        result[path] = str(PurePosixPath(root, source.parent, name))
     return result
 
 
@@ -67,20 +83,23 @@ def _live(session: Session, targets: list[str]) -> dict[str, Job]:
 
 
 def _placed(
-    session: Session, settings: Settings, request: schemas.JobRequest, targets: dict[str, str]
+    session: Session,
+    settings: Settings,
+    recipe: Recipe,
+    targets: dict[str, str],
+    keep_both: bool,
 ) -> Iterator[tuple[str, str, Job | None]]:
     """(source, output file, the job that is making it already). A video whose finished file is there is left
     out, or with keep_both gets the first name that is free."""
-    chosen = request.output_settings.model_dump()
-    keep_both = request.on_existing == "keep_both"
+    container = recipe.output_settings["container"]
     for number in count(1):
-        ending = f"{f' ({number})' if number > 1 else ''}.{request.output_settings.container}"
+        ending = f"{f' ({number})' if number > 1 else ''}.{container}"
         live = _live(session, [f"{name}{ending}" for name in targets.values()])
         again = {}
         for path, name in targets.items():
             target = f"{name}{ending}"
             job = live.get(target)
-            if keep_both and job and job.output_settings != chosen:
+            if keep_both and job and job.output_settings != recipe.output_settings:
                 again[path] = name
             elif job or not (settings.output_dir / target).exists():
                 yield path, target, job
@@ -95,21 +114,18 @@ def create(
     session: Session, settings: Settings, dispatcher: Dispatcher, request: schemas.JobRequest
 ) -> schemas.QueuedJobs:
     """One job per video. A video already queued or running is returned, not queued twice."""
-    engine = _engine(session, settings, request)
-    options.require_encoder(session, request.output_settings)
+    recipe = _recipe(session, settings, request)
     found, skipped = media.videos_in(settings, request.root, request.path)
-    targets = _targets(settings, request, engine, found)
+    targets = _targets(settings, request.root, recipe, found)
     listed, new = [], []
-    for path, target, live in _placed(session, settings, request, targets):
+    keep_both = request.on_existing == "keep_both"
+    for path, target, live in _placed(session, settings, recipe, targets, keep_both):
         job = live
         if job is None:
             job = Job(
                 root=request.root,
                 path=path,
-                engine=engine,
-                height=request.height,
-                motion=request.motion,
-                output_settings=request.output_settings.model_dump(),
+                **asdict(recipe),
                 status="queued",
                 target=target,
                 log="",
@@ -170,6 +186,7 @@ def to_wire(job: Job) -> schemas.Job:
     return schemas.Job(
         id=job.public_id,
         source=f"{job.root}/{job.path}",
+        preset=job.preset,
         engine=job.engine,
         height=job.height,
         motion=job.motion,

@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, Field, SecretStr, model_validator
+from pydantic import AfterValidator, BaseModel, Field, SecretStr, field_validator, model_validator
 
 MAX_PASSPHRASE_CHARS = 200
 MAX_QUERY_CHARS = 200
@@ -204,6 +204,7 @@ class Engine(BaseModel):
     description: str
     licence: str
     installed: bool
+    min_lines: int = Field(description="fewest lines of a source it is advised for")
 
 
 class MediaEntry(BaseModel):
@@ -411,30 +412,61 @@ class Profile(ProfileRequest):
     source_kind: SourceKind
 
 
-class JobRequest(BaseModel):
-    root: str
-    path: str = Field(description="a video file, or a folder to queue every video in it")
-    source_kind: SourceKind | None = None
+class PresetRequest(BaseModel):
+    name: StoredText = Field(min_length=1, max_length=120)
+    source_kind: SourceKind
     engine: str | None = Field(
-        default=None, description="null: the model chosen for this kind of source"
+        default=None, description="null: the model judged best for this kind of source"
     )
     height: Height = 1080
     motion: Motion = "auto"
     output_settings: OutputSettings = OutputSettings()
+
+    @field_validator("name")
+    @classmethod
+    def _says_something(cls, name: str) -> str:
+        if not name.strip():
+            raise ValueError("give the preset a name")
+        return name.strip()
+
+
+class Preset(PresetRequest):
+    """Everything a job needs, for one kind of source."""
+
+    id: str
+    built_in: bool = Field(description="cannot be changed")
+    source_kind: SourceKind | None
+    uses: str = Field(description="the model a job queued now gets")
+    basis: Literal["judged", "suggested", "chosen"]
+    basis_label: str
+    installed: bool = Field(description="that model is downloaded")
+    summary: str = Field(description="what will be made, in one line")
+    roots: list[str] = Field(description="the media folders that start with this preset")
+
+
+class Overrides(BaseModel):
+    """What to do differently from the preset, for these videos only."""
+
+    engine: str | None = None
+    height: Height | None = None
+    motion: Motion | None = None
+    output_settings: OutputSettings | None = None
+
+
+class JobRequest(BaseModel):
+    root: str
+    path: str = Field(description="a video file, or a folder to queue every video in it")
+    preset_id: str
+    overrides: Overrides = Overrides()
     on_existing: OnExisting = Field(
         default="skip", description="what to do when a finished file has the name already"
     )
-
-    @model_validator(mode="after")
-    def _names_a_model(self) -> Self:
-        if self.engine is None and self.source_kind is None:
-            raise ValueError("give a model or a kind of source")
-        return self
 
 
 class Job(BaseModel):
     id: UUID
     source: str
+    preset: str | None = Field(description="the name of the preset it was queued with")
     engine: str
     height: Height
     motion: Motion

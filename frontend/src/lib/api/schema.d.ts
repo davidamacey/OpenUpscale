@@ -268,6 +268,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Presets */
+        get: operations["list_presets_api_presets_get"];
+        put?: never;
+        /** Create Preset */
+        post: operations["create_preset_api_presets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presets/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Preset */
+        put: operations["update_preset_api_presets__preset_id__put"];
+        post?: never;
+        /** Delete Preset */
+        delete: operations["delete_preset_api_presets__preset_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profiles": {
         parameters: {
             query?: never;
@@ -702,6 +738,11 @@ export interface components {
             installed: boolean;
             /** Licence */
             licence: string;
+            /**
+             * Min Lines
+             * @description fewest lines of a source it is advised for
+             */
+            min_lines: number;
             /** Name */
             name: string;
         };
@@ -849,6 +890,11 @@ export interface components {
             /** Output */
             output?: string | null;
             output_settings: components["schemas"]["OutputSettings"];
+            /**
+             * Preset
+             * @description the name of the preset it was queued with
+             */
+            preset: string | null;
             /** Source */
             source: string;
             /**
@@ -860,48 +906,23 @@ export interface components {
         /** JobRequest */
         JobRequest: {
             /**
-             * Engine
-             * @description null: the model chosen for this kind of source
-             */
-            engine?: string | null;
-            /**
-             * Height
-             * @default 1080
-             * @enum {integer}
-             */
-            height: 480 | 720 | 1080 | 2160;
-            /**
-             * Motion
-             * @default auto
-             * @enum {string}
-             */
-            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
-            /**
              * On Existing
              * @description what to do when a finished file has the name already
              * @default skip
              * @enum {string}
              */
             on_existing: "skip" | "keep_both";
-            /**
-             * @default {
-             *       "audio": "copy",
-             *       "bit_depth": 8,
-             *       "codec": "hevc",
-             *       "container": "mkv",
-             *       "quality": "balanced"
-             *     }
-             */
-            output_settings: components["schemas"]["OutputSettings"];
+            /** @default {} */
+            overrides: components["schemas"]["Overrides"];
             /**
              * Path
              * @description a video file, or a folder to queue every video in it
              */
             path: string;
+            /** Preset Id */
+            preset_id: string;
             /** Root */
             root: string;
-            /** Source Kind */
-            source_kind?: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | null;
         };
         /** JobStatusChoice */
         JobStatusChoice: {
@@ -1184,6 +1205,19 @@ export interface components {
              */
             quality: "smaller" | "balanced" | "best";
         };
+        /**
+         * Overrides
+         * @description What to do differently from the preset, for these videos only.
+         */
+        Overrides: {
+            /** Engine */
+            engine?: string | null;
+            /** Height */
+            height?: (480 | 720 | 1080 | 2160) | null;
+            /** Motion */
+            motion?: ("auto" | "progressive" | "ivtc" | "match" | "bob") | null;
+            output_settings?: components["schemas"]["OutputSettings"] | null;
+        };
         /** Page[Job] */
         Page_Job_: {
             /** Items */
@@ -1211,6 +1245,114 @@ export interface components {
             items: components["schemas"]["RoundSummary"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /**
+         * Preset
+         * @description Everything a job needs, for one kind of source.
+         */
+        Preset: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "judged" | "suggested" | "chosen";
+            /** Basis Label */
+            basis_label: string;
+            /**
+             * Built In
+             * @description cannot be changed
+             */
+            built_in: boolean;
+            /**
+             * Engine
+             * @description null: the model judged best for this kind of source
+             */
+            engine?: string | null;
+            /**
+             * Height
+             * @default 1080
+             * @enum {integer}
+             */
+            height: 480 | 720 | 1080 | 2160;
+            /** Id */
+            id: string;
+            /**
+             * Installed
+             * @description that model is downloaded
+             */
+            installed: boolean;
+            /**
+             * Motion
+             * @default auto
+             * @enum {string}
+             */
+            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
+            /** Name */
+            name: string;
+            /**
+             * @default {
+             *       "audio": "copy",
+             *       "bit_depth": 8,
+             *       "codec": "hevc",
+             *       "container": "mkv",
+             *       "quality": "balanced"
+             *     }
+             */
+            output_settings: components["schemas"]["OutputSettings"];
+            /**
+             * Roots
+             * @description the media folders that start with this preset
+             */
+            roots: string[];
+            /** Source Kind */
+            source_kind: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | null;
+            /**
+             * Summary
+             * @description what will be made, in one line
+             */
+            summary: string;
+            /**
+             * Uses
+             * @description the model a job queued now gets
+             */
+            uses: string;
+        };
+        /** PresetRequest */
+        PresetRequest: {
+            /**
+             * Engine
+             * @description null: the model judged best for this kind of source
+             */
+            engine?: string | null;
+            /**
+             * Height
+             * @default 1080
+             * @enum {integer}
+             */
+            height: 480 | 720 | 1080 | 2160;
+            /**
+             * Motion
+             * @default auto
+             * @enum {string}
+             */
+            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
+            /** Name */
+            name: string;
+            /**
+             * @default {
+             *       "audio": "copy",
+             *       "bit_depth": 8,
+             *       "codec": "hevc",
+             *       "container": "mkv",
+             *       "quality": "balanced"
+             *     }
+             */
+            output_settings: components["schemas"]["OutputSettings"];
+            /**
+             * Source Kind
+             * @enum {string}
+             */
+            source_kind: "live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video";
         };
         /** Profile */
         Profile: {
@@ -2924,6 +3066,312 @@ export interface operations {
                 content: {
                     "video/mp4": unknown;
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    list_presets_api_presets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preset"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    create_preset_api_presets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preset"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    update_preset_api_presets__preset_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preset"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    delete_preset_api_presets__preset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

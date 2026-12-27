@@ -21,11 +21,11 @@
   import { basket } from '#lib/stores/basket.svelte.js';
   import { optionsStore } from '#lib/stores/options.svelte.js';
   import { UrlFilters } from '#lib/urlFilters.svelte.js';
-  import type { Engine, MediaEntry, MediaHit, Profile } from '#lib/api/types.js';
+  import type { Engine, MediaEntry, MediaHit, Preset } from '#lib/api/types.js';
 
   let roots = $state<string[] | null>(null);
   let engines = $state<Engine[]>([]);
-  let profiles = $state<Profile[]>([]);
+  let presets = $state<Preset[]>([]);
   let root = $state('');
   let path = $state('');
   /** The chosen video, and the media folder it is in. */
@@ -80,7 +80,7 @@
   async function load() {
     error = '';
     try {
-      [roots, engines, profiles] = await Promise.all([api.roots(), api.engines(), api.profiles()]);
+      [roots, engines, presets] = await Promise.all([api.roots(), api.engines(), api.presets()]);
       root ||= roots[0] ?? '';
     } catch (err) {
       error = errorText(err);
@@ -93,7 +93,9 @@
 {#snippet details({ root, entry }: { root: string; entry: MediaEntry })}
   {#key `${root}/${entry.path}`}
     <FileDetails {root} {entry}>
-      <QueueForm {root} path={entry.path} {engines} {profiles} />
+      {#snippet children(info)}
+        <QueueForm {root} path={entry.path} lines={info.height} {engines} bind:presets />
+      {/snippet}
     </FileDetails>
   {/key}
 {/snippet}
@@ -193,7 +195,9 @@
           <p class="text-body text-fg-2">Select a video to see it.</p>
         {:else}
           <p class="text-body text-fg-2">Select a video to see it, or queue the whole folder.</p>
-          <QueueForm {root} {path} {engines} {profiles} folder />
+          {#key root}
+            <QueueForm {root} {path} {engines} bind:presets folder />
+          {/key}
         {/if}
       </aside>
     </div>

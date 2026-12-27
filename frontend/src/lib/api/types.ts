@@ -32,6 +32,7 @@ export type RoundSummary = Sent<Schemas['RoundSummary']>;
 export type Round = Sent<Schemas['Round']>;
 export type Result = Sent<Schemas['Result']>;
 export type Agreement = Sent<Schemas['Agreement']>;
+export type Preset = Sent<Schemas['Preset']>;
 export type Profile = Sent<Schemas['Profile']>;
 export type Job = Sent<Schemas['Job']>;
 export type QueuedJobs = Sent<Schemas['QueuedJobs']>;
@@ -40,6 +41,7 @@ export type ClipRequest = Schemas['ClipRequest'];
 export type RoundRequest = Schemas['RoundRequest'];
 export type Scores = Schemas['Scores'];
 export type ProfileRequest = Schemas['ProfileRequest'];
+export type PresetRequest = Schemas['PresetRequest'];
 export type JobRequest = Schemas['JobRequest'];
 
 export type SourceKind = RoundSummary['source_kind'];

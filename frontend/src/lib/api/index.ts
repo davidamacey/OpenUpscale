@@ -36,6 +36,11 @@ export const api = {
     put<T.Round>(`/rounds/${id(roundId)}/scores`, body),
   results: () => get<T.Result[]>('/results'),
   agreement: () => get<T.Agreement[]>('/results/agreement'),
+  presets: () => get<T.Preset[]>('/presets'),
+  createPreset: (body: T.PresetRequest) => post<T.Preset>('/presets', body),
+  updatePreset: (presetId: string, body: T.PresetRequest) =>
+    put<T.Preset>(`/presets/${id(presetId)}`, body),
+  deletePreset: (presetId: string) => http.delete<void>(`/presets/${id(presetId)}`),
   profiles: () => get<T.Profile[]>('/profiles'),
   setProfile: (kind: T.SourceKind, body: T.ProfileRequest) =>
     put<T.Profile>(`/profiles/${id(kind)}`, body),
