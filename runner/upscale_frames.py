@@ -107,14 +107,18 @@ class Spandrel:
         self.device = device
         self.wait = profile and device != "cpu"
         fuse_span(model.model.eval())
-        self.model = model.to(device)
+        # Fused at full precision above. Half precision is for the GPU only: CPUs are slower with it.
+        self.dtype = torch.half if model.supports_half and device != "cpu" else torch.float
+        self.model = model.to(device, self.dtype)
 
     def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> np.ndarray:
         torch = self.torch
         with torch.inference_mode():
-            batch = torch.from_numpy(rgb).to(self.device).permute(2, 0, 1)[None].float() / 255
+            batch = torch.from_numpy(rgb).to(self.device).permute(2, 0, 1)[None]
+            batch = batch.to(self.dtype) / 255
             gpu_lap(torch, lap, "upload", self.wait)
-            out = self.model(batch).clamp(0, 1)[0].permute(1, 2, 0)
+            # Back to full precision before scaling: half has steps of 1/8 near 255, which would round twice.
+            out = self.model(batch).float().clamp(0, 1)[0].permute(1, 2, 0)
             out = (out * 255).round().byte()
             gpu_lap(torch, lap, "model", self.wait)
             result = out.cpu().numpy()
