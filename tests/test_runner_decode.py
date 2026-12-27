@@ -18,7 +18,7 @@ GLOBAL_MOTION = ROOT / "tests" / "fixtures" / "global_motion.avi"
 
 sys.path.insert(0, str(ROOT / "runner"))
 import upscale_frames as runner
-from decode import CardDecodeFailed
+from decode import DECODE_THREADS, CardDecodeFailed
 from job import EngineOptions, Job
 from on_cpu import OnCpu
 from route import settled, why_cpu
@@ -42,6 +42,20 @@ def pictures(path: Path, vf: str = "null") -> list[list[str]]:
                   "passthrough", "-enc_time_base", "1:1000", "-f", "framemd5", "-")  # fmt: skip
     rows = [line.split(",") for line in text.splitlines() if not line.startswith("#")]
     return [[row[2].strip(), row[5].strip()] for row in rows]
+
+
+def damaged(source: Path, target: Path, *numbers: int) -> Path:
+    """A copy with these packets overwritten."""
+    rows = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=size,pos",
+                           "-of", "csv=p=0", str(source)], check=True, capture_output=True, text=True)  # fmt: skip
+    packets = [tuple(map(int, row.split(",")[:2])) for row in rows.stdout.split()]
+    data = bytearray(source.read_bytes())
+    for number in numbers:
+        size, start = packets[number]
+        data[start : start + size] = b"\xff" * size
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+    return target
 
 
 def repaired(source: Path, target: Path, **options: object) -> dict:
@@ -236,6 +250,45 @@ def test_repaired_pictures_of_an_avi_with_b_frames_come_in_order(tmp_path: Path)
     times = [int(row[0]) for row in pictures(tmp_path / "out.mkv")]
     assert len(times) == 100
     assert {b - a for a, b in itertools.pairwise(times)} == {20}
+
+
+DAMAGED = "WARNING: 1 damaged packet was left out"
+
+
+@pytest.mark.parametrize("motion", ["progressive", "bob"])
+@pytest.mark.parametrize(
+    ("name", "coding"),
+    [("a.mp4", ("-c:v", "libx264", "-pix_fmt", "yuv420p")), ("a.avi", ("-c:v", "mpeg4"))],
+)
+def test_one_damaged_packet_costs_one_picture_and_not_the_video(
+    tmp_path: Path, name: str, coding: tuple, motion: str
+) -> None:
+    whole = clip(tmp_path / name, *coding, frames=100)
+    source = damaged(whole, tmp_path / "in" / name, 50)
+    assert len(pictures(source)) == 99
+    result = script(source, tmp_path / "out", "--motion", motion, "--parity", "tff")
+    assert result.returncode == 0, result.stderr
+    assert DAMAGED in result.stderr
+    made = pictures(tmp_path / "out" / "a.480p.mkv")
+    assert len(made) == (198 if motion == "bob" else 99)
+    # The picture after the gap keeps its own time.
+    assert int(made[-1][0]) >= 99 * 40
+
+
+def test_damage_in_the_last_packets_costs_no_more_than_the_decoder_holds(tmp_path: Path) -> None:
+    whole = clip(tmp_path / "a.mp4", "-c:v", "libx264", "-pix_fmt", "yuv420p", frames=100)
+    source = damaged(whole, tmp_path / "b.mp4", 97)
+    # The packet's own picture and one for each thread.
+    assert repaired(source, tmp_path / "out.mkv")["frames"] >= 100 - 1 - DECODE_THREADS
+
+
+def test_too_much_damage_still_fails(tmp_path: Path) -> None:
+    whole = clip(tmp_path / "a.avi", "-c:v", "mpeg4", frames=100)
+    source = damaged(whole, tmp_path / "in" / "a.avi", *range(40, 60))
+    result = script(source, tmp_path / "out", "--motion", "progressive")
+    assert result.returncode != 0
+    assert "not published" in result.stderr
+    assert not (tmp_path / "out" / "a.480p.mkv").exists()
 
 
 @pytest.mark.parametrize(("mode", "frames"), [("ivtc", 40), ("bob", 100), ("match", 50)])

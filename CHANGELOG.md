@@ -32,6 +32,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
   brighter than before, which is the correct value: do not compare with older blind rounds.
 - Removed: the video2x engine and `--no-runner`. `realesr-animevideov3` and `realesrgan-plus` now mean `anime` and
   `x4plus`; the default model is `anime`.
+- Fixed: one damaged picture no longer fails the whole video. It is left out, and the log and the job's note say so.
 - Fixed: sound out of step when a file's picture starts later than its sound.
 - Hooks for JSON, Dockerfiles and the web app's types, and migration tests on a throwaway PostgreSQL 18.
 - One command installs the command line or the web app, finding media folders and stating download sizes;

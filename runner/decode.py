@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import heapq
+import logging
 from collections import deque
 from fractions import Fraction
 from typing import TYPE_CHECKING, Any
@@ -18,6 +19,7 @@ if TYPE_CHECKING:
     from job import Job
     from measure import Stopwatch
 
+LOG = logging.getLogger("openupscale.decode")
 # H.264 allows no more than this many frames between storing order and showing order.
 MAX_REORDER = 16
 DECODE_THREADS = 4
@@ -25,6 +27,24 @@ DECODE_THREADS = 4
 
 class CardDecodeFailed(RuntimeError):
     """The card gave up in the middle of a file: do it again with the CPU."""
+
+
+def whole_pictures(
+    reader: av.container.InputContainer, video: av.VideoStream
+) -> Iterator[av.VideoFrame]:
+    """Every picture that can be decoded. A damaged packet costs its picture and not the file, as in ffmpeg; in the
+    last few packets it also costs those the decoder's threads still hold."""
+    rejected = 0
+    for packet in reader.demux(video):
+        try:
+            made = packet.decode()
+        except av.error.InvalidDataError:
+            rejected += 1
+            continue
+        yield from made
+    if rejected:
+        # upscale.py in the web app's worker looks for this line.
+        LOG.warning("%d damaged packet%s left out", rejected, " was" if rejected == 1 else "s were")
 
 
 def in_order[T](pictures: Iterator[tuple[T, int]]) -> Iterator[tuple[T, int]]:
@@ -103,7 +123,9 @@ def decode(
         total = video.frames or None
         if total is None and reader.duration:
             total = round(reader.duration / av.time_base * rate)
-        pictures = in_order((take(frame), frame.pts) for frame in reader.decode(video))
+        # What the card says is damaged is left to the CPU, from the beginning.
+        frames = reader.decode(video) if hwaccel else whole_pictures(reader, video)
+        pictures = in_order((take(frame), frame.pts) for frame in frames)
         time_base = Fraction(video.time_base)
         if chain:
             pictures = Filters(chain, video)(pictures)

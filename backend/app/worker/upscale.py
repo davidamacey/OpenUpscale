@@ -6,6 +6,7 @@ the job's row is locked, the same lock a cancel takes.
 
 from __future__ import annotations
 
+import re
 import shutil
 from collections.abc import Callable
 from dataclasses import asdict
@@ -29,6 +30,16 @@ JOB_TIMEOUT_S = 48 * 3600
 SKIPPED = "skipped: this file was already there"
 BIG_ALREADY = "the video has this height or width already: choose a larger one"
 UNEXPECTED = "stopped by an unexpected error, the reason is in the worker's log"
+
+
+# Said by runner/decode.py about a video that was finished all the same.
+LOSS = re.compile(r"^WARNING: (\d+ damaged packets? w.*)$", re.MULTILINE)
+
+
+def _loss(log: str) -> str | None:
+    """What the finished video lacks, for its note."""
+    said = LOSS.search(log)
+    return said and f"the source is damaged: {said[1]}"
 
 
 def _reason(log: str) -> str:
@@ -121,7 +132,7 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
     made = staging / f"{Path(source).stem}.{job.height}p.{written.container}"
     if done.ok and made.is_file():
         final.parent.mkdir(parents=True, exist_ok=True)
-        _close(context, job, "done", done.log, made, final)
+        _close(context, job, "done", done.log, made, final, _loss(done.log))
     else:
         big = done.ok and "lines already" in done.log
         _close(context, job, "failed", done.log, note=BIG_ALREADY if big else None)

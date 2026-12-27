@@ -49,6 +49,18 @@ def test_failed_job_publishes_nothing(client, fake):
     assert published(context) == []
 
 
+def test_a_finished_job_says_what_its_damaged_source_cost(client, fake):
+    context, repo = fake
+    script = repo / "openupscale.sh"
+    said = "WARNING: 2 damaged packets were left out"
+    script.write_text(f"{script.read_text()}echo '{said}' >&2\n")
+    job = submit(client)
+    upscale.run_next(context)
+    done = client.get(f"/api/jobs/{job['id']}").json()
+    note = "the source is damaged: 2 damaged packets were left out"
+    assert (done["status"], done["note"]) == ("done", note)
+
+
 def test_a_video_that_is_big_enough_says_so(client, context):
     source = context.settings.media_roots()["tv"] / "Show" / "one.mkv"
     big = source.with_name("big.mkv")
