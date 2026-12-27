@@ -252,6 +252,25 @@ def test_repaired_pictures_of_an_avi_with_b_frames_come_in_order(tmp_path: Path)
     assert {b - a for a, b in itertools.pairwise(times)} == {20}
 
 
+@pytest.mark.parametrize("mode", ["bob", "ivtc"])
+def test_a_recording_that_changes_size_is_repaired_to_its_end(tmp_path: Path, mode: str) -> None:
+    source = tmp_path / "a.ts"
+    with source.open("wb") as joined:
+        for number, size in enumerate(("320x240", "352x240", "320x240")):
+            part = clip(tmp_path / f"{number}.ts", "-c:v", "mpeg2video", "-output_ts_offset", number * 2,
+                        vf=f"scale={size.replace('x', ':')}", frames=50)  # fmt: skip
+            joined.write(part.read_bytes())
+    filters, share = chain(mode, "tff")
+    report = repaired(source, tmp_path / "out.mkv", filters=filters, yields=share)
+    times = [int(row[0]) for row in pictures(tmp_path / "out.mkv")]
+    # ffmpeg loses a picture at each joint too.
+    assert report["frames"] == len(times)
+    assert len(times) == pytest.approx(len(pictures(source)) * share, abs=2)
+    assert times == sorted(set(times))
+    # Parts as long as they were: 2 s each.
+    assert 5900 <= times[-1] - times[0] <= 6000
+
+
 DAMAGED = "WARNING: 1 damaged packet was left out"
 
 

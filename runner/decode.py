@@ -65,42 +65,65 @@ class Filters:
     """A chain of ffmpeg filters, such as "fieldmatch=order=tff,decimate"."""
 
     def __init__(self, chain: str, video: av.VideoStream) -> None:
-        context = video.codec_context
-        self._graph = Graph()
-        self._graph.threads = DECODE_THREADS
-        # With the frame rate, which decimate asks for and add_buffer() cannot give.
-        self._input = last = self._graph.add(
-            "buffer",
-            f"video_size={context.width}x{context.height}:pix_fmt={context.pix_fmt}:time_base={video.time_base}"
-            f":frame_rate={video.guessed_rate or video.average_rate}:colorspace={int(context.colorspace)}:range={int(context.color_range)}",
+        self._steps = [step.partition("=")[::2] for step in chain.split(",")]
+        self._timing = (
+            f"time_base={video.time_base}:frame_rate={video.guessed_rate or video.average_rate}"
         )
-        for step in chain.split(","):
-            name, _, options = step.partition("=")
-            added = self._graph.add(name, options or None)
+        self._time_base = Fraction(video.time_base)
+        self._takes: tuple | None = None
+
+    def _build(self, picture: av.VideoFrame) -> None:
+        """A graph holds for one size and format of picture."""
+        self._takes = _shape(picture)
+        graph = Graph()
+        graph.threads = DECODE_THREADS
+        # With the frame rate, which decimate asks for and add_buffer() cannot give.
+        self._input = last = graph.add(
+            "buffer",
+            f"video_size={picture.width}x{picture.height}:pix_fmt={picture.format.name}:{self._timing}"
+            f":colorspace={int(picture.colorspace)}:range={int(picture.color_range)}",
+        )
+        for name, options in self._steps:
+            added = graph.add(name, options or None)
             last.link_to(added)
             last = added
-        self._output = self._graph.add("buffersink")
+        self._output = graph.add("buffersink")
         last.link_to(self._output)
-        self._graph.configure()
+        graph.configure()
+        # The filters live as long as it does.
+        self._graph = graph
 
-    def _ready(self) -> Iterator[av.VideoFrame]:
+    def _ready(self) -> Iterator[tuple[av.VideoFrame, int]]:
         while True:
             try:
-                yield self._output.pull()
+                made = self._output.pull()
             except (av.error.BlockingIOError, av.error.EOFError):
                 return
+            yield made, made.pts
 
     def __call__(
         self, pictures: Iterator[tuple[av.VideoFrame, int]]
     ) -> Iterator[tuple[av.VideoFrame, int]]:
         for picture, pts in pictures:
+            if self._takes != _shape(picture):
+                # Recordings of broadcasts change size. What the old graph still holds comes first, without a last
+                # picture that decimate places after the change.
+                if self._takes:
+                    self._input.push(None)
+                    for made, at in self._ready():
+                        if at * made.time_base < pts * self._time_base:
+                            yield made, at
+                self._build(picture)
             picture.pts = pts
             self._input.push(picture)
-            for made in self._ready():
-                yield made, made.pts
-        self._input.push(None)
-        for made in self._ready():
-            yield made, made.pts
+            yield from self._ready()
+        if self._takes:
+            self._input.push(None)
+            yield from self._ready()
+
+
+def _shape(picture: av.VideoFrame) -> tuple[int, int, str]:
+    return picture.width, picture.height, picture.format.name
 
 
 def decode(
