@@ -12,6 +12,9 @@ tests/test_imports.py::test_utils_episode_parser	archived unchanged with its cod
 tests/test_imports.py::test_utils_gpu	archived unchanged with its code to legacy/torch-2026-03/test_imports.py (unmaintained)
 tests/test_imports.py::test_utils_logging	archived unchanged with its code to legacy/torch-2026-03/test_imports.py (unmaintained)
 tests/test_imports.py::test_utils_video	archived unchanged with its code to legacy/torch-2026-03/test_imports.py (unmaintained)
+tests/test_motion.py::test_engine_is_called_with_a_scale_it_ships	the script no longer picks a scale: the runner makes the final size; tests/test_cli.py::test_plan_keeps_picture_shape checks that size
+tests/test_runner.py::test_batches_give_the_same_file_and_keep_the_last_frames	batches were removed: measured 0 to 4 percent faster for twice the memory
+tests/test_setup.py::test_no_runner_fetches_only_the_video2x_engine	video2x and --no-runner were removed: the runner is the only engine image
 frontend/src/lib/jobs.test.ts::updates known jobs in place, puts new ones first and keeps older pages	frontend/src/lib/pagedList.test.ts::updates known items in place, puts new ones first and keeps older pages
 frontend/src/lib/viewer/frames.test.ts::reads the frame rate despite dropped frames	the guess is gone, the API sends the rate; frontend/src/tests/round.test.ts::steps through every frame at %f fps
 frontend/src/tests/queue.test.ts::says why no model is filled in	frontend/src/tests/queue.test.ts::warns of a missing model and of a small picture

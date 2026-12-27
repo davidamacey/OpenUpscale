@@ -13,27 +13,36 @@ SCRIPT = ROOT / "openupscale.sh"
 
 # Stands in for docker. $work, $in and $out are host paths taken from the real arguments.
 DOCKER_HEAD = """#!/usr/bin/env bash
+[[ $1 == image ]] && exit 0
 while (($#)); do
     case $1 in
-        -v) work=${2%:/work} ;;
-        -i) in=$work${2#/work} ;;
-        -o) out=$work${2#/work} ;;
+        -v) [[ $2 != *:/work ]] || work=${2%:/work} ;;
+        --input) in=$work${2#/work} ;;
+        --output) out=$work${2#/work} ;;
+        --engine) engine=$2 ;;
+        --width) width=$2 ;;
+        --height) height=$2 ;;
+        --codec) codec=$2 ;;
+        --bits) bits=$2 ;;
     esac
     shift
 done
+declare -A libraries=([hevc]=libx265 [h264]=libx264 [av1]=libsvtav1)
+((bits == 8)) && pixels=yuv420p || pixels=yuv420p10le
+resize() {
+    ffmpeg -nostdin -v error -y -i "$in" -an -vf "scale=$width:$height$1,format=$pixels" \
+        -c:v "${libraries[$codec]}" "$out"
+}
 """
-COPY = 'cp "$in" "$out"\n'
+COPY = "resize\n"
 FAIL_AFTER_PARTIAL_OUTPUT = 'cp "$in" "$out"\nexit 1\n'
-# ffmpeg and video2x close their file and can exit 0 when interrupted.
+# An engine can close its file and exit 0 when interrupted.
 SWALLOW_INTERRUPT = """echo run >> "$MARKER"
 trap 'cp "$in" "$out"; exit 0' INT
 for _ in {1..100}; do sleep 0.1; done
 cp "$in" "$out"
 """
-PAINT_BLACK = (
-    'ffmpeg -nostdin -v error -i "$in" -vf scale=iw*2:ih*2,drawbox=color=black:t=fill '
-    '-c:v libx264 "$out"\n'
-)
+PAINT_BLACK = '[[ $engine == lanczos ]] && resize || resize ",drawbox=color=black:t=fill"\n'
 
 
 def clip(path: Path) -> Path:
@@ -56,6 +65,7 @@ def environment(tmp_path: Path, body: str) -> dict[str, str]:
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         "OPENUPSCALE_ENCODER": "x265",
+        "OPENUPSCALE_RUNNER": "docker",
         "MARKER": str(tmp_path / "marker"),
     }
 
@@ -109,7 +119,7 @@ def test_compare_reports_a_failed_engine(tmp_path: Path) -> None:
     source = clip(tmp_path / "in" / "a.avi")
     env = environment(tmp_path, FAIL_AFTER_PARTIAL_OUTPUT)
     result = run(env, SCRIPT, "compare", source, "-o", tmp_path / "out", "--start", "0",
-                 "--seconds", "1", "--models", "realesr-animevideov3,realesr-animevideov3")  # fmt: skip
+                 "--seconds", "1", "--models", "anime,anime")  # fmt: skip
     assert result.returncode != 0
     assert "run failed, see" in result.stderr
 
@@ -122,7 +132,7 @@ def test_gpu_smoke_accepts_a_picture_and_rejects_black(
         environment(tmp_path, engine),
         ROOT / "scripts" / "gpu_smoke.sh",
         "0",
-        "realesr-animevideov3",
+        "anime",
     )
     assert (result.returncode == 0) is passes, result.stdout + result.stderr
-    assert ("ok   realesr-animevideov3" in result.stdout) is passes
+    assert ("ok   anime" in result.stdout) is passes

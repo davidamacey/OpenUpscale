@@ -45,3 +45,7 @@ if [[ -z $model_store && -n $(old_store) && ${SETUP_RUNS:-0} == 0 ]]; then
     echo "note: config.local is no longer read: ./setup-openupscale.sh moves its model store to .env" >&2
 fi
 model_store=$(from_root "${model_store:-weights}")
+
+# Engines that TensorRT builds from the weights on first use.
+engine_cache=${ENGINE_CACHE_DIR:-$(env_value ENGINE_CACHE_DIR)}
+engine_cache=$(from_root "${engine_cache:-$model_store/engines}")

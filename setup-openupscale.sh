@@ -17,7 +17,6 @@ downloaded. It asks when run in a terminal, and never needs a file edited by han
 
   --web              install the web app too (kept on reruns once set up)
   --cli              command line only
-  --no-runner        video2x engine only: no span, x2plus, anime, general or vsr (saves about 4.8 GB)
   -y, --yes          never ask; needed to download from a script
   --rebuild          build the images again, after updating OpenUpscale
   --dry-run          show what would be downloaded and written, change nothing
@@ -39,14 +38,13 @@ die() {
     exit 1
 }
 
-web="" runner=1 yes=0 dry_run=0 rebuild=0 gpu="" media_root="" models_dir="" port=""
+web="" yes=0 dry_run=0 rebuild=0 gpu="" media_root="" models_dir="" port=""
 declare -A given=()
 
 while (($#)); do
     case $1 in
         --web) web=1 ;;
         --cli) web=0 ;;
-        --no-runner) runner=0 ;;
         -y | --yes) yes=1 ;;
         --dry-run) dry_run=1 ;;
         --rebuild) rebuild=1 ;;
@@ -88,7 +86,6 @@ if [[ -z $web ]]; then
         [[ $answer == [yY]* ]] && web=1
     fi
 fi
-((! web || runner)) || die "the web app needs the model runner: drop --no-runner"
 
 # The card asked for, else the one the web app already uses.
 gpu_flag=$gpu
@@ -288,22 +285,19 @@ fi
 
 build_runner=0 build_web=0
 downloads=()
-has_image "$IMAGE" || downloads+=("video2x engine: 1.9 GB download, 3 GB on disk")
-if ((runner)); then
-    if ! has_image "$runner_image"; then
-        build_runner=1
-        downloads+=("model runner image: 4.8 GB download, 8.5 GB on disk")
-    fi
-    find_missing_weights
-    ((${#missing_weights[@]} == 0)) || downloads+=("model weights: 85 MB")
+if ! has_image "$runner_image"; then
+    build_runner=1
+    downloads+=("model runner image: 9.4 GB download, 16 GB on disk")
 fi
+find_missing_weights
+((${#missing_weights[@]} == 0)) || downloads+=("model weights: 150 MB")
 if ((web)) && ! { has_image openupscale-api:local && has_image openupscale-worker:local \
     && has_image openupscale-frontend:local; }; then
     build_web=1
     downloads+=("web app images: about 1 GB download, 2 GB on disk")
 fi
 if ((rebuild)); then
-    build_runner=$runner build_web=$web
+    build_runner=1 build_web=$web
     downloads+=("rebuild of the images: downloads what changed")
 fi
 
@@ -336,14 +330,11 @@ if ((web)); then
     "$ROOT/scripts/make_secrets.sh" "$draft"
 fi
 
-has_image "$IMAGE" || docker pull "$IMAGE"
-docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=all "$IMAGE" \
-    --list-devices || die "a container cannot use the GPU: check the NVIDIA Container Toolkit ($toolkit_url)"
-
-if ((runner)); then
-    MODEL_STORE_DIR="$model_store" "$ROOT/scripts/fetch_models.sh" core
-    ((! build_runner)) || MODEL_STORE_DIR="$model_store" "$ROOT/scripts/build_runner.sh"
-fi
+MODEL_STORE_DIR="$model_store" "$ROOT/scripts/fetch_models.sh" core
+((! build_runner)) || MODEL_STORE_DIR="$model_store" "$ROOT/scripts/build_runner.sh"
+# nvidia-smi is put into the container by the NVIDIA Container Toolkit.
+docker run --rm --gpus "device=$gpu" --entrypoint nvidia-smi "$runner_image" -L \
+    || die "a container cannot use the GPU: check the NVIDIA Container Toolkit ($toolkit_url)"
 ((! build_web)) || (cd "$ROOT" && docker compose --env-file "$draft" build)
 
 # Everything worked: keep the settings.

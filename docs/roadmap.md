@@ -42,7 +42,7 @@ separate interfaces, and log the time each takes, so Rust has a baseline to beat
 Status 2026-12-26: the runner, the engines above, the model manifest and the build script are written; CPU tests pass
 with a stand-in model. The image is built and all engines pass `gpu_smoke.sh` on card 0.
 
-Keep `openupscale.sh` as the front end and video2x as the fallback until the runner passes a full episode.
+Keep `openupscale.sh` as the front end. Since 2026-12-27 the runner runs every engine and video2x is no longer used.
 
 **Gate:** `scripts/gpu_smoke.sh` passes for every engine on each card used.
 

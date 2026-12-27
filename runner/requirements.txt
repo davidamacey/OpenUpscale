@@ -1,6 +1,15 @@
-av==19.1.0
+# 19.1.0 cannot hand a picture on the card to PyTorch (https://github.com/PyAV-Org/PyAV/issues/2590).
+av==19.0.2
+cvcuda-cu12==0.20.0
 einops==0.8.2
+ml-dtypes==0.7.0
+nvidia-ml-py==13.620.70
 nvidia-npp-cu12==12.4.1.87
 nvidia-vfx==0.2.1.0
+onnx==1.24.0
+protobuf==7.37.1
 safetensors==0.8.0
 spandrel==0.4.2
+# Without the `tensorrt-cu12` package, a source archive that only renames these bindings.
+tensorrt-cu12-bindings==11.5.0.63
+tensorrt-cu12-libs==11.5.0.63

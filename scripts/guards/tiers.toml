@@ -9,6 +9,13 @@ needs = ["ffmpeg"]
 paths = ["**/test_*.py", "tests/**"]
 markers = []
 
+[tier.gpu]
+description = "The runner's route through the graphics card, in the runner image."
+runs = "scripts/gpu_tests.sh"
+needs = ["docker", "gpu"]
+paths = ["tests/gpu/**"]
+markers = []
+
 [tier.frontend]
 description = "Frontend tests: helpers in node, and whole pages in a simulated browser with a stand-in API."
 runs = "npm --prefix frontend test"

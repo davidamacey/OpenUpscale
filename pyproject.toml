@@ -5,6 +5,8 @@ extend-exclude = ["legacy", "third_party"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# tests/gpu needs the runner image and a card: scripts/gpu_tests.sh
+norecursedirs = ["gpu", ".*", "node_modules"]
 markers = [
     "db: needs a PostgreSQL server (Docker, or MIGRATION_TEST_URL)",
     "motion_grid: every way of storing, coding and pan; several minutes, for changes to scripts/motion.sh",

@@ -13,6 +13,7 @@ ENGINES = {
     "lanczos": ("Plain resize", "No model: the control that every model has to beat."),
     "span": ("SPAN LiveAction", "Fast 2x model trained for live action."),
     "x2plus": ("Real-ESRGAN x2plus", "General 2x model: more detail, slower."),
+    "x4plus": ("Real-ESRGAN x4plus", "Large 4x model: most detail, by far the slowest."),
     "anime": ("Real-ESRGAN anime video", "Small model for drawn animation."),
     "general": ("Real-ESRGAN general", "Small general model that also removes noise."),
     "vsr": ("NVIDIA VSR high", "NVIDIA Video Super Resolution, high quality."),

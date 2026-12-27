@@ -6,8 +6,7 @@
 
 | Installed | Download | On disk |
 | --- | --- | --- |
-| video2x engine (default model) | 1.9 GB | 3 GB |
-| model runner and weights (`span`, `x2plus`, `anime`, `general`, `vsr`; skip with `--no-runner`) | 4.9 GB | 8.6 GB |
+| model runner and weights | 9.5 GB | 16 GB |
 | web app, with `--web` | about 1 GB | 2 GB |
 
 For scripts, add `--yes` (nothing is asked) and give the choices as options:
@@ -35,7 +34,7 @@ Docker, the NVIDIA driver, the [NVIDIA Container Toolkit](https://docs.nvidia.co
 ## What to expect
 
 - Preview before a long run. The default model was made for animation: on live action it sharpens edges and removes noise, but can make skin, wood and fabric look smooth or painted and can distort small text.
-- It is not quick: a 30 s 640x480 sample took about 3 minutes on an RTX A6000 that other jobs were also using.
+- Speed depends on the model. From 640x480 to 1080p an RTX A6000 makes about 95 pictures a second with `anime`, 105 with `span`, 40 with `general`, 9 with `x2plus` and 1 with `x4plus`. The first run of a model on a card takes up to two minutes longer, once.
 - Motion detection is automatic but not infallible. Check `info` and a preview; override with `--motion`.
 
 ## The finished file

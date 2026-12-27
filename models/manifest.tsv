@@ -3,6 +3,7 @@ span	core	2xLiveActionV1_SPAN_490000.pth	8b166c75831ea7f694d9058ee9c8df8148af8cc
 x2plus	core	RealESRGAN_x2plus.pth	49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb	https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth	BSD-3-Clause
 anime	core	realesr-animevideov3.pth	b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d	https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth	BSD-3-Clause
 general	core	realesr-general-x4v3.pth	8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292	https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth	BSD-3-Clause
+x4plus	core	RealESRGAN_x4plus.pth	4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1	https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth	BSD-3-Clause
 seedvr2-3b	seedvr2	seedvr2_3b_fp16.safetensors	98669fd2c06df5eca88baf68cd5c478775c8e61fc110e598c52b350145ea2660	https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_3b_fp16.safetensors	Apache-2.0
 seedvr2-7b	seedvr2	seedvr2_7b_fp16.safetensors	2742ca6fee63bc5cc1773f426dd4b07b78cad27f51c9ea5cd42b035e6b592252	https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_7b_fp16.safetensors	Apache-2.0
 seedvr2-vae	seedvr2	seedvr2_ema_vae_fp16.safetensors	20678548f420d98d26f11442d3528f8b8c94e57ee046ef93dbb7633da8612ca1	https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/vae/seedvr2_ema_vae_fp16.safetensors	Apache-2.0

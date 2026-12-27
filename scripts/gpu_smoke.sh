@@ -7,7 +7,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 gpu=${1:-0}
 (($#)) && shift
 engines=("$@")
-((${#engines[@]})) || engines=(realesr-animevideov3 realesrgan-plus span x2plus anime general vsr vsr-ultra)
+((${#engines[@]})) || engines=(span x2plus anime general x4plus vsr vsr-ultra)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 

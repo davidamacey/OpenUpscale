@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# OpenUpscale: upscale old video with Real-ESRGAN (video2x in Docker) and ffmpeg.
+# OpenUpscale: upscale old video. The model runner (runner/, in Docker) makes the picture, ffmpeg the rest.
 set -euo pipefail
 
 VIDEO_RE='\.(avi|mkv|mp4|m4v|mov|mpg|mpeg|ts|wmv)$'
@@ -7,18 +7,18 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Images, model store and the checks behind setup and doctor.
 # shellcheck source=scripts/checks.sh
 source "$ROOT/scripts/checks.sh"
-runner_engines='span|x2plus|anime|general|vsr|vsr-ultra'
+engines='lanczos|span|x2plus|anime|general|x4plus|realesr-animevideov3|realesrgan-plus|vsr|vsr-ultra'
 # "local" runs the runner in this process's environment: the web app's worker is already inside that image.
 runner_mode=${OPENUPSCALE_RUNNER:-docker}
 
 height=1080
-model="realesr-animevideov3"
+model="anime"
 gpu="${OPENUPSCALE_GPU:-0}"
 out_dir="$ROOT/output"
 motion="auto"
 parity="auto"
 seconds=10
-models="lanczos,realesr-animevideov3,realesrgan-plus"
+models="lanczos,anime,x4plus"
 start=300
 length=0
 dry_run=0
@@ -95,16 +95,8 @@ check_result() { # check_result <prepared source> <result>
     ((got * 100 >= want * 98)) || die "output has $got of $want frames, not published"
 }
 
-# Model scale factor: the smallest of 2, 3 or 4 that reaches 7/8 of the target height.
-# The last few rows come from a plain resize, which is far cheaper than the next model scale.
-scale_factor() { # scale_factor <source height> <target height>
-    local s=2
-    while ((s < 4 && $1 * s * 8 < $2 * 7)); do s=$((s + 1)); done
-    echo "$s"
-}
-
 check_model() { # check_model <name>
-    [[ $1 =~ ^(realesr-animevideov3|realesrgan-plus|lanczos|$runner_engines)$ ]] || die "unknown model: $1"
+    [[ $1 =~ ^($engines)$ ]] || die "unknown model: $1"
 }
 
 # resolve_motion <file>  ->  "<mode> <parity>", detecting whatever was left on auto
@@ -117,6 +109,39 @@ resolve_motion() {
     fi
     [[ $order == auto ]] && order=tff
     echo "$mode $order"
+}
+
+# run_engine <source> <finished video> <width>: the picture at its final size, encoded once.
+run_engine() {
+    local args=(--engine "$model" --width "$3" --height "$height" --quality "$(quality_number)"
+        --codec "$codec" --bits "$bits"
+        --matrix "$(source_matrix "$1")" --encoder "${OPENUPSCALE_ENCODER:-auto}"
+        --check "${OPENUPSCALE_CHECK:-8}")
+    # TensorRT engines are built here on first use. Without a folder to write to, the models run in PyTorch.
+    mkdir -p "$engine_cache" 2> /dev/null || true
+    if [[ $runner_mode == local ]]; then
+        CUDA_VISIBLE_DEVICES=$gpu python3 "$ROOT/runner/upscale_frames.py" "${args[@]}" \
+            --models "$model_store" --engines "$engine_cache" --input "$1" --output "$2"
+    else
+        docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video \
+            --network none --user "$(id -u):$(id -g)" \
+            -v "$model_store:/models:ro" -v "$engine_cache:/engines" -v "$work:/work" "$runner_image" \
+            "${args[@]}" --input "/work/${1##*/}" --output "/work/${2##*/}"
+    fi
+}
+
+# add_streams <finished video> <source> <result>: the source's audio, subtitles, chapters and tags beside the
+# new picture. Nothing is encoded here except audio and subtitles that the container cannot hold.
+add_streams() {
+    local start tail=()
+    # ffmpeg would move each input to zero on its own, and so the sound against a picture that starts later.
+    start=$(ffprobe -v error -show_entries format=start_time -of default=nw=1:nk=1 "$2")
+    [[ $start =~ ^-?[0-9.]+$ ]] || start=0
+    set_stream_args "$2"
+    read -r -a tail <<< "$(container_args)"
+    ffmpeg -nostdin -v error -y -copyts -i "$1" -i "$2" -map 0:v:0 -map '1:a?' -map '1:s?' \
+        -map_chapters 1 -map_metadata 1 -c:v copy "${stream_args[@]}" \
+        -output_ts_offset "$(awk -v s="$start" 'BEGIN { print -s }')" "${tail[@]}" "$3"
 }
 
 # need <tool>...: stop with a plain message before something fails half way.
@@ -153,6 +178,7 @@ cmd_stack() { # cmd_stack <start|stop|status|logs> [service]
         start)
             ! database_not_copied || die "the database is still in PostgreSQL 17: run scripts/migrate_pg17_to_18.sh"
             [[ -s $(secrets_dir)/db_password ]] || "$ROOT/scripts/make_secrets.sh"
+            mkdir -p "$engine_cache"
             docker compose up -d "$@"
             ;;
         stop) docker compose down "$@" ;; # named volumes are kept
@@ -181,36 +207,25 @@ upscale_isolated() {
 
 # upscale_one <input> <output>
 upscale_one() {
-    local in=$1 out=$2 h w s pre=() enc found filter
+    local in=$1 out=$2 w pre=() found filter
     require_video "$in"
     check_source "$in"
-    h=$(display_height "$in")
     w=$(target_width "$in" "$height")
-    s=$(scale_factor "$h" "$height")
-    # The container ships this model at 4x only.
-    [[ $model == realesrgan-plus ]] && s=4
-    local engine_runs_here=0
-    if [[ $model =~ ^($runner_engines)$ ]]; then
-        engine_runs_here=1
-        # Each of these models has one fixed scale.
-        s=2
-        [[ $model == anime || $model == general ]] && s=4
-    fi
     if ((dry_run)); then
-        echo "plan: $in -> $out (${w}x${height}, model ${model} ${s}x)"
+        echo "plan: $in -> $out (${w}x${height}, model ${model})"
         return 0
     fi
     if [[ -e $out ]]; then
         echo "skip (already done): $out"
         return 0
     fi
-    if ((engine_runs_here)); then
-        [[ $runner_mode == local ]] || need docker
-        [[ $runner_mode == local ]] || has_image "$runner_image" \
+    if [[ $runner_mode != local ]]; then
+        need docker
+        has_image "$runner_image" \
             || die "no $runner_image image: run ./setup-openupscale.sh (or scripts/build_runner.sh)"
-        [[ $model != vsr* ]] || ((h >= 360)) || echo "note: NVIDIA advises at least 360 lines, this has $h" >&2
     fi
-    ((engine_runs_here)) || [[ $model == lanczos ]] || need docker
+    [[ $model != vsr* ]] || (($(display_height "$in") >= 360)) \
+        || echo "note: NVIDIA advises at least 360 lines for $model" >&2
     # Global, so the EXIT trap can still see it.
     work=$(mktemp -d "$(dirname "$out")/.work.XXXXXX")
     trap 'rm -rf -- "$work"' EXIT
@@ -237,30 +252,8 @@ upscale_one() {
     fi
 
     echo "upscaling ${in##*/} (${model}, ${w}x${height})"
-    local picture="$source" matrix
-    matrix=$(source_matrix "$source")
-    if ((engine_runs_here)) && [[ $runner_mode == local ]]; then
-        CUDA_VISIBLE_DEVICES=$gpu python3 "$ROOT/runner/upscale_frames.py" --engine "$model" --models "$model_store" \
-            --input "$source" --output "$work/upscaled.mkv" --matrix "$matrix"
-        picture="$work/upscaled.mkv"
-    elif ((engine_runs_here)); then
-        docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video --network none \
-            --user "$(id -u):$(id -g)" -v "$model_store:/models:ro" -v "$work:/work" "$runner_image" \
-            --engine "$model" --input "/work/${source##*/}" --output /work/upscaled.mkv --matrix "$matrix"
-        picture="$work/upscaled.mkv"
-    elif [[ $model != lanczos ]]; then
-        docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=all \
-            --user "$(id -u):$(id -g)" -v "$work:/work" "$IMAGE" \
-            -i "/work/${source##*/}" -o /work/upscaled.mkv -p realesrgan \
-            --realesrgan-model "$model" -s "$s" -c libx264 -e crf=12 -e preset=veryfast
-        picture="$work/upscaled.mkv"
-    fi
-
-    read -r -a enc <<< "$(encoder_args) $(container_args)"
-    set_stream_args "$source"
-    ffmpeg -nostdin -v error -stats -y -i "$picture" -i "$source" \
-        -map 0:v:0 -map '1:a?' -map '1:s?' -map_chapters 1 -map_metadata 1 -vf "scale=${w}:${height}:flags=lanczos:in_color_matrix=${matrix}:out_color_matrix=bt709,setsar=1" \
-        "${enc[@]}" -colorspace bt709 "${stream_args[@]}" "$work/final.$container"
+    run_engine "$source" "$work/picture.mkv" "$w"
+    add_streams "$work/picture.mkv" "$source" "$work/final.$container"
     check_result "$source" "$work/final.$container"
     mv -- "$work/final.$container" "$out"
     rm -rf -- "$work"
