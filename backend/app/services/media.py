@@ -12,7 +12,7 @@ from pathlib import Path
 
 from app import schemas
 from app.config import Settings
-from app.services.errors import Invalid, NotFound
+from app.services.errors import Invalid, NotFound, ServiceError
 
 # The same list as VIDEO_RE in openupscale.sh.
 VIDEO_RE = re.compile(
@@ -64,6 +64,16 @@ def resolve_video(settings: Settings, root: str, path: str) -> Path:
     if not real.is_file() or not VIDEO_RE.search(real.name):
         raise Invalid(f"not a video file: {path}")
     return real
+
+
+def same_video(settings: Settings, one: tuple[str, str], other: tuple[str, str]) -> bool:
+    """Whether two (root, path) are one file, also through a link. A file that is gone is known by its name."""
+    if one == other:
+        return True
+    try:
+        return resolve(settings, *one).samefile(resolve(settings, *other))
+    except (OSError, ServiceError):
+        return False
 
 
 def _inside(entry: os.DirEntry, base: Path) -> bool:

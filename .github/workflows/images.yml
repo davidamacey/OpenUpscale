@@ -1,0 +1,36 @@
+# The two images that a hosted runner has room for are built and started. The model runner and the worker (16 GB each)
+# are built by the images-build hook, at every merge that changes them.
+name: images
+
+on:
+  push:
+    paths: &inputs
+      - backend/**
+      - frontend/**
+      - models/**
+      - scripts/**
+      - VERSION
+      - .github/workflows/images.yml
+  pull_request:
+    paths: *inputs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Both are needed for the layer cache: https://docs.docker.com/build/cache/backends/gha/
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
+      - name: Build the images and start each one
+        run: scripts/build_images.sh --check api frontend
+        env:
+          BUILD_CACHE: type=gha
