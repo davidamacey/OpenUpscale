@@ -209,7 +209,7 @@ def test_an_engine_with_wrong_pictures_gives_way_to_the_model(
     options = EngineOptions(Path("/models"), tmp_path / "engines")
     monkeypatch.setattr(checks, "MIN_PSNR", 200.0)
     for _ in range(2):
-        report = run(Job(source, tmp_path / "out.mkv", "anime", width=640, height=480), options)
+        report = run(Job(source, tmp_path / "out.mkv", "span", width=640, height=480), options)
         assert report["route"]["model"] == "torch-fp32"
         assert [reason.split(":")[0].split("-")[0] for reason in report["model_fell_back"]] == [
             "tensorrt",
@@ -291,6 +291,19 @@ def test_an_odd_size_is_no_reason_to_refuse_an_engine(tmp_path: Path) -> None:
     report = run(Job(source, tmp_path / "out.mkv", "span", width=642, height=486), options)
     assert report["route"]["model"] == "tensorrt-fp16", report["model_fell_back"]
     assert report["check"]["pictures"] == 10
+
+
+def test_what_anime_cannot_do_alone_in_tensorrt_it_does_shared(tmp_path: Path) -> None:
+    """Alone, TensorRT is off by up to 7 on hard edges, though not on drawn film. An engine store of its own, since the
+    refusal is kept."""
+    source = drawn(tmp_path / "in.mkv", "testsrc", (321, 243), 20)
+    options = EngineOptions(Path("/models"), tmp_path / "engines", check=0)
+    report = run(Job(source, tmp_path / "out.mkv", "anime", width=960, height=720), options)
+    assert report["route"]["model"] == "torch-fp16-after-tensorrt-fp32-first2"
+    assert [reason.split(":")[0] for reason in report["model_fell_back"]] == [
+        "tensorrt-fp16-first2in32"
+    ]
+    assert (report["check"]["passed"], report["check"]["pictures"]) == (True, 20)
 
 
 def test_loading_a_model_does_not_load_torchvision() -> None:

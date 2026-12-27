@@ -101,10 +101,12 @@ ALL = None
 # there on generated pictures with hard edges, with 28, 36 and 44 of the 67 stages in full precision; with more it
 # is no faster than PyTorch. x2plus alone in TensorRT is off by 5 or more with 0, 4 and 8 of its 25 stages in full
 # precision, and also when only its last 7 blocks run there in half.
+# anime alone in TensorRT is off by 3 at most on drawn film, and by up to 7 on generated pictures with hard edges, which
+# switch that engine off for good. Shared it is off by 1 and 2, and takes 10.6 ms a picture instead of 7.6; PyTorch 11.3.
 # x4plus passes nowhere but in full precision.
 FULL_STAGES: dict[str, dict[str, int | None]] = {
     "span": {"tensorrt": 0, "torch": 0},
-    "anime": {"tensorrt": 2, "torch": 2},
+    "anime": {"tensorrt": 2, "shared": 2, "torch": 2},
     "general": {"shared": 28, "torch": 24},
     "x2plus": {"shared": 4, "torch": 4},
     "x4plus": {"tensorrt": ALL},

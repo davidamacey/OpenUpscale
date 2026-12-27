@@ -75,6 +75,9 @@ def try_out(weights: Path) -> dict:
 
     if not torch.cuda.is_available():
         raise Refused("trying the model needs an NVIDIA card")
+    # Only what this model takes is measured below.
+    torch.cuda.empty_cache()
+    torch.cuda.reset_peak_memory_stats()
     try:
         engine = Own(weights)
         down, across = torch.meshgrid(

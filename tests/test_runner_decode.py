@@ -19,7 +19,7 @@ GLOBAL_MOTION = ROOT / "tests" / "fixtures" / "global_motion.avi"
 sys.path.insert(0, str(ROOT / "runner"))
 import upscale_frames as runner
 from decode import DECODE_THREADS, CardDecodeFailed
-from job import EngineOptions, Job
+from job import CannotRun, EngineOptions, Job
 from on_cpu import OnCpu
 from route import settled, why_cpu
 
@@ -155,6 +155,18 @@ def test_a_file_the_card_gives_up_on_is_done_again_from_its_start(
     assert len(pictures(tmp_path / "one.mkv")) == 30
 
 
+def test_a_model_that_cannot_run_here_is_refused_in_one_line(tmp_path, monkeypatch, caplog) -> None:
+    def no_room(*_: object) -> None:
+        raise CannotRun("the model needs 20 GB, and 10 GB are free")
+
+    monkeypatch.setattr(runner, "choose_route", no_room)
+    job = Job(tmp_path / "in.mkv", tmp_path / "out.mkv", "seedvr2-3b", 640, 480)
+    assert runner.run_all([job], EngineOptions(tmp_path, tmp_path)) == 1
+    assert [(record.message, record.exc_info) for record in caplog.records] == [
+        ("the model needs 20 GB, and 10 GB are free", None)
+    ]
+
+
 # Motion repair
 
 
@@ -192,6 +204,27 @@ def test_the_repair_is_the_one_ffmpeg_makes(
     with av.open(str(tmp_path / "out.mkv")) as reader, av.open(str(source)) as original:
         rates = [r.streams.video[0].average_rate for r in (reader, original)]
     assert float(rates[0] / rates[1]) == pytest.approx(float(share), rel=0.01)
+
+
+def test_film_with_pictures_left_out_keeps_its_time(tmp_path: Path) -> None:
+    """XviD stores no picture where nothing changed. ffmpeg's decimate counts pictures and not time, so everything
+    after such a place came too early for the sound."""
+    whole, holes = tmp_path / "whole.mkv", tmp_path / "holes.mkv"
+    telecine = "telecine=first_field=top:pattern=23"
+    clip(whole, "-c:v", "ffv1", vf=telecine, rate="24000/1001", frames=150)
+    left_out = "between(n,13,13)+between(n,40,62)+between(n,90,91)"
+    ffmpeg("-i", whole, "-vf", f"select='not({left_out})'", "-fps_mode", "passthrough", "-c:v", "ffv1", holes)  # fmt: skip
+    filters, share = chain("ivtc", "tff")
+    made = []
+    for source in (whole, holes):
+        repaired(source, tmp_path / "out.mkv", filters=filters, yields=share)
+        made.append(pictures(tmp_path / "out.mkv"))
+        (tmp_path / "out.mkv").unlink()
+    want, got = made
+    assert len(want) == len(got) == 120
+    assert max(abs(int(a[0]) - int(b[0])) for a, b in zip(want, got, strict=True)) <= 1
+    # Only at the holes the pictures are others.
+    assert sum(a[1] != b[1] for a, b in zip(want, got, strict=True)) <= 30
 
 
 @pytest.mark.parametrize("turn", [90, 180, 270])

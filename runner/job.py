@@ -10,6 +10,10 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+class CannotRun(RuntimeError):
+    """This machine or installation cannot run the model at all; the message says what it lacks."""
+
+
 @dataclass(frozen=True)
 class Job:
     source: Path
