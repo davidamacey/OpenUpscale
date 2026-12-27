@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fail on HIGH and CRITICAL vulnerabilities in the web app's images (allowlist in scripts/release/).
+# Fail on HIGH and CRITICAL vulnerabilities in the web app's images (allowlists in scripts/release/).
 # Usage: scripts/scan_images.sh [image ...]   (default: the three built images, PostgreSQL and Redis)
 set -euo pipefail
 
@@ -17,6 +17,10 @@ fi
 status=0
 for image in "${images[@]}"; do
     echo "== $image"
-    scripts/release/trivy_gate.sh image "$image" || status=1
+    # An image that is not ours has a list of its own, so that it excuses nothing in the others.
+    name=${image%%[:@]*}
+    allowlist=scripts/release/trivy-allowlist-${name##*/}.txt
+    [[ -f $allowlist ]] || allowlist=scripts/release/trivy-allowlist.txt
+    scripts/release/trivy_gate.sh --allowlist "$allowlist" image "$image" || status=1
 done
 exit "$status"

@@ -39,6 +39,8 @@ Browse your media, compare models blind and queue upscales.
 ./openupscale.sh start          # then open http://127.0.0.1:5480
 ```
 
+[Plex](docs/usage.md#plex), [sign-in](docs/usage.md#who-can-open-it) and a home sign-in gate are optional.
+
 Something not working? `./openupscale.sh doctor` says what is wrong and how to fix it.
 Behaviour, limits and settings: [docs/usage.md](docs/usage.md).
 
@@ -52,6 +54,7 @@ Behaviour, limits and settings: [docs/usage.md](docs/usage.md).
 | [docs/roadmap.md](docs/roadmap.md) | what is next, in order |
 | [docs/personal-media.md](docs/personal-media.md) | home videos that could be upscaled |
 | [docs/testing.md](docs/testing.md) | tests, GPU check and engine comparison |
+| [docs/design/suite_alignment_plan.md](docs/design/suite_alignment_plan.md) | how it is deployed like the other Open apps |
 | [docs/design/app_plan.md](docs/design/app_plan.md) | planned web app |
 | [docs/research/README.md](docs/research/README.md) | research index and what is out of date |
 | [docs/research/review-2026-12-24.md](docs/research/review-2026-12-24.md) | review of the restoration report and lab kit |
