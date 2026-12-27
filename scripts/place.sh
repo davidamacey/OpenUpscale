@@ -2,9 +2,21 @@
 # Where a finished file goes, and what is checked before and after it is made: protected folders, names, one run
 # per file, free disk space, lost pictures and streams. Sourced by openupscale.sh.
 
-# Refuse to write into a media library: the folder being read, or a media folder named in .env.
+# Refuse a folder that is written to when it is inside a media folder named in .env.
+outside_media() { # outside_media <what it is> <folder>
+    local folder name media
+    folder=$(realpath -m -- "$2")
+    for name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES; do
+        media=${!name:-$(env_value "$name")}
+        [[ -n $media ]] || continue
+        media=$(realpath -m -- "$(from_root "$media")")
+        [[ $folder/ != "$media"/* ]] || die "$1 must not be inside a media folder ($name in .env): $media"
+    done
+}
+
+# Refuse to write into a media library: the folder being read, or a media folder.
 check_output_dir() { # check_output_dir <input>
-    local src out name media
+    local src out
     src=$(realpath -- "$1")
     out=$(realpath -m -- "${out_dir:?}")
     if [[ -f $src ]]; then
@@ -12,12 +24,8 @@ check_output_dir() { # check_output_dir <input>
     else
         [[ $out/ != "$src"/* ]] || die "output folder must not be inside the source folder: $src"
     fi
-    for name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES; do
-        media=${!name:-$(env_value "$name")}
-        [[ -n $media ]] || continue
-        media=$(realpath -m -- "$(from_root "$media")")
-        [[ $out/ != "$media"/* ]] || die "output folder must not be inside a media folder ($name in .env): $media"
-    done
+    outside_media "output folder" "$out"
+    outside_media ENGINE_CACHE_DIR "${engine_cache:?}"
 }
 
 # Sets files: every video below a folder. Hidden files and folders are left out, as in the web app: "._" files are
@@ -148,8 +156,10 @@ check_result() { # check_result <source> <result> <pictures made of each one, su
     want=$((want * $3))
     read -r got lasts <<< "$(picture_span "$2")"
     ((got * 100 >= want * 98)) || die "output has $got of $want frames, not published"
+    # upscale.py in the web app's worker looks for this line.
+    ((got >= want)) || echo "note: $((want - got)) of $want pictures are missing"
     [[ $long == - || $lasts == - ]] \
-        || awk -v a="$long" -v b="$lasts" 'BEGIN { d = a - b; if (d < 0) d = -d; exit !(d <= 1 || d <= a * 0.02) }' \
+        || awk -v a="$long" -v b="$lasts" 'BEGIN { d = a - b; if (d < 0) d = -d; exit !(d <= 2) }' \
         || die "output lasts $lasts s instead of $long s, not published"
     for kind in a s; do
         want=$(count_streams "$1" "$kind")

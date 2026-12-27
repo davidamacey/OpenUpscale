@@ -48,9 +48,10 @@ def video_path(settings: Settings, preview_id: UUID, name: UUID | str = "origina
     return folder_of(settings, preview_id) / f"{name}.mp4"
 
 
-def _is_judged(session: Session, preview: Preview) -> bool:
-    end = preview.start_s + preview.seconds
-    return rounds.unscored_part(session, preview.root, preview.path, preview.start_s, end)
+def _is_judged(session: Session, settings: Settings, preview: Preview) -> bool:
+    judged = rounds.unscored_videos(session, preview.start_s, preview.start_s + preview.seconds)
+    video = (preview.root, preview.path)
+    return any(media.same_video(settings, video, other) for other in judged)
 
 
 def _excerpt(
@@ -81,7 +82,7 @@ def _output(position: int, label: str, recipe: jobs.Recipe) -> PreviewOutput:
 def _add(
     session: Session, settings: Settings, dispatcher: Dispatcher, preview: Preview
 ) -> schemas.Preview:
-    if _is_judged(session, preview):
+    if _is_judged(session, settings, preview):
         raise Conflict(BLIND)
     if len(repo.waiting_ids(session)) >= MAX_WAITING:
         raise Conflict(f"{MAX_WAITING} previews are waiting already: cancel one or wait")
@@ -94,7 +95,7 @@ def _add(
         dispatcher.previews()
     except Unavailable:
         LOG.warning("the worker could not be called; its next sweep finds the preview")
-    return to_wire(session, preview)
+    return to_wire(session, settings, preview)
 
 
 def _plain(session: Session, settings: Settings, like: jobs.Recipe, height: int) -> PreviewOutput:
@@ -169,11 +170,11 @@ def _found(session: Session, preview_id: UUID, *, lock: bool = False) -> Preview
     return preview
 
 
-def get(session: Session, preview_id: UUID) -> schemas.Preview:
-    return to_wire(session, _found(session, preview_id))
+def get(session: Session, settings: Settings, preview_id: UUID) -> schemas.Preview:
+    return to_wire(session, settings, _found(session, preview_id))
 
 
-def cancel(session: Session, preview_id: UUID) -> schemas.Preview:
+def cancel(session: Session, settings: Settings, preview_id: UUID) -> schemas.Preview:
     preview = _found(session, preview_id, lock=True)
     if preview.status in repo.LIVE:
         preview.status = "cancelled"
@@ -182,7 +183,7 @@ def cancel(session: Session, preview_id: UUID) -> schemas.Preview:
     elif preview.status != "cancelled":
         raise Conflict(f"the preview is already {preview.status}")
     session.commit()
-    return to_wire(session, preview)
+    return to_wire(session, settings, preview)
 
 
 def video_file(
@@ -193,7 +194,7 @@ def video_file(
     done = {output.public_id for output in preview.outputs if output.status == "done"}
     path = video_path(settings, preview_id, output_id or "original")
     shown = preview.status == "done" and (output_id is None or output_id in done)
-    if not shown or not path.is_file() or _is_judged(session, preview):
+    if not shown or not path.is_file() or _is_judged(session, settings, preview):
         raise NotFound("no video to show")
     return path
 
@@ -262,8 +263,8 @@ def _size(output: PreviewOutput, share: float) -> schemas.Range | None:
     return schemas.Range(low=low, high=high)
 
 
-def to_wire(session: Session, preview: Preview) -> schemas.Preview:
-    hidden = _is_judged(session, preview)
+def to_wire(session: Session, settings: Settings, preview: Preview) -> schemas.Preview:
+    hidden = _is_judged(session, settings, preview)
     done = preview.status == "done" and not hidden
     url = f"/api/previews/{preview.public_id}"
     share = preview.duration_s / min(preview.seconds, preview.duration_s - preview.start_s)

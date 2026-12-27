@@ -86,21 +86,20 @@ def any_rendering(session: Session) -> bool:
     return session.scalar(query) is not None
 
 
-def unscored_part(session: Session, root: str, path: str, start_s: float, end_s: float) -> bool:
-    """Some of this part of the video is in a round that is or will be judged blind. Index: ix_rounds_status_id,
-    then uq_clips_round_id_position."""
+def unscored_videos(session: Session, start_s: float, end_s: float) -> list[tuple[str, str]]:
+    """(root, path) of the videos of which some of this part is in a round that is or will be judged blind. Index:
+    ix_rounds_status_id, then uq_clips_round_id_position."""
     query = (
-        select(Clip.id)
+        select(Clip.root, Clip.path)
+        .distinct()
         .join(Round, Clip.round_id == Round.id)
         .where(
             Round.status.in_(("rendering", "ready")),
-            Clip.root == root,
-            Clip.path == path,
             Clip.start_s < end_s,
             Clip.start_s + Clip.seconds > start_s,
         )
     )
-    return session.scalar(query.limit(1)) is not None
+    return [tuple(row) for row in session.execute(query)]
 
 
 def _waiting() -> Select:
@@ -209,11 +208,12 @@ def output_place(session: Session, public_id: UUID) -> tuple[Round, Clip, Output
     return tuple(session.execute(query).one())
 
 
-def renew_output(session: Session, output_id: int, now: datetime) -> bool:
-    """Say that it is still being made. False when its round was cancelled. Index: pk_outputs."""
+def renew_output(session: Session, output_id: int, worker: str, now: datetime) -> bool:
+    """Say that it is still being made. False when its round was cancelled or another worker took it over. Index:
+    pk_outputs."""
     result = session.execute(
         update(Output)
-        .where(Output.id == output_id, Output.status == "running")
+        .where(Output.id == output_id, Output.status == "running", Output.worker == worker)
         .values(heartbeat_at=now)
     )
     return result.rowcount == 1
@@ -230,14 +230,15 @@ def lock(session: Session, round_key: int) -> None:
     session.execute(select(Round.id).where(Round.id == round_key).with_for_update())
 
 
-def close_output(session: Session, output_id: int, status: str) -> None:
-    """A cancelled output stays cancelled. Index: pk_outputs."""
-    session.execute(
+def close_output(session: Session, output_id: int, worker: str, status: str) -> bool:
+    """False when it was cancelled, which it then stays, or taken over. Index: pk_outputs."""
+    result = session.execute(
         update(Output)
-        .where(Output.id == output_id, Output.status == "running")
+        .where(Output.id == output_id, Output.status == "running", Output.worker == worker)
         .values(status=status, heartbeat_at=None)
         .execution_options(synchronize_session=False)
     )
+    return result.rowcount == 1
 
 
 def set_error(session: Session, round_key: int, error: str) -> None:

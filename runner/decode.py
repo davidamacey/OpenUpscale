@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import heapq
+import logging
 from collections import deque
 from fractions import Fraction
 from typing import TYPE_CHECKING, Any
@@ -18,6 +19,7 @@ if TYPE_CHECKING:
     from job import Job
     from measure import Stopwatch
 
+LOG = logging.getLogger("openupscale.decode")
 # H.264 allows no more than this many frames between storing order and showing order.
 MAX_REORDER = 16
 DECODE_THREADS = 4
@@ -25,6 +27,24 @@ DECODE_THREADS = 4
 
 class CardDecodeFailed(RuntimeError):
     """The card gave up in the middle of a file: do it again with the CPU."""
+
+
+def whole_pictures(
+    reader: av.container.InputContainer, video: av.VideoStream
+) -> Iterator[av.VideoFrame]:
+    """Every picture that can be decoded. A damaged packet costs its picture and not the file, as in ffmpeg; in the
+    last few packets it also costs those the decoder's threads still hold."""
+    rejected = 0
+    for packet in reader.demux(video):
+        try:
+            made = packet.decode()
+        except av.error.InvalidDataError:
+            rejected += 1
+            continue
+        yield from made
+    if rejected:
+        # upscale.py in the web app's worker looks for this line.
+        LOG.warning("%d damaged packet%s left out", rejected, " was" if rejected == 1 else "s were")
 
 
 def in_order[T](pictures: Iterator[tuple[T, int]]) -> Iterator[tuple[T, int]]:
@@ -45,42 +65,65 @@ class Filters:
     """A chain of ffmpeg filters, such as "fieldmatch=order=tff,decimate"."""
 
     def __init__(self, chain: str, video: av.VideoStream) -> None:
-        context = video.codec_context
-        self._graph = Graph()
-        self._graph.threads = DECODE_THREADS
-        # With the frame rate, which decimate asks for and add_buffer() cannot give.
-        self._input = last = self._graph.add(
-            "buffer",
-            f"video_size={context.width}x{context.height}:pix_fmt={context.pix_fmt}:time_base={video.time_base}"
-            f":frame_rate={video.guessed_rate or video.average_rate}:colorspace={int(context.colorspace)}:range={int(context.color_range)}",
+        self._steps = [step.partition("=")[::2] for step in chain.split(",")]
+        self._timing = (
+            f"time_base={video.time_base}:frame_rate={video.guessed_rate or video.average_rate}"
         )
-        for step in chain.split(","):
-            name, _, options = step.partition("=")
-            added = self._graph.add(name, options or None)
+        self._time_base = Fraction(video.time_base)
+        self._takes: tuple | None = None
+
+    def _build(self, picture: av.VideoFrame) -> None:
+        """A graph holds for one size and format of picture."""
+        self._takes = _shape(picture)
+        graph = Graph()
+        graph.threads = DECODE_THREADS
+        # With the frame rate, which decimate asks for and add_buffer() cannot give.
+        self._input = last = graph.add(
+            "buffer",
+            f"video_size={picture.width}x{picture.height}:pix_fmt={picture.format.name}:{self._timing}"
+            f":colorspace={int(picture.colorspace)}:range={int(picture.color_range)}",
+        )
+        for name, options in self._steps:
+            added = graph.add(name, options or None)
             last.link_to(added)
             last = added
-        self._output = self._graph.add("buffersink")
+        self._output = graph.add("buffersink")
         last.link_to(self._output)
-        self._graph.configure()
+        graph.configure()
+        # The filters live as long as it does.
+        self._graph = graph
 
-    def _ready(self) -> Iterator[av.VideoFrame]:
+    def _ready(self) -> Iterator[tuple[av.VideoFrame, int]]:
         while True:
             try:
-                yield self._output.pull()
+                made = self._output.pull()
             except (av.error.BlockingIOError, av.error.EOFError):
                 return
+            yield made, made.pts
 
     def __call__(
         self, pictures: Iterator[tuple[av.VideoFrame, int]]
     ) -> Iterator[tuple[av.VideoFrame, int]]:
         for picture, pts in pictures:
+            if self._takes != _shape(picture):
+                # Recordings of broadcasts change size. What the old graph still holds comes first, without a last
+                # picture that decimate places after the change.
+                if self._takes:
+                    self._input.push(None)
+                    for made, at in self._ready():
+                        if at * made.time_base < pts * self._time_base:
+                            yield made, at
+                self._build(picture)
             picture.pts = pts
             self._input.push(picture)
-            for made in self._ready():
-                yield made, made.pts
-        self._input.push(None)
-        for made in self._ready():
-            yield made, made.pts
+            yield from self._ready()
+        if self._takes:
+            self._input.push(None)
+            yield from self._ready()
+
+
+def _shape(picture: av.VideoFrame) -> tuple[int, int, str]:
+    return picture.width, picture.height, picture.format.name
 
 
 def decode(
@@ -103,7 +146,9 @@ def decode(
         total = video.frames or None
         if total is None and reader.duration:
             total = round(reader.duration / av.time_base * rate)
-        pictures = in_order((take(frame), frame.pts) for frame in reader.decode(video))
+        # What the card says is damaged is left to the CPU, from the beginning.
+        frames = reader.decode(video) if hwaccel else whole_pictures(reader, video)
+        pictures = in_order((take(frame), frame.pts) for frame in frames)
         time_base = Fraction(video.time_base)
         if chain:
             pictures = Filters(chain, video)(pictures)

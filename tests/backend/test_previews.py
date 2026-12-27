@@ -304,6 +304,25 @@ def test_no_preview_of_a_part_that_is_judged_blind(client, context, path):
     assert ask(client, path=path, start_s=0).status_code == 200
 
 
+@pytest.mark.parametrize("kind", ["symlink_to", "hardlink_to"])
+def test_a_link_does_not_get_round_blind_judging(client, context, quick, kind):
+    show = context.settings.media_dir / "tv/Show"
+    getattr(show / "link.mkv", kind)(show / "one.mkv")
+    (show / "copy.mkv").write_bytes((show / "one.mkv").read_bytes())
+    early = ask(client, path="Show/link.mkv").json()
+    previews.run_waiting(context)
+    assert get(client, early)["status"] == "done"
+    video = get(client, early)["original"]["video_url"]
+    round_ = new_round(client)  # one.mkv from 1 s for 2 s
+    assert ask(client, path="Show/link.mkv").status_code == 409
+    assert ask(client, path="Show/copy.mkv").status_code == 200
+    assert get(client, early)["original"]["video_url"] is None
+    assert client.get(video).status_code == 404
+    make_ready(context, round_)
+    client.put(f"/api/rounds/{round_['id']}/scores", json={"scores": all_scores(round_)})
+    assert ask(client, path="Show/link.mkv").status_code == 200
+
+
 def test_an_earlier_preview_is_hidden_while_the_same_part_is_judged(client, context, quick):
     preview = ask(client).json()
     previews.run_waiting(context)

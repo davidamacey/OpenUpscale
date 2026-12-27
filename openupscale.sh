@@ -230,6 +230,7 @@ cmd_stack() { # cmd_stack <start|stop|status|logs> [service]
             ! database_not_copied || die "the database is still in PostgreSQL 17: run scripts/migrate_pg17_to_18.sh"
             [[ -s $(secrets_dir)/db_password ]] || "$ROOT/scripts/make_secrets.sh"
             ! card_twice "$(app_cards)" || die "a card is named more than once in ${card_settings[*]} in .env"
+            outside_media ENGINE_CACHE_DIR "$engine_cache"
             mkdir -p "$engine_cache"
             docker compose up -d "$@"
             ;;
@@ -317,7 +318,9 @@ upscale_one() {
     make_picture "$source" "$work/picture.mkv" "$w" "${found% *}" "${found#* }"
     add_streams "$work/picture.mkv" "$source" "$work/final.$container" "$( ((blind)) || record "$in")"
     check_result "$source" "$work/final.$container" "$(motion_yield "${found% *}")"
-    mv -- "$work/final.$container" "$out"
+    # The first look was hours ago. Without -n, mv would replace what somebody put there since.
+    mv -n -- "$work/final.$container" "$out" || true
+    [[ ! -e $work/final.$container ]] || die "$out appeared during the run and is kept; this result is not"
     rm -rf -- "$work"
     exec {lock}>&-
     trap - EXIT

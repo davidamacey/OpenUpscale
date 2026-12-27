@@ -1,0 +1,138 @@
+"""Images are built from the files here: the scan refuses others, and the check leaves the app's own alone. With a
+stand-in for Docker."""
+
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+# Keeps the label of every tag in a file, and logs what is asked of it.
+DOCKER = """#!/usr/bin/env bash
+echo "$*" >> "$FAKE/docker.log"
+case "$1" in
+    build)
+        [[ -z ${FAKE_BUILD_FAIL-} ]] || exit 1
+        while (($#)); do
+            [[ $1 == --label ]] && label=${2#*=}
+            [[ $1 == --tag || $1 == -t ]] && tag=$2
+            shift
+        done
+        echo "$label" > "$FAKE/images/$tag" ;;
+    run) exit "${FAKE_START-0}" ;;
+    image)
+        case $2 in
+            inspect) cat "$FAKE/images/$3" 2> /dev/null ;;
+            rm) shift 2; for tag in "$@"; do rm "$FAKE/images/$tag"; done ;;
+        esac ;;
+esac
+"""
+WEB = ["openupscale-api:local", "openupscale-frontend:local", "openupscale-worker:local"]
+
+
+class Repo:
+    def __init__(self, tmp: Path) -> None:
+        self.root, self.fake = tmp / "my repo", tmp / "fake"
+        (self.fake / "images").mkdir(parents=True)
+        (self.fake / "bin").mkdir()
+        for name in ("scripts", "backend", "runner", "models"):
+            shutil.copytree(ROOT / name, self.root / name)
+        for name in ("docker-compose.yml", "VERSION", "openupscale.sh"):
+            shutil.copy(ROOT / name, self.root / name)
+        (self.root / "frontend/src").mkdir(parents=True)
+        shutil.copy(ROOT / "frontend/Dockerfile", self.root / "frontend/Dockerfile")
+        for name, text in {"docker": DOCKER, "trivy": '#!/bin/sh\necho "scanned $*"\n'}.items():
+            (self.fake / "bin" / name).write_text(text)
+            (self.fake / "bin" / name).chmod(0o755)
+
+    def run(self, script: str, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
+        base = {"PATH": f"{self.fake}/bin:{os.environ['PATH']}", "FAKE": str(self.fake)}
+        return subprocess.run([self.root / "scripts" / script, *args], env=base | env, check=False,
+                              capture_output=True, text=True)  # fmt: skip
+
+    def build(self, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
+        return self.run("build_images.sh", *args, **env)
+
+    def refused(self) -> list[str]:
+        """The images that the scan refuses. It fails for them, and passes without."""
+        done = self.run("scan_images.sh", *WEB)
+        found = re.findall(r"^refused: (\S+)", done.stderr, re.MULTILINE)
+        assert (done.returncode != 0) == bool(found), done.stdout + done.stderr
+        return found
+
+    def images(self) -> list[str]:
+        return sorted(path.name for path in (self.fake / "images").iterdir())
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Repo:
+    made = Repo(tmp_path)
+    (made.root / "weights/wheels").mkdir(parents=True)
+    done = made.build("runner", "api", "worker", "frontend")
+    assert done.returncode == 0, done.stderr
+    return made
+
+
+def test_what_was_just_built_is_scanned(repo: Repo) -> None:
+    assert repo.refused() == []
+
+
+@pytest.mark.parametrize(
+    ("changed", "stale"),
+    [
+        ("backend/app/main.py", ["api", "worker"]),
+        ("models/engines.tsv", ["api", "worker"]),
+        ("backend/worker.Dockerfile", ["worker"]),
+        ("backend/Dockerfile.dockerignore", ["api"]),
+        ("runner/requirements.txt", ["worker"]),
+        ("frontend/src/new.ts", ["frontend"]),
+        ("backend/openapi.json", []),
+        ("backend/app/__pycache__/x.pyc", []),
+    ],
+)
+def test_the_scan_refuses_an_image_of_other_files(
+    repo: Repo, changed: str, stale: list[str]
+) -> None:
+    path = repo.root / changed
+    path.parent.mkdir(exist_ok=True)
+    with path.open("a") as file:
+        file.write("\n# changed\n")
+    # A build that fails leaves the old image under its tag.
+    assert repo.build(FAKE_BUILD_FAIL="1").returncode != 0
+    assert repo.refused() == [f"openupscale-{name}:local" for name in sorted(stale)]
+    assert repo.build("runner", "api", "worker", "frontend").returncode == 0
+    assert repo.refused() == []
+
+
+def test_a_worker_on_an_old_runner_is_refused(repo: Repo) -> None:
+    (repo.root / "runner/requirements.txt").write_text("other")
+    assert repo.build("worker").returncode == 0
+    assert repo.refused() == ["openupscale-worker:local"]
+
+
+def test_an_image_built_by_hand_is_refused(repo: Repo) -> None:
+    (repo.fake / "images/openupscale-api:local").write_text("\n")
+    assert repo.refused() == ["openupscale-api:local"]
+
+
+def test_the_check_builds_what_changed_and_leaves_the_apps_images_alone(repo: Repo) -> None:
+    (repo.root / "backend/app/main.py").write_text("# changed")
+    before = {name: (repo.fake / "images" / name).read_text() for name in repo.images()}
+    (repo.fake / "docker.log").unlink()
+    done = repo.build("--check", "runner", "api", "worker", "frontend")
+    assert done.returncode == 0, done.stderr
+    log = (repo.fake / "docker.log").read_text().splitlines()
+    built = [re.search(r"openupscale-(\S+)", line.split("--tag")[1])[1]
+             for line in log if line.startswith("build ")]  # fmt: skip
+    assert built == ["api:check", "worker:check"]
+    assert {name: (repo.fake / "images" / name).read_text() for name in repo.images()} == before
+
+
+@pytest.mark.parametrize("broken", [{"FAKE_BUILD_FAIL": "1"}, {"FAKE_START": "1"}])
+def test_the_check_fails_when_an_image_cannot_be_built_or_started(repo: Repo, broken: dict) -> None:
+    (repo.root / "backend/app/main.py").write_text("# changed")
+    assert repo.build("--check", "api", **broken).returncode != 0
+    assert "openupscale-api:check" not in repo.images()

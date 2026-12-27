@@ -1,4 +1,4 @@
-"""Delete what rounds and previews no longer need from the work folder.
+"""Delete what rounds and previews no longer need from the work folder, and what dead workers left of their jobs.
 
 The excerpt and the lossless masters go once the round is rendered and no grade is waiting; the review copies
 stay. A failed or cancelled round shows no video, so its whole folder goes. So does a folder without a row.
@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import logging
 import shutil
+from collections.abc import Iterator
 from datetime import datetime, timedelta
+from itertools import batched
 from pathlib import Path
 from uuid import UUID
 
-from app.repositories import previews, rounds
+from app.repositories import jobs, previews, rounds
 from app.services.wire import aware
 from app.worker.context import Context
 from app.worker.lease import EXPIRES_AFTER
@@ -29,16 +31,19 @@ PREVIEWS_MAX_BYTES = 20_000_000_000
 
 def _folders(parent: Path) -> dict[UUID, Path]:
     """Real folders named as rounds and previews are. Anything else is not ours to delete."""
-    found = {}
+    return {key: path for key, path in _named(parent) if str(key) == path.name}
+
+
+def _named(parent: Path) -> Iterator[tuple[UUID, Path]]:
+    """Real folders named <id>, or <id>.<worker>."""
     if parent.is_dir():
         for path in parent.iterdir():
             try:
-                round_id = UUID(path.name)
+                key = UUID(path.name.split(".")[0])
             except ValueError:
                 continue
-            if str(round_id) == path.name and path.is_dir() and not path.is_symlink():
-                found[round_id] = path
-    return found
+            if path.is_dir() and not path.is_symlink():
+                yield key, path
 
 
 def _delete(path: Path) -> None:
@@ -87,6 +92,22 @@ def _clean_previews(context: Context, now: datetime) -> None:
 def clean(context: Context, now: datetime) -> None:
     _clean_previews(context, now)
     _clean_rounds(context, now)
+    _clean_jobs(context, now)
+
+
+def _clean_jobs(context: Context, now: datetime) -> None:
+    """Unfinished files, which a worker deletes itself unless it dies."""
+    folders = list(_named(context.settings.output_dir / ".staging"))
+    states: dict[UUID, tuple] = {}
+    with context.sessions() as session:
+        for part in batched(folders, BATCH):
+            states |= jobs.states(session, [job_id for job_id, _ in part])
+    for job_id, folder in folders:
+        # A job without a row is one of another database.
+        status, heartbeat = states.get(job_id, ("running", None))
+        stopping = heartbeat and now - aware(heartbeat) <= EXPIRES_AFTER
+        if status != "running" and not stopping:
+            _delete(folder)
 
 
 def _clean_rounds(context: Context, now: datetime) -> None:

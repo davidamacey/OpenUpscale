@@ -138,4 +138,4 @@ The old volume `openupscale_postgres_data` is kept, and a dump is saved in `resu
 
 ### Checking the images
 
-`scripts/scan_images.sh` fails on HIGH and CRITICAL vulnerabilities, using [Trivy](https://trivy.dev). Accepted findings are in `scripts/release/`, each with a reason and a date (`exp:`, 90 days out): past it the scan fails until the line is checked again. Try newer base image digests at every release.
+`scripts/scan_images.sh` fails on HIGH and CRITICAL vulnerabilities, using [Trivy](https://trivy.dev). Accepted findings are in `scripts/release/`, each with a reason and a date (`exp:`, 90 days out): past it the scan fails until the line is checked again. Try newer base image digests at every release. An image that was not built from the files you have is refused, since the scan would say nothing about them: build with `scripts/build_images.sh` (or `./setup-openupscale.sh --rebuild`), not with `docker compose build`, which leaves no mark.

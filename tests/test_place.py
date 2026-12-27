@@ -239,6 +239,59 @@ def test_one_file_may_have_the_output_folder_beside_it(tmp_path: Path) -> None:
     assert "must not be the folder of the source" in refused.stderr
 
 
+def test_the_engine_folder_may_not_be_in_a_media_folder(tmp_path: Path) -> None:
+    source = clip(tmp_path / "tv" / "a.avi")
+    result = run("upscale", source, "-o", tmp_path / "out", *PLAIN, MEDIA_TV=str(tmp_path / "tv"),
+                 ENGINE_CACHE_DIR=str(tmp_path / "tv" / "engines"))  # fmt: skip
+    assert result.returncode != 0
+    assert "ENGINE_CACHE_DIR must not be inside a media folder (MEDIA_TV" in result.stderr
+    assert [file.name for file in (tmp_path / "tv").iterdir()] == ["a.avi"]
+
+
+def test_a_file_that_appeared_during_the_run_is_kept(tmp_path: Path) -> None:
+    source = clip(tmp_path / "in" / "a.avi")
+    target = tmp_path / "out" / "a.480p.mkv"
+    path = stub(tmp_path / "bin", "python3",
+                f'echo precious > "{target}"; exec {sys.executable} "$@"')  # fmt: skip
+    result = run("upscale", source, "-o", target.parent, *PLAIN, PATH=path)
+    assert target.read_text() == "precious\n"
+    assert result.returncode != 0
+    assert "appeared during the run" in result.stderr
+
+
+# What counts as whole
+
+
+def checked(source: str, result: str) -> subprocess.CompletedProcess[str]:
+    """check_result on two files with these numbers of pictures and seconds."""
+    script = f"""source "{ROOT}/scripts/place.sh"
+        die() {{ echo "$*" >&2; exit 1; }}
+        count_streams() {{ echo 1; }}
+        picture_span() {{ [[ $1 == source ]] && echo "{source}" || echo "{result}"; }}
+        check_result source result 1"""
+    return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+
+
+@pytest.mark.parametrize(
+    ("result", "said"),
+    [
+        ("14725 589", "lasts 589 s instead of 600 s"),
+        ("14600 600", "has 14600 of 15000 frames"),
+    ],
+)
+def test_a_result_that_lacks_time_or_pictures_is_refused(result: str, said: str) -> None:
+    done = checked("15000 600", result)
+    assert done.returncode != 0
+    assert said in done.stderr
+
+
+def test_a_few_missing_pictures_are_said(tmp_path: Path) -> None:
+    done = checked("15000 600", "14990 599.6")
+    assert (done.returncode, done.stderr) == (0, "")
+    assert done.stdout == "note: 10 of 15000 pictures are missing\n"
+    assert checked("15000 600", "15000 600").stdout == ""
+
+
 # What is not started
 
 
