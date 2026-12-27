@@ -166,7 +166,7 @@ def test_whole_run_with_the_plain_resize_engine(
 def test_compare_is_blind_and_writes_a_key(tmp_path: Path) -> None:
     source = clip(tmp_path / "in" / "in.mkv", "30000/1001", "null", 90)
     out = tmp_path / "out"
-    # Two names for the control engine keep this test free of Docker.
+    # Two names for the control engine: a model would need a GPU.
     result = subprocess.run(
         [ROOT / "openupscale.sh", "compare", source, "-o", out, "--height", "720",
          "--models", "lanczos,lanczos", "--start", "0", "--seconds", "2"],
@@ -179,40 +179,6 @@ def test_compare_is_blind_and_writes_a_key(tmp_path: Path) -> None:
     assert {p.name for p in run_dir.glob("*.mkv")} == {"A.mkv", "B.mkv"}
     assert (run_dir / "sheet.png").stat().st_size > 0
     assert len((run_dir / "key.csv").read_text().splitlines()) == 3
-
-
-FAKE_DOCKER = """#!/usr/bin/env bash
-# Stands in for docker: records the arguments and copies the input to the output.
-echo "$*" >> "$FAKE_DOCKER_LOG"
-while (($#)); do
-    case $1 in
-        -v) work=${2%:/work} ;;
-        -i) in=$work${2#/work} ;;
-        -o) out=$work${2#/work} ;;
-    esac
-    shift
-done
-cp "$in" "$out"
-"""
-
-
-@pytest.mark.parametrize(("model", "scale"), [("realesr-animevideov3", 2), ("realesrgan-plus", 4)])
-def test_engine_is_called_with_a_scale_it_ships(tmp_path: Path, model: str, scale: int) -> None:
-    source = clip(tmp_path / "in" / "in.mkv", "30000/1001", "null", 30)
-    docker = tmp_path / "bin" / "docker"
-    docker.parent.mkdir()
-    docker.write_text(FAKE_DOCKER)
-    docker.chmod(0o755)
-    log = tmp_path / "docker.log"
-    result = subprocess.run(
-        [ROOT / "openupscale.sh", "upscale", source, "-o", tmp_path / "out", "--height", "480",
-         "--model", model],
-        env={**os.environ, "PATH": f"{docker.parent}:{os.environ['PATH']}",
-             "FAKE_DOCKER_LOG": str(log), "OPENUPSCALE_ENCODER": "x265"},
-        capture_output=True, text=True, check=False,
-    )  # fmt: skip
-    assert result.returncode == 0, result.stderr
-    assert f"--realesrgan-model {model} -s {scale} " in log.read_text()
 
 
 # idet flags testsrc2 as combed in both field orders about equally; real interlacing has one order.

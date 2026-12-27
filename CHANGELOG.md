@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `scripts/bench.py`: every engine end to end on one video, with speed, stages, card use and a picture check.
+- TensorRT engines for the Real-ESRGAN and SPAN models, built on first use and used only while their pictures match
+  the model in full precision; PyTorch takes over otherwise, and the report says why.
+- The picture stays on the graphics card from colour conversion to NVENC and is encoded once. Colours are 1.2 of 255
+  brighter than before, which is the correct value: do not compare with older blind rounds.
+- Removed: the video2x engine and `--no-runner`. `realesr-animevideov3` and `realesrgan-plus` now mean `anime` and
+  `x4plus`; the default model is `anime`.
+- Fixed: sound out of step when a file's picture starts later than its sound.
 - Hooks for JSON, Dockerfiles and the web app's types, and migration tests on a throwaway PostgreSQL 18.
 - One command installs the command line or the web app, finding media folders and stating download sizes;
   `openupscale.sh doctor` checks the machine; help per command and plainer errors.
@@ -21,7 +29,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
   sign-in gate. `scripts/scan_images.sh` checks the images for vulnerabilities.
 - Web app: PostgreSQL 18 (`scripts/migrate_pg17_to_18.sh` copies an existing database), secrets in files instead of
   `.env`, a separate migration step, read-only containers with limits, and settings checked at start.
-- Model runner for SPAN, Real-ESRGAN and NVIDIA VSR, a checksummed model manifest and an image build script.
+- Model runner for SPAN, Real-ESRGAN (now also `x4plus`) and NVIDIA VSR, a checksummed model manifest and an image build script.
 - Fixed: rotated video, MP4 subtitles, DVD LPCM audio, SD to HD colour, and short output being published.
 - Fixed: a failed or interrupted run no longer publishes a cut-off file; `gpu_smoke.sh` can now pass.
 - Read-only library inventory, media profile and model list.

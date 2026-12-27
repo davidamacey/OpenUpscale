@@ -6,7 +6,7 @@ Upscale old SD video. Entry point: `openupscale.sh` (bash, with `scripts/motion.
 **Start here:** `docs/roadmap.md` (the one plan; research index in `docs/research/README.md`). The audit (`docs/audit-2026-12-24.md`) has open defects; do not run a model
 comparison or batch before stage 1 is done. Home videos: `docs/personal-media.md`.
 
-- Model runner: `runner/upscale_frames.py` (our models); video2x runs the other two. Weights: `models/manifest.tsv`,
+- Model runner: `runner/upscale_frames.py` (one file per concern beside it). Weights: `models/manifest.tsv`,
   `scripts/fetch_models.sh`; local model store path in `config.local`.
 - AI grade: `grader/` measures (child process of the worker), `backend/app/services/grading.py` and
   `backend/app/grading/*.json` turn that into a grade. No API answer may show any of it before a round is scored.

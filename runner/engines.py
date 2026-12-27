@@ -1,0 +1,117 @@
+"""The models, each as one call from a picture on the card to a larger one.
+
+Pictures are tensors (1, 3, height, width), RGB, 0 to 1. An engine queues its work on the current CUDA stream
+and may return before it is done.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Protocol
+
+import torch
+from checked import Checked
+
+from weights import FULL_STAGES, SPANDREL_WEIGHTS, load_model, lower_precision
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from job import EngineOptions
+
+VSR_QUALITY = {"vsr": "HIGH", "vsr-ultra": "ULTRA"}
+
+
+class Engine(Protocol):
+    # How it runs, for the report.
+    route: str
+
+    def __call__(self, rgb: Any) -> Any: ...
+
+
+class Plain:
+    """No model: the picture goes to the final resize as it is. The control every model is judged against."""
+
+    route = "cvcuda-lanczos"
+
+    def __call__(self, rgb: Any) -> Any:
+        return rgb
+
+
+class Torch:
+    """A Spandrel model in PyTorch, with the precision its layers already have."""
+
+    # The order of values in memory that cuDNN's convolutions are fastest with.
+    layout = torch.channels_last
+
+    def __init__(self, module: Any, precision: str) -> None:
+        self.route = f"torch-{precision}"
+        self.module = module.to("cuda", memory_format=self.layout)
+
+    def __call__(self, rgb: Any) -> Any:
+        return self.module(rgb.to(memory_format=self.layout))
+
+
+class NvidiaVsr:
+    """NVIDIA Video Super Resolution (nvidia-vfx), at twice the source size."""
+
+    route = "nvidia-vfx"
+
+    def __init__(self, quality: str, width: int, height: int) -> None:
+        from nvvfx import VideoSuperRes
+
+        self.size = (height, width)
+        self.effect = VideoSuperRes(quality=VideoSuperRes.QualityLevel[quality])
+        self.effect.output_width = width * 2
+        self.effect.output_height = height * 2
+        self.stream = torch.cuda.current_stream().cuda_stream
+        # Each load() leaks host memory, so there is one per process, and one frame size per process.
+        self.effect.load(stream_ptr=self.stream)
+
+    def __call__(self, rgb: Any) -> Any:
+        if rgb.shape[2:] != self.size:
+            raise RuntimeError(
+                "NVIDIA VSR takes one picture size per process, and the size changed"
+            )
+        made = self.effect.run(rgb[0].contiguous(), non_blocking=True, stream_ptr=self.stream)
+        # The effect reuses its output buffer on the next call, hence the clone.
+        return torch.from_dlpack(made.image).clone()[None]
+
+
+def spandrel_engine(name: str, options: EngineOptions, width: int, height: int) -> Engine:
+    """The model in the fastest runtime whose pictures match those of the model in full precision."""
+    # Full precision has to mean that: by default cuDNN shortens its inputs to 10 bits on these cards.
+    torch.backends.cudnn.allow_tf32 = False
+    weights = options.models / SPANDREL_WEIGHTS[name]
+    full = FULL_STAGES.get(name, {"torch": 0, "tensorrt": 0})
+
+    def lowered(runtime: str) -> Any:
+        return lower_precision(load_model(weights), full[runtime]).to("cuda")
+
+    def precision(runtime: str) -> str:
+        return f"fp16-first{full[runtime]}in32" if full[runtime] else "fp16"
+
+    def tensorrt() -> Engine:
+        from tensorrt_engine import LARGEST, SMALLEST, TensorRt
+
+        if not TensorRt.takes(height, width):
+            raise RuntimeError(
+                f"{width}x{height} is outside {SMALLEST} to {LARGEST} (height, width)"
+            )
+        return TensorRt(
+            weights, options.engines, precision("tensorrt"), lambda: lowered("tensorrt")
+        )
+
+    choices: list[tuple[str, Callable[[], Engine]]] = [
+        ("torch", lambda: Torch(lowered("torch"), precision("torch"))),
+    ]
+    if options.tensorrt:
+        choices.insert(0, ("tensorrt", tensorrt))
+    return Checked(choices, lambda: Torch(load_model(weights), "fp32"), options.check)
+
+
+def make_engine(name: str, options: EngineOptions, width: int, height: int) -> Engine:
+    if name == "lanczos":
+        return Plain()
+    if name in VSR_QUALITY:
+        return NvidiaVsr(VSR_QUALITY[name], width, height)
+    return spandrel_engine(name, options, width, height)

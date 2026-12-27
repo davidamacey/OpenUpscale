@@ -18,7 +18,6 @@ case "$1 $2" in
     "info --format") [[ $3 == *Runtimes* ]] && echo "${FAKE_RUNTIMES-{\\"nvidia\\":1}}" || echo "$FAKE" ;;
     "image inspect") grep -qxF "$3" "$FAKE/images" 2> /dev/null ;;
     "volume inspect") grep -qxF "$3" "$FAKE/volumes" 2> /dev/null ;;
-    "pull "*) echo "$2" >> "$FAKE/images" ;;
     "build --build-context") echo openupscale-runner:local >> "$FAKE/images" ;;
     "compose --env-file" | "compose build")
         [[ -z ${FAKE_BUILD_FAIL-} ]] || exit 1
@@ -123,17 +122,17 @@ def machine(tmp_path: Path) -> Machine:
 def test_a_script_must_say_yes_before_a_download(machine: Machine) -> None:
     result = machine.setup("--cli")
     assert result.returncode != 0
-    assert "1.9 GB" in result.stdout
-    assert "4.8 GB" in result.stdout
+    assert "9.4 GB" in result.stdout
+    assert "150 MB" in result.stdout
     assert "--yes" in result.stderr
-    assert "pull" not in machine.docker_log()
+    assert "build" not in machine.docker_log()
 
 
 def test_dry_run_changes_nothing(machine: Machine) -> None:
     result = machine.setup("--web", "--dry-run")
     assert result.returncode == 0, result.stderr
     assert "web app images" in result.stdout
-    assert "pull" not in machine.docker_log()
+    assert "build" not in machine.docker_log()
     assert not (machine.repo / ".env").exists()
 
 
@@ -146,14 +145,7 @@ def test_command_line_install_and_rerun(machine: Machine) -> None:
     again = machine.run("openupscale.sh", "setup")
     assert again.returncode == 0, again.stderr
     assert "Nothing to download" in again.stdout
-    assert machine.docker_log().count("pull ") == 1
-
-
-def test_no_runner_fetches_only_the_video2x_engine(machine: Machine) -> None:
-    result = machine.setup("--yes", "--no-runner")
-    assert result.returncode == 0, result.stderr
-    assert "build" not in machine.docker_log()
-    assert not (machine.repo / "weights").exists()
+    assert machine.docker_log().count("build --build-context") == 1
 
 
 def test_web_install_needs_no_editing_and_keeps_settings(machine: Machine) -> None:
@@ -191,13 +183,13 @@ def test_setup_stops_on_a_missing_requirement_with_a_fix(machine: Machine) -> No
     result = machine.setup("--yes", FAKE_RUNTIMES="{}")
     assert result.returncode != 0
     assert "nvidia-ctk" in result.stdout
-    assert "pull" not in machine.docker_log()
+    assert "build" not in machine.docker_log()
 
 
 def test_doctor_on_a_fresh_clone_says_how_to_fix(machine: Machine) -> None:
     result = machine.doctor()
     assert result.returncode == 1
-    assert "video2x engine image is missing" in result.stdout
+    assert "model runner image is missing" in result.stdout
     assert "fix: ./setup-openupscale.sh" in result.stdout
     assert "web app is not set up" in result.stdout
 
@@ -358,7 +350,7 @@ def test_no_download_onto_a_full_disk(machine: Machine) -> None:
     result = machine.setup("--yes")
     assert result.returncode != 0
     assert "0 GB free" in result.stdout
-    assert "pull" not in machine.docker_log()
+    assert "build" not in machine.docker_log()
 
 
 def test_quoted_settings_are_read_as_compose_reads_them(machine: Machine) -> None:

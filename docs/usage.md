@@ -6,8 +6,7 @@
 
 | Installed | Download | On disk |
 | --- | --- | --- |
-| video2x engine (default model) | 1.9 GB | 3 GB |
-| model runner and weights (`span`, `x2plus`, `anime`, `general`, `vsr`; skip with `--no-runner`) | 4.9 GB | 8.6 GB |
+| model runner and weights | 9.5 GB | 16 GB |
 | web app, with `--web` | about 1 GB | 2 GB |
 
 For scripts, add `--yes` (nothing is asked) and give the choices as options:

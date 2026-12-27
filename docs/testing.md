@@ -51,13 +51,13 @@ resize on a generated clip; picture quality is not judged by it). Until motion d
 
 | Engine | Model | Runs in |
 | --- | --- | --- |
-| `lanczos` | plain resize, the control | ffmpeg |
-| `realesr-animevideov3`, `realesrgan-plus` | Real-ESRGAN | video2x |
+| `lanczos` | plain resize, the control | runner |
 | `span` | 2xLiveActionV1_SPAN | runner |
-| `x2plus`, `anime`, `general` | RealESRGAN_x2plus, realesr-animevideov3, realesr-general-x4v3 | runner |
+| `x2plus`, `x4plus`, `anime`, `general` | RealESRGAN_x2plus, RealESRGAN_x4plus, realesr-animevideov3, realesr-general-x4v3 | runner |
 | `vsr`, `vsr-ultra` | NVIDIA Video Super Resolution, quality High and Ultra | runner |
 
-The `anime` and `realesr-animevideov3` engines use the same model in two runtimes. The weight folder is
+`realesr-animevideov3` and `realesrgan-plus`, the names used while video2x ran those models, still mean `anime` and
+`x4plus`. The weight folder is
 `MODEL_STORE_DIR`, set in `config.local` (ignored by git); it defaults to `weights/`.
 
 ## Inventory
@@ -84,8 +84,21 @@ field-rate deinterlacing, a whole run with the plain-resize engine, the blind co
 Check the cards are free (`nvidia-smi`), then:
 
 ```bash
+scripts/gpu_tests.sh 0      # the runner's route through the card, in the runner image
 scripts/gpu_smoke.sh 0      # each engine on a 2 s generated clip: size and frame count
+scripts/bench.py "<video>" --gpu 0   # every engine end to end on one video
 ```
+
+`bench.py` runs each engine three times through `openupscale.sh` and prints frames per second of the whole run,
+seconds per stage, use of the card, its decoder and encoder, memory, and the route that was taken. Runs made while
+the machine was busy are marked and do not count. It then compares every picture with the same model in full
+precision in PyTorch. An engine passes at 50 dB or more with no value further off than 3 of 255; the same check
+runs on the first 8 pictures of every normal run, and an engine that fails it is replaced by the next: TensorRT,
+then PyTorch, then PyTorch in full precision. `--engines span,anime` runs some, `--no-check` skips the comparison.
+NVIDIA's licence keeps timings of its VSR private: do not publish those rows.
+
+The first use of a model on a kind of card builds its TensorRT engine, which takes half a minute to some minutes.
+It is kept in `engines/` in the model store, or in `ENGINE_CACHE_DIR`, and can be deleted at any time.
 
 ## Comparing engines
 
@@ -95,8 +108,7 @@ scripts/gpu_smoke.sh 0      # each engine on a 2 s generated clip: size and fram
 
 This writes `A.mkv`, `B.mkv`, `C.mkv`, `sheet.png` and `key.csv` to a new folder under `output/compare/`, in
 random order. Watch the clips in motion, write down your ranking, then open `key.csv`. `lanczos` (plain resize)
-is the control: an engine that does not beat it is not worth its time. `realesrgan-plus` is very slow (about
-1 fps in March 2026).
+is the control: an engine that does not beat it is not worth its time. `x4plus` is very slow.
 
 ## Pilot method
 
@@ -139,6 +151,6 @@ The kit in `third_party/tv-restoration-lab/` has blind-review sheets.
 ## Adding an engine
 
 For an image model that [Spandrel](https://github.com/chaiNNer-org/spandrel) can load: add its weights to
-`models/manifest.tsv` and `SPANDREL_WEIGHTS` in `runner/upscale_frames.py`, its name to `runner_engines` in
-`openupscale.sh` (and its scale if it is 4x), and to `scripts/gpu_smoke.sh`. SeedVR2 weights are downloaded
+`models/manifest.tsv` and `SPANDREL_WEIGHTS` in `runner/weights.py`, its name to `engines` in `openupscale.sh` and
+`ENGINES` in `runner/upscale_frames.py`, and to `scripts/gpu_smoke.sh`. SeedVR2 weights are downloaded
 (`scripts/fetch_models.sh seedvr2`) but it has no runner yet: it needs ComfyUI and whole-clip batches.
