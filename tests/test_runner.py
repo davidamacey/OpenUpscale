@@ -18,7 +18,6 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / "runner" / "upscale_frames.py"
 
 sys.path.insert(0, str(RUNNER.parent))
-import fake_docker
 import upscale_frames as runner
 from checks import check_brightness
 from encode import Encoder, VideoFile, encoders
@@ -26,6 +25,17 @@ from job import Job, Source
 from on_cpu import CpuPicture, OnCpu
 
 from weights import fuse_span
+
+# Stands in for docker: answers "image inspect" and runs the real runner here with the plain resize.
+FAKE_DOCKER = f"""#!/usr/bin/env bash
+[[ $1 == image ]] && exit 0
+while [[ $1 != --engine ]]; do
+    [[ $1 == -v && $2 == *:/work ]] && work=${{2%:/work}}
+    shift
+done
+shift 2
+exec {sys.executable} {RUNNER} --engine lanczos "${{@/#\\/work/$work}}"
+"""
 
 
 def ffmpeg(*args: object) -> None:
@@ -44,9 +54,12 @@ def packets(path: Path) -> list[tuple[int | None, bytes]]:
 
 
 def upscale(tmp_path: Path, source: Path) -> Path:
-    with pytest.MonkeyPatch.context() as patch:
-        fake_docker.install(tmp_path / "bin", patch)
-        env = {**os.environ, "OPENUPSCALE_ENCODER": "x265"}
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    (bin_dir / "docker").write_text(FAKE_DOCKER)
+    (bin_dir / "docker").chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "OPENUPSCALE_ENCODER": "x265",
+           "OPENUPSCALE_RUNNER": "docker"}  # fmt: skip
     command = [ROOT / "openupscale.sh", "upscale", source, "-o", tmp_path / "out", "--height", "480",
                "--model", "span", "--motion", "progressive"]  # fmt: skip
     result = subprocess.run(command, env=env, capture_output=True, text=True, check=False)

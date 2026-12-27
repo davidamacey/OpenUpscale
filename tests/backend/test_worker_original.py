@@ -130,15 +130,15 @@ def test_a_failed_original_does_not_fail_the_round(context, monkeypatch, client,
     def failing(*_args):
         raise render.RenderError("boom")
 
-    monkeypatch.setattr(render, "make_original", failing)
     round_id = stored_round(context, "progressive", ["lanczos"])
-    render.render_round(context, round_id)
+    with monkeypatch.context() as patch:
+        patch.setattr(render, "make_original", failing)
+        render.render_round(context, round_id)
     assert clip_of(context, round_id).original_status == "failed"
     shown = client.get(f"/api/rounds/{round_id}").json()
     assert shown["status"] == "ready"
     assert shown["clips"][0]["original"] == {"status": "failed", "video_url": None}
 
-    monkeypatch.undo()
     again = client.post(f"/api/rounds/{round_id}/originals").json()
     assert again["clips"][0]["original"]["status"] == "queued"
     assert queue.sent == [("make_originals", round_id)]

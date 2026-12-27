@@ -8,7 +8,6 @@ import sys
 import threading
 from pathlib import Path
 
-import fake_docker
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -188,15 +187,6 @@ def fake(context, tmp_path) -> tuple[Context, Path]:
 def shaky(context) -> Context:
     """The same database through sessions that a test can take away: shaky.sessions.down."""
     return Context(context.settings, Outage(context.sessions))
-
-
-@pytest.fixture(autouse=True)
-def no_runner_container(tmp_path):
-    """A test that renders for real uses a stand-in for the runner's container."""
-    # Its own patch: a test that calls monkeypatch.undo() keeps the stand-in.
-    with pytest.MonkeyPatch.context() as patch:
-        fake_docker.install(tmp_path / "fake-docker", patch)
-        yield
 
 
 @pytest.fixture
