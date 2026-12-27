@@ -1,8 +1,8 @@
 # GPU pipeline plan: fast and accurate, for every model
 
 Written 2026-12-26/27. Replaces the order in [pipeline_speed_plan.md](pipeline_speed_plan.md) (section 10 says what
-of it still holds) and carries out [fast_pipeline_brief.md](fast_pipeline_brief.md). Packages 0, 1 and 2 are built;
-section 16 says what building them showed, and where it differs from the text below it wins.
+of it still holds) and carries out [fast_pipeline_brief.md](fast_pipeline_brief.md). Packages 0 to 3 are built;
+sections 16 and 17 say what building them showed, and where they differ from the text below they win.
 
 **How to read the numbers.** "Measured" means run on card 0 (RTX A6000) for this plan, in throwaway containers from
 `openupscale-runner:local`, on the 787-frame 640x480 XviD clip `results/speed/clip.avi`. The host load was 170 to
@@ -415,7 +415,7 @@ default build level (4 to 6).
 | --- | --- | --- | --- |
 | `span` | none needed | TensorRT FP16 | - |
 | `anime` | first 2 stages in FP32 | TensorRT | all in FP16: 5 of 255 |
-| `general` | first 28 of 67 stages in FP32 | TensorRT | 20 stages: 5; all in FP16 in PyTorch also fails |
+| `general` | first 28 of 67 stages in FP32 | those in TensorRT, the rest in PyTorch (section 17) | TensorRT alone, 28, 36 or 44 stages: 4 to 6 on generated pictures |
 | `x2plus` | first convolution and 3 of 23 blocks in FP32 | PyTorch, `channels_last` | TensorRT with 2, 3 or 4 stages: 4 to 6. PyTorch with 2 stages: 4 on one frame of 787, a fifth faster |
 | `x4plus` | none short of FP32 everywhere | PyTorch FP32 | all in FP16: 8 (12 in TensorRT), three times as fast; 16 of 24 stages in FP32: still 7; TF32: 3, a fifth faster |
 
@@ -434,10 +434,6 @@ start-up; "before" is the old whole run at a similar load. NVIDIA VSR is measure
 `x2plus` is no faster than before because it is now correct: in FP16 alone it ran at 12 fps and failed the check. The
 targets of 12 s for `span` and 15 s for `anime` and `general` are missed, by the container's start and start-up.
 
-- **Open: `general` in TensorRT is at the edge.** It passed all 787 pictures of the clip, then failed on the generated
-  clip of `gpu_smoke.sh` (picture 7: 64.1 dB, 4 of 255). By the rule of section 9 the engine was deleted and stays
-  refused on this card, so `general` now runs in PyTorch there. To decide: more stages in FP32, or whether one odd
-  clip should refuse an engine for good.
 - **Order matters when lowering precision.** `module.half()` followed by `.float()` on the first layers leaves them
   with rounded weights, and the cure seems not to work. Lower only the rest.
 - **Casting every convolution's inputs to FP32** while keeping FP16 between them (the survey's proposal) passed for
@@ -454,3 +450,73 @@ targets of 12 s for `span` and 15 s for `anime` and `general` are missed, by the
   every frame.
 - Not measured: the 3080 Ti, and any clip other than this one. The check on the first 8 pictures of every run guards
   against a clip that behaves differently, but not after those 8.
+
+## 17. What building package 3 showed, and `general`
+
+Measured on card 0 (RTX A6000) on 27 December.
+
+### `general`: why TensorRT failed, and what runs now
+
+TensorRT's half-precision convolutions add up their products in half precision too (its engine lists the kernel
+`f16f16_f16f16_f16`); PyTorch's do not. Eight of the later convolutions alone: largest error 0.081 in TensorRT, 0.022 in
+PyTorch. The errors of the stages add up, and hard edges between strong colours show them most: with 28, 36 and 44 of 67
+stages in FP32 the generated clips stayed at 4 to 6 of 255. Any 10 stages in FP16, wherever they are, cost up to 2.5.
+
+- The cast pattern of the survey gives right pictures (at most 2), but TensorRT 11.5 then takes the plain FP32 kernels:
+  slower than FP32 everywhere. Allowing TF32 for the later stages is right too, and no faster.
+- TensorRT is good at what PyTorch is bad at: eight convolutions in FP32 take 8.1 ms against 14.1 ms, in FP16 3.4 against
+  4.3 ms. So **TensorRT runs the first 28 stages in FP32 and PyTorch the other 39 in FP16**.
+
+| `general`, 640x480 | Model stage alone | Clip of 787 | Generated clip of `gpu_smoke.sh` |
+| --- | --- | --- | --- |
+| PyTorch, 24 stages in FP32 (before) | 30 fps | 3 of 255 | 2 |
+| TensorRT, 28 stages in FP32 (refused) | 44 fps | 3 | 4 |
+| both, 28 stages in FP32 (now) | 39 fps | 78.8 dB, 1 | 73.2 dB, 2 |
+
+It has a name and a record of its own, so the refused engine stays refused and the limits are as they were. The same
+split may help `x2plus`, whose first 4 stages are FP32 in PyTorch: not tried.
+
+### Decoding on the card: built, and off unless asked for
+
+It works as planned, with the CPU as fallback, but it buys nothing and has a fault of its own, so the CPU decodes by
+default and `OPENUPSCALE_DECODE=card` turns NVDEC on.
+
+**No speed.** SD video takes the CPU 0.2 to 0.7 s for 787 pictures, in a thread that waits for the model anyway. A whole
+episode (45,625 pictures, 640x480 H.264, `span` to 1080p, quiet machine) took 398 s with the CPU decoding and 399 s with
+the card. The same on a short H.264 clip, median of three, load 10 to 45:
+
+| Engine | Before | Now, CPU decodes | Now, card decodes | CPU cores, CPU and card |
+| --- | --- | --- | --- | --- |
+| `lanczos` | 13.7 s, loop 197 fps | 10.8 s, 210 | 15.3 s, 197 | 2.4, 1.8 |
+| `span` | 21.4 s, 99 | 18.0 s, 121 | 19.4 s, 116 | 1.7, 1.4 |
+| `anime` | 22.2 s, 78 | 18.3 s, 98 | 19.6 s, 94 | 1.6, 1.5 |
+| `general` | 39.9 s, 29 | 31.8 s, 37 | 32.5 s, 37 | 1.5, 1.4 |
+
+Only `general` owes its gain from "before" to the code; for the others it is mostly the load of the machine. The card
+costs a second at the start, for comparing, and saves up to half a CPU core.
+
+**Three ways to be wrong without an error**, found by comparing every picture of 31 whole episodes with the CPU's:
+
+| Fault | Found in | Seen beforehand? |
+| --- | --- | --- |
+| Global motion (section 2) | none of the 31 | yes, from the packets |
+| MPEG-4 drifts: each picture is built on the one before and the card rounds differently, so the difference grows until a picture that stands alone. XviD goes up to 300 without one | 4 of 22 MPEG-4 files under 45 dB, down to 40.6; within the first 100 pictures of a group never under 47 (11 files looked at by position) | yes: with more than 100 in a group the CPU decodes. That was every MPEG-4 file here |
+| Damaged data: the CPU hides it, the card shows rubbish and says nothing | 1 of 4 MPEG-1/2 files, 58 pictures down to 21 dB; also an H.264 clip damaged on purpose, 34 dB | **no**. FFmpeg does not pass on the decoder's status |
+
+Undamaged H.264 and HEVC were identical on every picture of five whole episodes. The first two groups of a file are
+compared before it starts, H.264 and HEVC for equality, but that says nothing about later damage.
+
+**What saves time is the rest of the package.** Motion repair now happens in the reader. For an interlaced clip (900
+pictures to 1,800, `lanczos`) the lossless file and its pass are gone: 20.3 s instead of 27.1, with 1.8 cores instead of
+4.1; with `span`, where the model is the limit, 36.9 s and 37.5. The pictures are identical to the old way's
+(`framemd5`, three kinds of repair, two codecs). Nothing is copied: the container sees the one file, read-only.
+
+- A lossless file is still made for a sample (its sound must be cut with it), for joined recordings whose clocks
+  begin again, and for mirrored or oddly turned video.
+- **Memory from another stream.** A picture copied out of the decoder on one CUDA stream and read on another needs
+  `record_stream`, or PyTorch gives its memory to the next picture too early.
+- AVCHD camcorders store a picture as two packets, one for each field. The check for lost pictures counted packets, and
+  knows this now.
+- If the card fails in the middle of a file, the whole file is done again with the CPU decoding, so no file is half one
+  decoder's.
+- Not measured: the 3080 Ti, a host under full load, and 4K sources. There the card may be worth its risk.

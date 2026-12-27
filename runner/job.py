@@ -25,8 +25,9 @@ class Job:
     yields: Fraction = Fraction(1)
     # Degrees to turn the picture against the clock: 0, 90, 180 or 270. width and height are those after it.
     turn: int = 0
-    # Why the CPU must decode; None lets the card do it where it can.
-    cpu_decode: str | None = None
+    # Why the CPU decodes; None lets the card do it where it can. The card says nothing about damaged data and shows
+    # rubbish there, and it is no faster than the CPU, so it has to be asked for.
+    cpu_decode: str | None = "the card was not asked to"
     # hevc, h264 or av1, and bits per value: 8 or 10.
     codec: str = "hevc"
     bits: int = 8

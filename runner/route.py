@@ -21,8 +21,8 @@ FORMATS = ("yuv420p", "yuvj420p")
 # MPEG-4 Part 2 begins every picture with this, and has its kind in the next two bits: I, P, B or S.
 PICTURE_START = b"\x00\x00\x01\xb6"
 GLOBAL_MOTION = 3
-# Measured on whole episodes: past 250 pictures without a new start the card falls below 45 dB, and within the
-# first 100 it stayed above 47.
+# In 4 of 22 whole episodes the card fell below 45 dB. In the 11 looked at by position that began 125 pictures after
+# the last new start, and within the first 100 none was below 47.
 LONGEST_GROUP = 100
 
 
@@ -68,6 +68,6 @@ def why_cpu(path: Path) -> str | None:
 
 def settled(job: Job) -> str | None:
     """Why the CPU decodes, as far as the job alone says."""
-    if job.filters:
-        return "the motion repair works on the CPU"
-    return job.cpu_decode
+    if job.cpu_decode:
+        return job.cpu_decode
+    return "the motion repair works on the CPU" if job.filters else None

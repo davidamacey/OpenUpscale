@@ -99,11 +99,11 @@ def test_only_what_the_card_decodes_right_goes_there(
     assert why == (reason and f"no card decoder for {reason}")
 
 
-def test_a_repair_or_a_wish_keeps_decoding_on_the_cpu() -> None:
+def test_the_card_decodes_only_when_asked_and_never_for_a_repair() -> None:
     job = {"source": Path("a"), "target": Path("b"), "engine": "span", "width": 2, "height": 2}
-    assert settled(Job(**job)) is None
-    assert "motion" in settled(Job(**job, filters="decimate"))
-    assert settled(Job(**job, cpu_decode="asked for")) == "asked for"
+    assert settled(Job(**job)) == "the card was not asked to"
+    assert settled(Job(**job, cpu_decode=None)) is None
+    assert "motion" in settled(Job(**job, cpu_decode=None, filters="decimate"))
 
 
 def test_a_file_the_card_gives_up_on_is_done_again_from_its_start(
@@ -122,7 +122,15 @@ def test_a_file_the_card_gives_up_on_is_done_again_from_its_start(
 
     monkeypatch.setattr(runner, "choose_route", lambda job, _: GivesUp(job))
     jobs = [
-        Job(source, tmp_path / name, "lanczos", width=320, height=240, lossless=True)
+        Job(
+            source,
+            tmp_path / name,
+            "lanczos",
+            width=320,
+            height=240,
+            lossless=True,
+            cpu_decode=None,
+        )
         for name in ("one.mkv", "two.mkv")
     ]
     assert runner.run_all(jobs, EngineOptions(tmp_path, tmp_path)) == 0
@@ -213,6 +221,7 @@ def test_docker_reads_the_source_in_place(tmp_path: Path) -> None:
     quoted = str(source).replace('"', '""')
     assert f'type=bind,"src={quoted}",dst=/source/source.avi,readonly' in lines
     assert lines[lines.index("--input") + 1] == "/source/source.avi"
+    assert lines[lines.index("--decode") + 1] == "cpu"
     assert lines[lines.index("--filters") + 1] == "bwdif=mode=send_field:parity=tff:deint=all"
     # No copy of the source, and no lossless file.
     assert [Path(line).name for line in lines if line.startswith(str(tmp_path / "out"))] == ["lock"]

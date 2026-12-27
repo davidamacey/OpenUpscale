@@ -88,6 +88,9 @@ Peak, dense, from the [GA102 whitepaper](https://images.nvidia.com/aem-dam/en-zz
 tables 2 and 3. **Unverified:** that TensorRT 11.5 has a fast kernel of this kind on sm_86 and fuses the pattern from
 ONNX. BF16 also sums in FP32 but keeps fewer digits than FP16, so it is not a fix.
 
+**Tried on 27 December:** the pattern gives right pictures but is not fused. TensorRT 11.5 takes its plain FP32 kernels on the
+A6000, which is slower than FP32 without casts ([plan, section 17](../design/gpu_pipeline_plan.md)).
+
 ### Order of experiments (each a few minutes on one A6000)
 
 1. References: PyTorch FP32 with `torch.backends.cudnn.allow_tf32 = False`, then TF32 and FP16 against it, on 8 real

@@ -152,7 +152,7 @@ run_engine() {
     local args=(--engine "$model" --width "$3" --height "$height" --quality "$(quality_number)"
         --codec "$codec" --bits "$bits"
         --matrix "$(source_matrix "$1")" --encoder "${OPENUPSCALE_ENCODER:-auto}"
-        --check "${OPENUPSCALE_CHECK:-8}" --decode "${OPENUPSCALE_DECODE:-auto}"
+        --check "${OPENUPSCALE_CHECK:-8}" --decode "${OPENUPSCALE_DECODE:-cpu}"
         --filters "$filters" --yields "$(motion_yield "$4")" --turn "$(((turn % 360 + 360) % 360))")
     # TensorRT engines are built here on first use. Without a folder to write to, the models run in PyTorch.
     mkdir -p "$engine_cache" 2> /dev/null || true

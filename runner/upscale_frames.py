@@ -226,8 +226,9 @@ def even(text: str) -> int:
 
 def read_jobs(args: argparse.Namespace) -> list[Job]:
     shared = {"engine": ALIASES.get(args.engine, args.engine), "quality": args.quality, "nvenc": args.encoder == "auto",
-              "lossless": args.lossless, "codec": args.codec, "bits": args.bits,
-              "cpu_decode": "asked for" if args.decode == "cpu" else None}  # fmt: skip
+              "lossless": args.lossless, "codec": args.codec, "bits": args.bits}  # fmt: skip
+    if args.decode == "card":
+        shared["cpu_decode"] = None
     if args.jobs is None:
         return [Job(args.input, args.output, width=args.width, height=args.height,
                     matrix=args.matrix, filters=args.filters, yields=args.yields, turn=args.turn,
@@ -252,8 +253,9 @@ def main() -> int:
                         help="how many pictures the filters give for each one, such as 4/5")  # fmt: skip
     parser.add_argument("--turn", type=int, choices=(0, 90, 180, 270), default=0,
                         help="degrees to turn the picture against the clock")  # fmt: skip
-    parser.add_argument("--decode", choices=("auto", "cpu"), default="auto",
-                        help="auto: on the graphics card where it gives the same pictures")  # fmt: skip
+    parser.add_argument("--decode", choices=("cpu", "card"), default="cpu",
+                        help="card: where it gives the CPU's pictures; spares the CPU, but does not notice "
+                        "damaged data")  # fmt: skip
     parser.add_argument("--jobs", type=Path, help="several files with the engine loaded once: a file of JSON "
                         "lines with input, output, width, height and matrix")  # fmt: skip
     parser.add_argument("--models", type=Path, default=Path("/models"))

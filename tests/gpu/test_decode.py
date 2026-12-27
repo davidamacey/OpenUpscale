@@ -146,7 +146,7 @@ def test_the_card_turns_pictures_against_the_clock(tmp_path: Path, turn: int) ->
 def test_motion_repair_decodes_on_the_cpu_and_still_upscales_on_the_card(tmp_path: Path) -> None:
     source = coded(tmp_path / "in.mp4", "libx264")
     job = Job(source, tmp_path / "out.mkv", "lanczos", filters="bwdif=mode=send_field:parity=tff:deint=all",
-              yields=2, **SIZE)  # fmt: skip
+              yields=2, cpu_decode=None, **SIZE)  # fmt: skip
     report = runner.upscale_file(on_card.OnCard(job, OPTIONS), job)
     assert report["frames"] == 2 * FRAMES
     assert report["route"]["decode"] == "cpu"
