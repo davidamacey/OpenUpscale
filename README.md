@@ -56,7 +56,7 @@ Behaviour, limits and settings: [docs/usage.md](docs/usage.md).
 | [docs/personal-media.md](docs/personal-media.md) | home videos that could be upscaled |
 | [docs/testing.md](docs/testing.md) | tests, GPU check and engine comparison |
 | [docs/design/suite_alignment_plan.md](docs/design/suite_alignment_plan.md) | how it is deployed like the other Open apps |
-| [docs/design/app_plan.md](docs/design/app_plan.md) | planned web app |
+| [docs/design/app_plan.md](docs/design/app_plan.md) | design of the web app |
 | [docs/research/README.md](docs/research/README.md) | research index and what is out of date |
 | [docs/research/review-2026-12-24.md](docs/research/review-2026-12-24.md) | review of the restoration report and lab kit |
 | [docs/research/openprocessor-tv-restoration.md](docs/research/openprocessor-tv-restoration.md) | restoration research and plan |

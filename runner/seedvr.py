@@ -11,9 +11,8 @@ import cvcuda
 import numpy as np
 import torch
 from on_card import HandedOver, OnCard, Upscaled, lanczos
-from windows import Window, run, window_for
-
 from weights import SEEDVR_VAE, SEEDVR_WEIGHTS
+from windows import Window, run, window_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator

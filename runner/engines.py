@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 import torch
 from checked import Checked
-
 from weights import (
     ALL,
     FULL_STAGES,

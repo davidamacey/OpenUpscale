@@ -96,7 +96,7 @@ What belongs to the machine is in `.env`, the only settings file, which setup wr
 
 The page listens on this machine only. `APP_BIND=0.0.0.0` in `.env` opens it to your home network, where anybody can then use it.
 
-It opens by address (`http://192.0.2.20:5480`) or by any name, and other apps and scripts can call it. Only changes that a page of another web site asks for are refused. A reverse proxy must therefore pass on the `Host` it was asked for, or send `X-Forwarded-Host`.
+It opens by the address of the machine or by any name, and other apps and scripts can call it. Only changes that a page of another web site asks for are refused. A reverse proxy must therefore pass on the `Host` it was asked for, or send `X-Forwarded-Host`.
 
 Without sign-in, a web site could still point its own name at your machine and read what the app shows (DNS rebinding). To stop that too, list the names you use in `ALLOWED_HOSTS`; addresses, short names and `.local` names always work.
 
@@ -132,6 +132,14 @@ The page shows what runs now with its speed and time left, what waits in its ord
 ### Plex
 
 Plex is optional. Without it the browser uses pictures beside the videos, or a still frame. Plex titles can be searched too, from the next hourly load of its library. For titles and artwork, set `PLEX_URL` and `PLEX_TOKEN` in `.env` and run `scripts/make_secrets.sh`, which moves the token to `secrets/plex_token`; then `docker compose up -d` and `docker compose restart api`.
+
+### Backups
+
+`scripts/backup.sh` saves the database (your scores, chosen models, presets and the queue) to `results/backups/` while the app runs; `scripts/backup.sh --restore FILE` puts one back and saves the present one first. Copy the folder to another disk, and `secrets/` and `.env` with it.
+
+### Published images
+
+Once a release is on Docker Hub, `docker-compose.prod.yml` in `COMPOSE_FILE` takes the api and the page from there, and `IMAGE_TAG` pins the version. The workers' image holds NVIDIA's libraries and is always built on your machine.
 
 ### Updating from PostgreSQL 17
 

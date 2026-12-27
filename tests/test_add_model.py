@@ -14,7 +14,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "runner"))
 import add_model
 import upscale_frames
-
 import weights
 
 ABOUT = ("CC-BY-4.0", "https://example.org/mine")

@@ -1,0 +1,32 @@
+# Weekly updates of what is pinned: Actions, base images by digest, npm and pip.
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+# Not covered, bump by hand: runner/ and grader/ (tied to the CUDA base image and checked on a card) and the base image
+# in scripts/build_runner.sh.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/install-trivy]
+    schedule: {interval: weekly}
+    commit-message: {prefix: ci}
+    groups:
+      actions: {patterns: ["*"]}
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule: {interval: weekly}
+    commit-message: {prefix: build}
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: {interval: weekly}
+    commit-message: {prefix: build}
+  - package-ecosystem: npm
+    directories: [/frontend, /docs-site]
+    schedule: {interval: weekly}
+    commit-message: {prefix: build}
+    groups:
+      frontend: {patterns: ["*"], update-types: [minor, patch]}
+  - package-ecosystem: pip
+    directories: [/, /backend]
+    schedule: {interval: weekly}
+    commit-message: {prefix: build}
+    groups:
+      python: {patterns: ["*"], update-types: [minor, patch]}

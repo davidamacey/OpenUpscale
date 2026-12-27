@@ -66,7 +66,7 @@ From `results/speed/out/e2e-*.log` (737 timed frames, load 26 to 56):
 | `x2plus` | 81.7 s | 13.8 s | yes, 96% | 22 s |
 
 "Outside the runner" is container start, imports, model load, the file copy and the second decode and encode. It is
-most of a short clip, which is what a blind round renders.
+most of a short clip, which is what a blind round renders. NVIDIA VSR was measured too; its licence keeps the figures private (`results/`).
 
 ## 4. Target architecture
 
