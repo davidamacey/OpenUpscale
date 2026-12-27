@@ -8,10 +8,12 @@ final encode afterwards, the same way for every engine.
 from __future__ import annotations
 
 import argparse
+import heapq
 import json
 import logging
 import sys
 import time
+from collections import deque
 from fractions import Fraction
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
@@ -26,6 +28,8 @@ LOG = logging.getLogger("openupscale.runner")
 MATRICES = {"bt601": "itu601", "bt709": "itu709"}
 # Mean brightness difference (0-255) between a frame and its upscaled copy that means a broken engine.
 MAX_BRIGHTNESS_SHIFT = 25.0
+# H.264 allows no more than this many frames between storing order and showing order.
+MAX_REORDER = 16
 SPANDREL_WEIGHTS = {
     "span": "2xLiveActionV1_SPAN_490000.pth",
     "x2plus": "RealESRGAN_x2plus.pth",
@@ -121,6 +125,20 @@ def timed(frames: Iterator[av.VideoFrame], spent: dict[str, float]) -> Iterator[
         yield frame
 
 
+def in_order(frames: Iterator[av.VideoFrame]) -> Iterator[tuple[av.VideoFrame, int]]:
+    """Each frame with its time. Frames arrive in showing order, but AVI has no showing times, so with
+    B-frames the decoder's guesses are right as a set and swapped between neighbours."""
+    held: deque[av.VideoFrame] = deque()
+    times: list[int] = []
+    for frame in frames:
+        held.append(frame)
+        heapq.heappush(times, frame.pts)
+        if len(held) > MAX_REORDER:
+            yield held.popleft(), heapq.heappop(times)
+    while held:
+        yield held.popleft(), heapq.heappop(times)
+
+
 def upscale(source: Path, target: Path, name: str, models: Path, matrix: str, device: str) -> dict:
     """Write the upscaled picture of source to target and return frame count and time per stage."""
     colorspace = MATRICES[matrix]
@@ -133,11 +151,11 @@ def upscale(source: Path, target: Path, name: str, models: Path, matrix: str, de
         stream = writer.add_stream(
             "libx264", rate=rate, options={"crf": "10", "preset": "veryfast"}
         )
-        stream.pix_fmt = "yuv420p"
+        stream.codec_context.pix_fmt = "yuv420p"
         stream.codec_context.time_base = video.time_base
         # 1 is BT.709, 6 is BT.601 (SMPTE 170M), as numbered by the video standards.
         stream.codec_context.colorspace = 1 if matrix == "bt709" else 6
-        for frame in timed(reader.decode(video), spent):
+        for frame, pts in in_order(timed(reader.decode(video), spent)):
             rgb = frame.reformat(format="rgb24", src_colorspace=colorspace).to_ndarray()
             if engine is None:
                 engine = make_engine(name, models, device, frame.width, frame.height)
@@ -151,7 +169,7 @@ def upscale(source: Path, target: Path, name: str, models: Path, matrix: str, de
             output = av.VideoFrame.from_ndarray(result, format="rgb24").reformat(
                 format="yuv420p", dst_colorspace=colorspace
             )
-            output.pts, output.time_base = frame.pts, frame.time_base
+            output.pts, output.time_base = pts, frame.time_base
             writer.mux(stream.encode(output))
             spent["encode"] += time.perf_counter() - began
             count += 1

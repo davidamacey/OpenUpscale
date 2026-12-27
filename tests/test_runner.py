@@ -1,6 +1,7 @@
 """The model runner and how openupscale.sh calls it. Needs ffmpeg and PyAV; no GPU, Docker or torch."""
 
 import importlib.util
+import itertools
 import os
 import subprocess
 import sys
@@ -72,6 +73,17 @@ def test_runner_keeps_uneven_frame_times(tmp_path: Path) -> None:
     times = probe(source, "frame=pts_time")
     assert report["frames"] == len(times)
     assert probe(target, "frame=pts_time") == times
+
+
+def test_avi_with_b_frames_plays_in_order(tmp_path: Path) -> None:
+    # AVI stores no display times, so the decoder guesses them and swaps neighbours around B-frames.
+    source = source_clip(tmp_path / "b.avi", "-c:v", "mpeg4", "-bf", "2")
+    target = tmp_path / "out.mkv"
+    report = runner.upscale(source, target, "copy", tmp_path, "bt601", "cpu")
+    times = [float(t) for t in probe(target, "frame=pts_time")]
+    assert len(times) == report["frames"] > 20
+    gaps = [b - a for a, b in itertools.pairwise(times)]
+    assert gaps == pytest.approx([0.04] * len(gaps), abs=0.002)
 
 
 def test_black_output_is_refused() -> None:
