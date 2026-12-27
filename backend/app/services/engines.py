@@ -12,7 +12,7 @@ from app import schemas
 from app.config import REPO_ROOT, Settings
 from app.models import ModelFile
 from app.repositories import model_files
-from app.services import weights
+from app.services import own_models, weights
 from app.services.errors import Invalid
 
 CATALOGUE = REPO_ROOT / "models" / "engines.tsv"
@@ -85,7 +85,8 @@ def listing(session: Session, settings: Settings) -> list[schemas.Engine]:
                 and any(name in rows and rows[name].managed for name in states),
             )
         )
-    return found
+    own = own_models.listing(settings).items()
+    return found + [own_models.card(engine, model) for engine, model in own]
 
 
 def _bytes_done(
@@ -102,16 +103,17 @@ def too_large(free_mb: int) -> list[str]:
     return [engine.id for engine in catalogue().values() if engine.needs_gb * 1024 > free_mb]
 
 
-def require_known(engine: str) -> None:
-    if engine not in catalogue():
+def require_known(settings: Settings, engine: str) -> None:
+    if engine not in catalogue() and engine not in own_models.listing(settings):
         raise Invalid(f"unknown engine: {engine}")
 
 
 def require_installed(session: Session, settings: Settings, wanted: list[str]) -> None:
     offered = {engine.id: engine for engine in listing(session, settings)}
     for name in wanted:
-        require_known(name)
-        engine = offered[name]
+        engine = offered.get(name)
+        if engine is None:
+            raise Invalid(f"unknown engine: {name}")
         if engine.state == "damaged":
             raise Invalid(f"a file of {engine.name} is damaged: download it again")
         if not engine.installed:

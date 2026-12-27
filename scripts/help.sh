@@ -12,6 +12,7 @@ OpenUpscale: make old SD video sharper and bigger.
   ./openupscale.sh preview <file> [options]  30 s sample plus a side-by-side picture
   ./openupscale.sh upscale <file|folder> [options]
   ./openupscale.sh compare <file> [options]  blind test of several engines on one excerpt
+  ./openupscale.sh add-model <file> [options]  use a model of your own
   ./openupscale.sh start|stop|status|logs    the web app
   ./openupscale.sh help <command>            options and examples of one command
 
@@ -22,7 +23,8 @@ Options
   --model NAME       lanczos (plain resize, no model: the control)
                      anime (default), general, span, x2plus, x4plus (very slow),
                      vsr, vsr-ultra (docs/testing.md),
-                     seedvr2-3b, seedvr2-7b (short scenes only: hours for a few minutes; 22 and 26 GB of graphics memory)
+                     seedvr2-3b, seedvr2-7b (short scenes only: hours for a few minutes; 22 and 26 GB of graphics memory),
+                     own-... (one that you added with add-model)
   --models A,B       engines for compare (default: all three)
   --seconds N        length of each compare excerpt (default 10)
   --motion M         auto (default), progressive, ivtc, match or bob
@@ -113,6 +115,19 @@ EOF
             printf '%s\n' "  --models A,B engines, 2 to 6 (default: lanczos,anime,x4plus)" \
                 "  --seconds N  length of each excerpt (default 10)" "  --start SEC  where it begins (default 300)" \
                 "" "Example: ./openupscale.sh compare episode.avi --models lanczos,span,x2plus"
+            ;;
+        add-model)
+            cat << 'EOF'
+./openupscale.sh add-model <file.safetensors> --name NAME --licence TEXT --source URL [--gpu N]
+
+Adds an upscaling model that Spandrel can read, for example one from openmodeldb.info. It is tried on a test picture
+first and kept only if that works. Then use it as --model own-name, in compare, and in the web app, where it appears
+by itself. Only .safetensors, up to 1 GB: other formats can run code when opened. To remove one, delete its two files
+from own/ in the model store.
+
+Example: ./openupscale.sh add-model 2x_Mine.safetensors --name "Mine 2x" --licence CC-BY-4.0 \
+           --source https://openmodeldb.info/models/2x-Mine
+EOF
             ;;
         start | stop | status | logs)
             cat << 'EOF'

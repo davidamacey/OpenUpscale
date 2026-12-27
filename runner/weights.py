@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from contextlib import contextmanager
 from types import ModuleType
@@ -23,6 +24,20 @@ SEEDVR_WEIGHTS = {
     "seedvr2-7b": "seedvr2_7b_fp16.safetensors",
 }
 SEEDVR_VAE = "seedvr2_ema_vae_fp16.safetensors"
+# A model that the owner added (add_model.py), in own/ beside the others. The same in scripts/own_models.sh and in
+# backend/app/services/own_models.py. Being part of a path, it allows neither dots nor slashes.
+OWN = re.compile(r"own-[a-z0-9]+(-[a-z0-9]+)*")
+
+
+def own_id(name: str) -> str:
+    """32 characters at most: the web app's database has no room for more."""
+    return ("own-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"))[:32].rstrip("-")
+
+
+def own_file(models: Path, engine: str) -> Path:
+    if not OWN.fullmatch(engine):
+        raise ValueError(f"not the id of an own model: {engine}")
+    return models / "own" / f"{engine}.safetensors"
 
 
 def fuse_span(module: Any) -> int:
@@ -57,17 +72,21 @@ def _without_torchvision() -> Iterator[None]:
         del sys.modules[name]
 
 
-def load_model(weights: Path) -> Any:
-    """Any image model that Spandrel can load (SPAN, Real-ESRGAN), in full precision on the CPU."""
+def load_described(weights: Path) -> Any:
+    """Any image model that Spandrel can load (SPAN, Real-ESRGAN), in full precision on the CPU, with what Spandrel
+    knows of it. Called, it also gives a picture the size that the model needs."""
     with _without_torchvision():
         from spandrel import ImageModelDescriptor, ModelLoader
 
     model = ModelLoader().load_from_file(weights)
     if not isinstance(model, ImageModelDescriptor):
         raise TypeError(f"{weights.name} is not an image model")
-    module = model.model.eval().requires_grad_(False)
-    fuse_span(module)
-    return module
+    fuse_span(model.model.eval().requires_grad_(False))
+    return model
+
+
+def load_model(weights: Path) -> Any:
+    return load_described(weights).model
 
 
 # Every stage in full precision.

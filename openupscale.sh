@@ -45,6 +45,8 @@ source "$ROOT/scripts/compare.sh"
 source "$ROOT/scripts/doctor.sh"
 # shellcheck source=scripts/help.sh
 source "$ROOT/scripts/help.sh"
+# shellcheck source=scripts/own_models.sh
+source "$ROOT/scripts/own_models.sh"
 
 die() {
     echo "error: $*" >&2
@@ -107,7 +109,7 @@ note_odd_shape() { # note_odd_shape <file> <width>
 }
 
 check_model() { # check_model <name>
-    [[ $1 =~ ^($engines)$ ]] || die "unknown model: $1"
+    [[ $1 =~ ^($engines)$ ]] || has_own_model "$1" || die "unknown model: $1"
 }
 
 # SeedVR2 needs libraries that the others cannot run with.
@@ -413,7 +415,7 @@ main() {
     while (($#)); do
         case $1 in
             -o | --height | --gpu | --model | --models | --motion | --parity | --seconds | --quality | --start | \
-                --aspect | --codec | --bits | --container | --audio | --clean)
+                --aspect | --codec | --bits | --container | --audio | --clean | --name | --licence | --source)
                 (($# >= 2)) || die "$1 needs a value"
                 case $1 in
                     -o) out_dir=$2 ;;
@@ -432,6 +434,9 @@ main() {
                     --container) container=$2 ;;
                     --audio) audio=$2 ;;
                     --clean) check_clean "$2" ;;
+                    --name) own_name=$2 ;;
+                    --licence) own_licence=$2 ;;
+                    --source) own_source=$2 ;;
                 esac
                 shift 2
                 ;;
@@ -471,6 +476,10 @@ main() {
     case $command in
         doctor) cmd_doctor ;;
         encoders) need ffmpeg && cmd_encoders ;;
+        add-model)
+            [[ -n $target ]] || die "add-model needs a file (see ./openupscale.sh help add-model)"
+            cmd_add_model "$target"
+            ;;
         info | preview | upscale | compare)
             [[ -n $target ]] || die "$command needs a file (see ./openupscale.sh help $command)"
             need ffmpeg ffprobe

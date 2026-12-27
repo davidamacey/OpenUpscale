@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Your own upscaling model: `./openupscale.sh add-model file.safetensors --name ... --licence ... --source ...` tries a
+  model that Spandrel can read on a test picture and keeps it if that works. It can then be used on the command line, in
+  blind rounds, previews and the queue. Only `.safetensors` up to 1 GB; it runs in PyTorch in full precision.
 - Web app: queue a whole season or show from one of its videos (Videos, search, **What to queue**). Before a season,
   show or folder is queued the app says how many videos there are, and leaves out those that are HD already, have an
   upscale or are in the queue; switch that off to take every video.

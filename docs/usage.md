@@ -40,6 +40,14 @@ Docker, the NVIDIA driver, the [NVIDIA Container Toolkit](https://docs.nvidia.co
 - Some files have the wrong shape in them, so that people look too wide or too narrow: `--aspect 4:3` or `--aspect 16:9` corrects it.
 - Motion detection is automatic but not infallible. Check `info` and a preview; override with `--motion`.
 
+## A model of your own
+
+`./openupscale.sh add-model model.safetensors --name "Mine 2x" --licence CC-BY-4.0 --source https://example.org/mine` adds an upscaling model that [Spandrel](https://github.com/chaiNNer-org/spandrel) can read. It is copied, run on a test picture, and kept only if the result is a proper picture and it needs no more than 4.5 GB of graphics memory. The command prints its id, here `own-mine-2x`, for `--model` and `compare --models`. The web app lists it by itself, for blind rounds, previews and the queue.
+
+- Only `.safetensors`, up to 1 GB. Other formats can run code when they are opened.
+- It runs in PyTorch in full precision, so it is slower than a built-in model of the same size.
+- To remove one, delete its two files from `own/` in the model store, when nothing in the queue needs it.
+
 ## The finished file
 
 The default is HEVC, 8-bit, balanced quality, in MKV with the original sound and subtitles. To change it:

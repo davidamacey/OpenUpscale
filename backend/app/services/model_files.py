@@ -13,7 +13,7 @@ from app.config import Settings
 from app.models import ModelFile
 from app.repositories import jobs, previews, rounds
 from app.repositories import model_files as repo
-from app.services import engines, presets, weights
+from app.services import engines, own_models, presets, weights
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, Invalid, NotFound, Unavailable
 
@@ -32,7 +32,9 @@ def in_use(session: Session, engine: str) -> str | None:
     return None
 
 
-def _described(engine_id: str) -> engines.Described:
+def _described(settings: Settings, engine_id: str) -> engines.Described:
+    if engine_id in own_models.listing(settings):
+        raise Invalid("this is your own model: its files are in own/ in the model store")
     engine = engines.catalogue().get(engine_id)
     if engine is None:
         raise NotFound(f"unknown engine: {engine_id}")
@@ -86,7 +88,7 @@ def _card(session: Session, settings: Settings, engine_id: str) -> schemas.Engin
 def download(
     session: Session, settings: Settings, dispatcher: Dispatcher, engine_id: str
 ) -> schemas.Engine:
-    engine = _described(engine_id)
+    engine = _described(settings, engine_id)
     if _card(session, settings, engine_id).state != "ready":
         files, rows = weights.manifest(settings), repo.listing(session)
         for name in engine.weights:
@@ -116,7 +118,7 @@ def download_suggested(
 def verify(
     session: Session, settings: Settings, dispatcher: Dispatcher, engine_id: str
 ) -> schemas.Engine:
-    engine = _described(engine_id)
+    engine = _described(settings, engine_id)
     if _card(session, settings, engine_id).state in ("missing", "failed"):
         raise Conflict(f"{engine.name} is not downloaded")
     for name in engine.weights:
@@ -128,7 +130,7 @@ def verify(
 def remove(
     session: Session, settings: Settings, dispatcher: Dispatcher, engine_id: str
 ) -> schemas.Engine:
-    engine = _described(engine_id)
+    engine = _described(settings, engine_id)
     card = _card(session, settings, engine_id)
     if card.state not in ("ready", "damaged"):
         raise Conflict(f"there is no file of {engine.name} to remove now")
