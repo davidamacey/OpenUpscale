@@ -30,13 +30,13 @@ def preview_job(
 
 
 @router.get("/previews/{preview_id}")
-def get_preview(preview_id: UUID, db: Db) -> schemas.Preview:
-    return previews.get(db, preview_id)
+def get_preview(preview_id: UUID, db: Db, settings: Config) -> schemas.Preview:
+    return previews.get(db, settings, preview_id)
 
 
 @router.post("/previews/{preview_id}/cancel")
-def cancel_preview(preview_id: UUID, db: Db) -> schemas.Preview:
-    return previews.cancel(db, preview_id)
+def cancel_preview(preview_id: UUID, db: Db, settings: Config) -> schemas.Preview:
+    return previews.cancel(db, settings, preview_id)
 
 
 @router.get("/previews/{preview_id}/original", response_class=FileResponse, responses=VIDEO)

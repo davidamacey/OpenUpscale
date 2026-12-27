@@ -28,7 +28,8 @@ after saving your scores. 50 means "same as a plain resize". It needs the `gradi
 Download the suggested ones, or `scripts/fetch_models.sh grading`); without them, or with `AI_GRADE=off`, rounds work as before.
 `AI_GRADE_FACES=on` adds a face comparison (`grading-faces` weights). Faces and text are never stored, only numbers.
 
-The scales and limits in `backend/app/grading/v0.json` are starting values from one generated clip. To check them on
+The scales and limits in `backend/app/grading/v1.json` come from a trial on three real clips (`v0.json` has the first
+guesses, from a generated one). To check them on
 real clips, cut three SD excerpts, then run the trial in the worker image:
 
 ```bash
@@ -40,7 +41,7 @@ docker run --rm --gpus '"device=0"' --network none -w /app -v "<model store>":/m
 ```
 
 It prints `ok` or `MISS` for each measurement, the time and GPU memory used, and suggested scales and limits. New
-values go in a new rules file (`v1.json`) with `CURRENT_VERSION` in `backend/app/services/grading.py`; never edit a
+values go in a new rules file (the next number, now `v2.json`) with `CURRENT_VERSION` in `backend/app/services/grading.py`; never edit a
 rules file that has been used.
 
 ## Start here when the GPUs are free

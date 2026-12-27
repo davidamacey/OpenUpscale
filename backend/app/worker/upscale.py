@@ -6,6 +6,7 @@ the job's row is locked, the same lock a cancel takes.
 
 from __future__ import annotations
 
+import re
 import shutil
 from collections.abc import Callable
 from dataclasses import asdict
@@ -29,6 +30,19 @@ JOB_TIMEOUT_S = 48 * 3600
 SKIPPED = "skipped: this file was already there"
 BIG_ALREADY = "the video has this height or width already: choose a larger one"
 UNEXPECTED = "stopped by an unexpected error, the reason is in the worker's log"
+
+
+# Said about a video that was finished all the same, by runner/decode.py and by check_result in scripts/place.sh.
+DAMAGED = re.compile(r"^WARNING: (\d+ damaged packets? w.*)$", re.MULTILINE)
+MISSING = re.compile(r"^note: (\d+ of \d+ pictures are missing)$", re.MULTILINE)
+
+
+def _loss(log: str) -> str | None:
+    """What the finished video lacks, for its note."""
+    if damaged := DAMAGED.search(log):
+        return f"the source is damaged: {damaged[1]}"
+    missing = MISSING.search(log)
+    return missing and missing[1]
 
 
 def _reason(log: str) -> str:
@@ -55,7 +69,8 @@ def _close(
 ) -> None:
     """Finish a job that is still running, and move the file it made to its place.
 
-    A cancelled one keeps its status and publishes nothing. The move and the commit are not one step, so a
+    A cancelled one keeps its status and publishes nothing; one that waits again or that another worker took over is
+    left alone. The move and the commit are not one step, so a
     second try finds the file moved, and takes it back if the job was cancelled in between.
     """
     published = False
@@ -63,6 +78,8 @@ def _close(
     def write(session: Session) -> None:
         nonlocal published
         row = repo.get(session, job.public_id, lock=True)
+        if row.worker != context.worker or row.status == "queued":
+            return
         row.log = log
         if row.status == "running":
             row.note = note or (_reason(log) if status == "failed" else None)
@@ -97,7 +114,11 @@ def _reporter(context: Context, job: Job) -> Callable[[str], None]:
             return
         before = log
         found = asdict(progress.read(log))
-        tried(context, lambda s: repo.set_progress(s, job.public_id, log=log, **found), None)
+        tried(
+            context,
+            lambda s: repo.set_progress(s, job.public_id, context.worker, log=log, **found),
+            None,
+        )
 
     return report
 
@@ -112,7 +133,7 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
     written = schemas.OutputSettings(**job.output_settings)
-    lease = Lease(context, lambda s, now: repo.renew(s, job.public_id, now))
+    lease = Lease(context, lambda s, now: repo.renew(s, job.public_id, context.worker, now))
     done = process.run(
         [
             str(settings.openupscale), "upscale", str(source), "-o", str(staging),
@@ -127,7 +148,9 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
     made = staging / f"{Path(source).stem}.{job.height}p.{written.container}"
     if done.ok and made.is_file():
         final.parent.mkdir(parents=True, exist_ok=True)
-        _close(context, job, "done", done.log, made, final, note=_fell_back(done.log))
+        notes = [_loss(done.log), _fell_back(done.log)]
+        said = "; ".join(note for note in notes if note)
+        _close(context, job, "done", done.log, made, final, said or None)
     else:
         big = done.ok and "lines already" in done.log
         _close(context, job, "failed", done.log, note=BIG_ALREADY if big else None)
@@ -150,7 +173,8 @@ def run_next(context: Context) -> bool:
     if job_id is None:
         return False
     job = stored(context, lambda s: repo.get(s, job_id))
-    staging = context.settings.output_dir / ".staging" / str(job_id)
+    # This worker's own: another one may start on the job before this one has cleaned up.
+    staging = context.settings.output_dir / ".staging" / f"{job_id}.{context.worker}"
     try:
         with closed_on_error(lambda: _close(context, job, "failed", UNEXPECTED)):
             try:

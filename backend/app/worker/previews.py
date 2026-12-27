@@ -16,7 +16,7 @@ from app.services.errors import ServiceError
 from app.services.previews import folder_of, video_path
 from app.worker import excerpts, process, progress
 from app.worker.context import Context
-from app.worker.lease import Lease, closed_on_error, stored
+from app.worker.lease import Lease, closed_on_error, stored, tried
 
 LOG = logging.getLogger("openupscale.previews")
 UNREADABLE = "the video could not be read"
@@ -32,13 +32,13 @@ def make(context: Context, preview_id: UUID) -> None:
     if not stored(context, lambda s: repo.claim(s, preview_id, context.worker, utcnow())):
         return
     preview = stored(context, lambda s: repo.get(s, preview_id))
-    lease = Lease(context, lambda s, now: repo.renew(s, preview.id, now))
+    lease = Lease(context, lambda s, now: repo.renew(s, preview.id, context.worker, now))
     context = replace(context, should_stop=lease.lost)
     folder = folder_of(context.settings, preview_id)
     kept = False
 
     def close(status: str, note: str | None = None) -> bool:
-        return stored(context, lambda s: repo.close(s, preview.id, status, note))
+        return stored(context, lambda s: repo.close(s, preview.id, context.worker, status, note))
 
     try:
         with closed_on_error(lambda: close("failed", UNEXPECTED)):
@@ -56,7 +56,10 @@ def make(context: Context, preview_id: UUID) -> None:
                 LOG.exception("preview %s", preview_id)
                 close("failed", UNREADABLE)
     finally:
-        for path in folder.glob("*") if kept else [folder]:
+        # Whoever took it over works in the same folder.
+        own = tried(context, lambda s: repo.is_with(s, preview.id, context.worker), otherwise=False)
+        left = folder.glob("*") if kept else [folder]
+        for path in left if own else ():
             if path.is_dir():
                 shutil.rmtree(path, ignore_errors=True)
 
@@ -87,7 +90,7 @@ def _make(context: Context, preview: Preview, folder: Path) -> str | None:
 
 
 def _note(context: Context, output: PreviewOutput, **values: str | float | None) -> None:
-    stored(context, lambda s: repo.set_output(s, output.id, **values))
+    stored(context, lambda s: repo.set_output(s, output.id, context.worker, **values))
 
 
 def _version(

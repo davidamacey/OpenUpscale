@@ -1,4 +1,8 @@
-"""Which running work nobody does any more."""
+"""Which running work nobody does any more.
+
+Whoever claims a row writes its name in `worker`. A worker does one thing at a time, so a running row with its name
+is the one it claimed; with another name, it was taken over. Every later statement about the work asks for the name.
+"""
 
 from __future__ import annotations
 

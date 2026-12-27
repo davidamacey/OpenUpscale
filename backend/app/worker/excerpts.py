@@ -234,7 +234,7 @@ def review_copy(
 ) -> None:
     seconds = f"{float(excerpt.seconds):.6f}"
     rate = f"{excerpt.rate.numerator}/{excerpt.rate.denominator}"
-    partial = target.with_suffix(".part.mp4")
+    partial = target.with_suffix(f".{context.worker}.part.mp4")
     must(
         context,
         [
