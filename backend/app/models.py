@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from sqlalchemy import (
     JSON,
     BigInteger,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Identity,
@@ -18,6 +19,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    false,
     func,
     text,
 )
@@ -28,6 +30,7 @@ NAMING = {
     "uq": "uq_%(table_name)s_%(column_0_N_name)s",
     "fk": "fk_%(table_name)s_%(column_0_N_name)s",
     "pk": "pk_%(table_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
 }
 # For the rows from before the settings were stored.
 OUTPUT_DEFAULTS = (
@@ -156,11 +159,28 @@ class OutputGrade(Keyed, Timed, Base):
     metrics: Mapped[dict] = mapped_column(JSON)
 
 
+class Batch(Public, Timed, Base):
+    """What was queued together: one video, or those of a folder."""
+
+    __tablename__ = "batches"
+
+    label: Mapped[str] = mapped_column(Text)
+
+
 class Job(Public, Timed, Leased, Base):
     __tablename__ = "jobs"
     __table_args__ = (
         # The worker's sweep reads jobs by status.
         Index(None, "status", "id"),
+        # The order of the queue.
+        Index(
+            "ix_jobs_waiting",
+            "position",
+            "id",
+            postgresql_where=text("status = 'queued'"),
+            sqlite_where=text("status = 'queued'"),
+        ),
+        Index(None, "batch_id", "status"),
         _trigrams("jobs", "path"),
         # Two live jobs must never write the same file.
         Index(
@@ -186,6 +206,19 @@ class Job(Public, Timed, Leased, Base):
     log: Mapped[str] = mapped_column(Text, default="")
     # One line for people: why it failed or was skipped.
     note: Mapped[str | None] = mapped_column(Text)
+    # Lowest first, then the oldest.
+    position: Mapped[int] = mapped_column(default=0, server_default="0")
+    batch_id: Mapped[int | None] = mapped_column(BigKey, ForeignKey("batches.id"))
+    batch: Mapped[Batch | None] = relationship()
+    # Who took it last. Another worker's job is only taken over when its lease has run out.
+    worker: Mapped[str | None] = mapped_column(String(32))
+    stage: Mapped[str | None] = mapped_column(String(16))
+    frames_done: Mapped[int | None]
+    frames_total: Mapped[int | None]
+    fps: Mapped[float | None]
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    output_bytes: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class MediaFile(Public, Base):
@@ -267,3 +300,16 @@ class WorkerState(Keyed, Base):
     # NULL until they have been tried.
     encoders: Mapped[list | None] = mapped_column(JSON(none_as_null=True))
     seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Preferences(Base):
+    """What people set in the app. One row; the machine's settings are in .env."""
+
+    __tablename__ = "preferences"
+    __table_args__ = (CheckConstraint("id = 1", name="one_row"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False, default=1)
+    queue_paused: Mapped[bool] = mapped_column(default=False, server_default=false())
+    min_free_disk_gb: Mapped[int] = mapped_column(default=10, server_default="10")
+    # 0: not looked at.
+    min_free_gpu_mb: Mapped[int] = mapped_column(default=0, server_default="0")

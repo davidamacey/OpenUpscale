@@ -87,7 +87,7 @@ def test_the_script_is_told_every_setting_and_an_mp4_is_published(client, fake, 
         return process.Done(0, "")
 
     monkeypatch.setattr(process, "run", run)
-    upscale.run_job(context, UUID(job["id"]))
+    upscale.run_next(context)
     given = dict(zip(told[5::2], told[6::2], strict=True))
     assert given == {
         "--height": "1080", "--motion": "auto", "--model": "lanczos", "--codec": "h264",
@@ -124,30 +124,34 @@ def test_a_codec_that_failed_its_trial_is_not_offered(client, context, monkeypat
         assert "the worker cannot encode" in answer.json()["detail"]
 
 
+def waiting(client) -> list[dict]:
+    return client.get("/api/jobs", params={"view": "waiting"}).json()["items"]
+
+
 def test_a_finished_file_is_left_alone_and_the_answer_says_so(client, context, queue):
     finished = context.settings.output_dir / "tv/Show/one.1080p.lanczos.mkv"
     finished.parent.mkdir(parents=True)
     finished.write_text("precious")
     answer = client.post("/api/jobs", json=job_body("Show")).json()
-    assert ([job["source"] for job in answer["jobs"]], answer["finished"]) == (
+    assert ([job["source"] for job in waiting(client)], answer["finished"]) == (
         ["tv/Show/two.mkv"],
         1,
     )
     both = client.post("/api/jobs", json=job_body("Show", on_existing="keep_both")).json()
     assert both["finished"] == 0
     with context.sessions() as session:
-        targets = {repo.get(session, UUID(job["id"])).target for job in both["jobs"]}
+        targets = {repo.get(session, UUID(job["id"])).target for job in waiting(client)}
     assert targets == {"tv/Show/one.1080p.lanczos (2).mkv", "tv/Show/two.1080p.lanczos.mkv"}
 
 
 def test_other_settings_for_a_file_that_waits_get_a_name_of_their_own(client):
-    first = submit(client)
+    submit(client)
     best = {**DEFAULTS, "quality": "best"}
-    assert submit(client, output_settings=best)["id"] == first["id"]
-    second = submit(client, output_settings=best, on_existing="keep_both")
-    assert second["id"] != first["id"]
-    # Asked twice for the same is still one job.
-    assert submit(client, output_settings=best, on_existing="keep_both")["id"] == second["id"]
+    # The same name, and asked twice for the same: each time there is one job already.
+    for on_existing, already in (("skip", 1), ("keep_both", 0), ("keep_both", 1)):
+        body = job_body("Show/one.mkv", output_settings=best, on_existing=on_existing)
+        assert client.post("/api/jobs", json=body).json()["already"] == already
+    assert [job["output_settings"]["quality"] for job in waiting(client)] == ["balanced", "best"]
 
 
 def test_a_file_that_appeared_meanwhile_is_never_overwritten(client, fake):
@@ -156,7 +160,7 @@ def test_a_file_that_appeared_meanwhile_is_never_overwritten(client, fake):
     finished = context.settings.output_dir / "tv/Show/one.1080p.lanczos.mkv"
     finished.parent.mkdir(parents=True)
     finished.write_text("precious")
-    upscale.run_job(context, UUID(job["id"]))
+    upscale.run_next(context)
     done = client.get(f"/api/jobs/{job['id']}").json()
     assert (done["status"], done["note"]) == ("done", "skipped: this file was already there")
     assert [file.read_text() for file in published(context)] == ["precious"]
@@ -167,7 +171,7 @@ def test_a_failed_job_says_why_in_one_line(client, fake, monkeypatch):
     log = "motion: bob\nerror: HDR video is not supported yet\nfailed: x\nerror: 1 of 1 files failed\n"
     monkeypatch.setattr(process, "run", lambda *_args, **_options: process.Done(1, log))
     job = submit(client)
-    upscale.run_job(context, UUID(job["id"]))
+    upscale.run_next(context)
     failed = client.get(f"/api/jobs/{job['id']}").json()
     assert (failed["status"], failed["note"]) == ("failed", "HDR video is not supported yet")
 

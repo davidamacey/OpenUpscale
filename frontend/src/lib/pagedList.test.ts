@@ -91,6 +91,16 @@ describe('PagedList', () => {
     expect(shown(list)).toEqual(['c:done', 'b:done', 'a:done']);
   });
 
+  it('asks again for as much as is shown when the order changes', async () => {
+    const { server, list } = setup('d', 'c', 'b', 'a');
+    await list.more();
+    await list.more();
+    server.all = items('a', 'd', 'b', 'x', 'y');
+    await list.reload();
+    expect(shown(list)).toEqual(['a:done', 'd:done', 'b:done', 'x:done']);
+    expect(list.cursor).toBe('x');
+  });
+
   it('drops an older page that arrives after another search began', async () => {
     const { server, list } = setup('d', 'c', 'b', 'a');
     await list.more();

@@ -2,18 +2,40 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import QueueForm from '#lib/components/media/QueueForm.svelte';
+import type { Batch, Job } from '#lib/api/types.js';
 import QueuePage from '../routes/queue/+page.svelte';
-import { answer, changes, ENGINES, job, page, PRESETS, WRITTEN } from './server';
+import { openAt } from './navigation.svelte';
+import { answer, changes, ENGINES, job, page, PRESETS, QUEUE, refuse, WRITTEN } from './server';
+
+vi.mock('$app/state', () => import('./navigation.svelte'));
+vi.mock('$app/navigation', () => import('./navigation.svelte'));
 
 const form = (folder: boolean, presets = PRESETS, root = 'tv') =>
   render(QueueForm, { root, path: 'Show', folder, lines: 288, engines: ENGINES, presets });
 const preset = () => screen.getByLabelText('What is it?');
 const queue = () => userEvent.click(screen.getByRole('button', { name: 'Queue' }));
+const batch = (number: number, changed: Partial<Batch> = {}): Batch => ({
+  id: 'b',
+  label: 'tv/Show',
+  created_at: '2026-12-26T10:00:00Z',
+  queued: number,
+  running: 0,
+  done: 0,
+  failed: 0,
+  cancelled: 0,
+  ...changed,
+});
+const queued = (number: number) => ({
+  batch: batch(number),
+  already: 0,
+  finished: 0,
+  skipped: 0,
+});
 const asked = { root: 'tv', path: 'Show', overrides: {}, on_existing: 'skip' };
 
 describe('queueing', () => {
   it('queues a whole folder only after a confirmation', async () => {
-    answer('POST /jobs', () => ({ jobs: [job('a'), job('b')], finished: 0, skipped: 0 }));
+    answer('POST /jobs', () => queued(2));
     form(true);
     await queue();
     expect(changes).toEqual([]);
@@ -33,7 +55,7 @@ describe('queueing', () => {
   });
 
   it('sends only what differs from the preset, and drops a depth the codec lacks', async () => {
-    answer('POST /jobs', () => ({ jobs: [job('a')], finished: 0, skipped: 0 }));
+    answer('POST /jobs', () => queued(1));
     form(false);
     await userEvent.click(screen.getByText('Change settings'));
     await userEvent.selectOptions(screen.getByLabelText('Quality'), 'best');
@@ -106,6 +128,7 @@ describe('the Queue page', () => {
         const next = start + 25;
         return page(all.slice(start, next), next < all.length ? String(next) : null);
       });
+      openAt('/queue?status=done');
       render(QueuePage);
       expect(await screen.findAllByRole('article')).toHaveLength(5);
       all.unshift(...Array.from({ length: 40 }, (_, i) => job(`new-${i}`)));
@@ -114,11 +137,91 @@ describe('the Queue page', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       await user.click(screen.getByRole('button', { name: 'Load more' }));
       expect(await screen.findByText('old-4.mkv')).toBeVisible();
-      expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(
+      expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(
         all.map((j) => j.source)
       );
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  /** What the lists of the page get, by view. */
+  const views = (now: Job[], waiting: Job[], finished: Job[] = [], state = {}) => {
+    const lists = { now, waiting, finished };
+    answer('GET /jobs', ({ params }) => page(lists[params.view as keyof typeof lists]));
+    answer('GET /queue', () => ({ ...QUEUE, waiting: waiting.length, waiting_s: 7800, ...state }));
+    openAt('/queue');
+    render(QueuePage);
+  };
+  const names = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent.trim());
+  const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+
+  it('shows what runs, what waits in its order with its batch, and what became of the rest', async () => {
+    const together = { batch: { id: 'b', label: 'tv/Show' } };
+    const progress = { stage: 'upscaling' as const, frames_done: 250, frames_total: 1000, fps: 25 };
+    answer('GET /batches', () => page([batch(2, { done: 3, failed: 1 })]));
+    views(
+      [job('runs', 'running', { progress: { ...progress, left_s: 30 } })],
+      [job('w1', 'queued', together), job('w2', 'queued', together)],
+      [
+        job('ok', 'done', { output: 'tv/ok.mkv', output_bytes: 2e9 }),
+        job('bad', 'failed', { note: 'the disk is full' }),
+      ]
+    );
+    expect(await screen.findByText(/frame 250 of 1000/)).toHaveTextContent(
+      'Upscaling, frame 250 of 1000 at 25.0 fps, 0:30 left'
+    );
+    expect(screen.getByRole('progressbar', { name: 'Progress of runs.mkv' })).toBeVisible();
+    expect(screen.getByText('Waiting: 2, about 2 h 10 min')).toBeVisible();
+    expect(names()).toEqual([
+      'runs.mkv',
+      'tv/Show: 2 waiting, 3 done, 1 failed',
+      'w1.mkv',
+      'w2.mkv',
+      'ok.mkv',
+      'bad.mkv',
+    ]);
+    expect(screen.getByText(/2.00 GB/)).toBeVisible();
+    expect(screen.getByText('the disk is full')).toBeVisible();
+    expect(document.title).toContain('2 waiting');
+  });
+
+  it('moves, tries again, pauses, and cancels a whole batch after asking', async () => {
+    answer('GET /batches', () => page([batch(2)]));
+    answer('POST /jobs/w1/move', () => job('w1', 'queued'));
+    answer('POST /jobs/bad/retry', () => refuse(409, 'the job is still being stopped'));
+    answer('PUT /queue', () => QUEUE);
+    answer('POST /batches/b/cancel', () => batch(0));
+    views(
+      [],
+      [job('w1', 'queued', { batch: { id: 'b', label: 'tv/Show' } })],
+      [job('bad', 'failed')]
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Move to top' }));
+    await press('Try again');
+    await press('Pause after this video');
+    await press('Cancel all of these');
+    expect(changes.map(([where]) => where)).not.toContain('POST /batches/b/cancel');
+    await press('Cancel them');
+    expect(changes).toEqual([
+      ['POST /jobs/w1/move', { to: 'top' }],
+      ['POST /jobs/bad/retry', undefined],
+      ['PUT /queue', { paused: true }],
+      ['POST /batches/b/cancel', undefined],
+    ]);
+  });
+
+  it('asks for a log only when it is opened', async () => {
+    answer('GET /jobs/ok', () => job('ok', 'done', { log: 'motion: ivtc' }));
+    views([], [], [job('ok')]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Show log' }));
+    expect(await screen.findByText('motion: ivtc')).toBeVisible();
+  });
+
+  it('says why nothing starts', async () => {
+    const held = { paused: true, hold: 'the queue is paused' };
+    views([], [job('w1', 'queued')], [], held);
+    expect(await screen.findByText(/the queue is paused/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Resume the queue' })).toBeVisible();
   });
 });

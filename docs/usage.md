@@ -90,6 +90,12 @@ Press `/` on **Videos**, **Judge** or **Queue** and type: every word must match,
 
 The app reads the media folders every hour, and at **Look for new videos**. The first time takes about ten minutes for 5,000 files; what has been read can be searched at once. A folder that is empty or cannot be read, such as a share that is away, keeps its videos in the index.
 
+### The queue
+
+The page shows what runs now with its speed and time left, what waits in its order, and what is finished. A waiting video can go to the top; a failed or cancelled one can be tried again with the settings it had, and starts from the beginning. Videos queued together can be cancelled together.
+
+**Pause after this video** lets the running file finish and starts no other, also after a restart. Blind rounds and the smoke test do not wait for the queue: they run before the next video. No video starts while less than 10 GB are free in the output folder.
+
 ### Plex
 
 Plex is optional. Without it the browser uses pictures beside the videos, or a still frame. Plex titles can be searched too, from the next hourly load of its library. For titles and artwork, set `PLEX_URL` and `PLEX_TOKEN` in `.env` and run `scripts/make_secrets.sh`, which moves the token to `secrets/plex_token`; then `docker compose up -d` and `docker compose restart api`.

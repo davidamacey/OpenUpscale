@@ -15,7 +15,7 @@ from app.repositories import state
 from app.services import library as service
 from app.services.plex_index import Art, SuffixIndex, split
 from app.worker import library, recover, upscale
-from conftest import job_body, make_video
+from conftest import job_body, make_video, queue_videos
 from sqlalchemy import select
 
 
@@ -123,8 +123,8 @@ def test_an_upscale_is_known_from_the_output_folder_and_from_the_queue(shows, fa
     index(client, context)
     assert found(client, upscaled=True) == ["movies/Big Film (2001)/Big Film (2001).mkv"]
 
-    job = client.post("/api/jobs", json=job_body("Show/one.mkv")).json()["jobs"][0]
-    upscale.run_job(context, UUID(job["id"]))
+    job = queue_videos(client)[0]
+    upscale.run_next(context)
     assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "done"
     assert "tv/Show/one.mkv" in found(client, upscaled=True)
     assert "tv/Show/one.mkv" not in found(client, upscaled=False)

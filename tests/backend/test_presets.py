@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from app.services import presets
-from conftest import job_body
+from conftest import job_body, queue_videos
 
 OWN = {"name": "My shows", "source_kind": "live-action", "height": 720}
 
@@ -14,9 +14,7 @@ def preset(client, preset_id: str) -> dict:
 
 
 def queue_one(client, **asked) -> dict:
-    answer = client.post("/api/jobs", json=job_body("Show/one.mkv", **asked))
-    assert answer.status_code == 200, answer.text
-    return answer.json()["jobs"][0]
+    return queue_videos(client, on_existing="keep_both", **asked)[0]
 
 
 def test_the_model_judged_best_goes_before_the_suggestion(client):

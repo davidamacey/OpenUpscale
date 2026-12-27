@@ -9,7 +9,7 @@ from functools import partial
 from fastapi import FastAPI
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api import errors, jobs, media, presets, rounds, session, system
+from app.api import errors, jobs, media, presets, queue, rounds, session, system
 from app.api.guard import Guard
 from app.config import Settings, load_settings
 from app.db import make_sessions
@@ -57,6 +57,6 @@ def create_app(
         hosts=settings.allowed_host_names(),
     )
     errors.install(app)
-    for module in (system, session, media, presets, rounds, jobs):
+    for module in (system, session, media, presets, rounds, jobs, queue):
         app.include_router(module.router, prefix="/api", responses=errors.RESPONSES)
     return app

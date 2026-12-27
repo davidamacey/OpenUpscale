@@ -15,7 +15,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from app.models import Job, MediaFile, OutputGrade, Preset, Profile, Round, TaskRun, utcnow
-from app.repositories import grades, jobs, library, presets, rounds, state
+from app.repositories import batches, grades, jobs, library, presets, rounds, state
 from sqlalchemy import Engine, create_engine, event, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -41,8 +41,9 @@ SELECT gen_random_uuid(), c.id, chr(65 + e), 'e' || e, 'done', e + 1, false
 FROM clips c, generate_series(0, 3) e;
 INSERT INTO output_grades (output_id, version, grade, flags, metrics)
 SELECT id, 'v1', 50, '[]', '{}' FROM outputs;
-INSERT INTO jobs (public_id, root, path, engine, height, motion, status, target, log)
-SELECT gen_random_uuid(), 'tv', n || '.mkv', 'span', 480, 'auto',
+INSERT INTO batches (public_id, label) SELECT gen_random_uuid(), 'tv' FROM generate_series(1, 5000);
+INSERT INTO jobs (public_id, batch_id, root, path, engine, height, motion, status, target, log)
+SELECT gen_random_uuid(), n % 5000 + 1, 'tv', n || '.mkv', 'span', 480, 'auto',
        CASE WHEN n % 2000 = 0 THEN 'queued' WHEN n % 2000 = 1 THEN 'running' ELSE 'done' END,
        'tv/' || n || '.mkv', ''
 FROM generate_series(1, 50000) n;
@@ -69,6 +70,7 @@ def searches(session: Session) -> list[tuple[Callable, tuple, dict]]:
     """The filters of the lists, which one call for each function would leave out."""
     file = session.scalars(select(MediaFile).limit(1)).one()
     after = (file.sort, file.id)
+    waits = session.scalars(select(Job.public_id).where(Job.status == "queued").limit(1)).one()
     every = {"q": "", "root": None, "resolution": None, "upscaled": None, "after": None}
     asked = [
         {"q": file.title.split()[1][:8]},
@@ -85,6 +87,11 @@ def searches(session: Session) -> list[tuple[Callable, tuple, dict]]:
         (jobs.page, (None, 26, "4711"), {}),
         (jobs.page, (None, 26, "", "running"), {}),
         (jobs.page, (None, 26, "mkv", "failed"), {}),
+        (jobs.page, (None, 26), {"view": "waiting"}),
+        (jobs.page, (waits, 26), {"view": "waiting"}),
+        (jobs.page, (None, 26), {"view": "now"}),
+        (jobs.page, (None, 26), {"view": "finished"}),
+        (jobs.set_progress, (waits,), {"log": "x", "fps": 1.0}),
         (rounds.page, (None, 26, "show 1234"), {}),
         (rounds.page, (None, 26, "nothing-like-it"), {}),
         (rounds.page, (None, 26, "", "rendering", "film"), {}),
@@ -108,11 +115,18 @@ def calls(session: Session) -> dict[Callable, tuple]:
         jobs.get: (job.public_id,),
         jobs.live_by_targets: ([f"tv/{n}.mkv" for n in range(1, 501)],),
         jobs.page: (job.public_id, 25),
-        jobs.claim: (stranger, now),
+        jobs.claim_next: ("gpu", now),
+        jobs.waiting: (),
+        jobs.waiting_by_recipe: (),
+        jobs.recent_times: (200,),
+        jobs.first_position: (),
         jobs.renew: (stranger, now),
-        jobs.set_log: (stranger, "x"),
-        jobs.requeue_stale: (old,),
-        jobs.queued_ids: (),
+        jobs.requeue_stale: ("gpu", old, old),
+        batches.get: (stranger,),
+        batches.page: (None, 26, True),
+        batches.counts: ([1, 2, 3],),
+        batches.cancel: (1, now),
+        state.preferences: (),
         rounds.get: (round_.public_id,),
         rounds.page: (round_.public_id, 25),
         rounds.key_of: (round_.public_id,),
@@ -168,13 +182,13 @@ def calls(session: Session) -> dict[Callable, tuple]:
 def every_query() -> set[Callable]:
     """Public functions, without those that only build a statement or add a row."""
     found = set()
-    for module in (grades, jobs, library, presets, rounds, state):
+    for module in (batches, grades, jobs, library, presets, rounds, state):
         for name, function in inspect.getmembers(module, inspect.isfunction):
             own = function.__module__ == module.__name__ and not name.startswith("_")
             if own and not name.endswith("_query") and not name.startswith("add"):
                 found.add(function)
-    # Take keyword arguments. The first is the same statement as claim_task, the second is in searches().
-    return found - {state.update_task, library.page}
+    # Take keyword arguments. The first is the same statement as claim_task, the others are in searches().
+    return found - {state.update_task, library.page, jobs.set_progress}
 
 
 def scans(node: dict) -> list[str]:
@@ -243,13 +257,40 @@ def test_two_first_saves_of_a_profile_at_once_both_succeed(engine: Engine) -> No
 
 
 @pytest.mark.db
+def test_workers_that_claim_at_once_never_take_the_same_job_nor_wait(engine: Engine) -> None:
+    sessions = sessionmaker(engine)
+    fields = {"root": "tv", "engine": "span", "height": 480, "motion": "auto", "status": "queued"}
+    with sessions.begin() as session:
+        session.add_all(Job(**fields, path=f"{n}", target=f"{n}", position=-n) for n in range(4))
+    ready, taken = threading.Barrier(4), []
+
+    def claim(name: str) -> None:
+        with sessions.begin() as session:
+            session.execute(select(1))
+            ready.wait(30)
+            taken.append(jobs.claim_next(session, name, utcnow()))
+            # Every row stays locked until all four have theirs.
+            ready.wait(30)
+
+    threads = [threading.Thread(target=claim, args=(f"gpu-{n}",)) for n in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(60)
+    assert len(set(taken) - {None}) == 4
+    with sessions() as session:
+        assert jobs.claim_next(session, "gpu", utcnow()) is None
+
+
+@pytest.mark.db
 def test_the_sweep_releases_stale_work_and_a_grade_is_stored_once(engine: Engine) -> None:
     now = utcnow()
     with engine.begin() as connection:
         connection.execute(text(SEED.replace("50000", "4000").replace("2000)", "501)")))
     with Session(engine) as session:
-        assert len(jobs.requeue_stale(session, now)) == 2
-        assert jobs.requeue_stale(session, now) == []
+        before = jobs.waiting(session)
+        jobs.requeue_stale(session, "gpu", now, now)
+        assert jobs.waiting(session) == before + 2
         graded = grades.requeue_stale(session, now)
         assert all(isinstance(key, UUID) for key in graded)
         assert len(graded) == 1

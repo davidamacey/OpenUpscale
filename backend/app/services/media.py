@@ -16,7 +16,7 @@ from app.services.errors import Invalid, NotFound
 
 # The same list as VIDEO_RE in openupscale.sh.
 VIDEO_RE = re.compile(r"\.(avi|mkv|mp4|m4v|mov|mpg|mpeg|ts|wmv)$", re.IGNORECASE)
-MAX_FOLDER_JOBS = 500
+MAX_FOLDER_JOBS = 2000
 
 
 def roots(settings: Settings) -> list[str]:

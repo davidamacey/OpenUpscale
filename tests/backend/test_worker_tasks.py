@@ -59,7 +59,7 @@ WORK = {
     "render_round": (GPU_QUEUE, "render", "render_round"),
     "grade_round": (GPU_QUEUE, "grade", "grade_round"),
     "make_originals": (GPU_QUEUE, "originals", "make_originals"),
-    "upscale_job": (GPU_QUEUE, "upscale", "run_job"),
+    "next_job": (GPU_QUEUE, "upscale", "run_next"),
     "smoke": (GPU_QUEUE, "maintenance", "smoke"),
     "download": (DOWNLOAD_QUEUE, "maintenance", "download"),
     "index_library": (DOWNLOAD_QUEUE, "library", "index"),
@@ -71,7 +71,7 @@ def test_a_task_reaches_its_queue_and_runs_its_own_work(tasks, context, monkeypa
     queue, module, function = WORK[name]
     ran = []
     monkeypatch.setattr(getattr(tasks, module), function, lambda *args: ran.append(args))
-    ids = [uuid4()] if name.endswith(("round", "originals", "job")) else []
+    ids = [uuid4()] if name.endswith(("round", "originals")) else []
     getattr(CeleryDispatcher(tasks.app), name)(*ids)
     ((task, *arguments),) = received(tasks.app, queue)
     assert arguments == [str(i) for i in ids]
@@ -103,7 +103,7 @@ def test_a_grade_is_sent_after_a_render_that_failed(tasks, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("role", "beats", "expected"), [("gpu", 1, ["openupscale.upscale_job"]), ("download", 0, [])]
+    ("role", "beats", "expected"), [("gpu", 1, ["openupscale.next_job"]), ("download", 0, [])]
 )
 def test_only_the_gpu_worker_picks_up_jobs_at_start(
     tasks, client, monkeypatch, role, beats, expected

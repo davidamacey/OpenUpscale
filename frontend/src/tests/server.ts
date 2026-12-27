@@ -10,6 +10,7 @@ import type {
   OutputSettings,
   Page,
   Preset,
+  Queue,
   Round,
 } from '#lib/api/types.js';
 
@@ -87,6 +88,7 @@ export const OPTIONS: Options = {
   on_existing: choices('skip', 'keep_both'),
   resolutions: choices('sd', 'hd', 'uhd'),
   round_statuses: choices('rendering', 'ready', 'scored', 'failed', 'cancelled'),
+  job_stages: choices('preparing', 'repairing', 'upscaling', 'writing'),
   job_statuses: choices('queued', 'running', 'done', 'failed', 'cancelled'),
 };
 export const WRITTEN: OutputSettings = {
@@ -142,6 +144,8 @@ export function resetServer(): void {
     'GET /results/agreement': () => [],
     'GET /rounds': () => page([]),
     'GET /jobs': () => page([]),
+    'GET /queue': () => QUEUE,
+    'GET /batches': () => page([]),
   };
 }
 
@@ -213,17 +217,35 @@ export function scoredRound(): Round {
   return round;
 }
 
-export const job = (id: string, status: Job['status'] = 'done'): Job => ({
+export const QUEUE: Queue = {
+  paused: false,
+  hold: null,
+  waiting: 0,
+  waiting_s: null,
+  free_disk_gb: 500,
+};
+
+export const job = (
+  id: string,
+  status: Job['status'] = 'done',
+  changed: Partial<Job> = {}
+): Job => ({
   id,
   source: `${id}.mkv`,
+  batch: null,
   preset: 'Film',
   engine: 'span',
   height: 1080,
   motion: 'auto',
   status,
   output_settings: WRITTEN,
+  progress: null,
   note: null,
   output: null,
+  output_bytes: null,
   log: '',
   created_at: '2026-12-26T10:00:00Z',
+  started_at: null,
+  finished_at: null,
+  ...changed,
 });

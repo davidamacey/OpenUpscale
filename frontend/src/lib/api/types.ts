@@ -13,7 +13,7 @@ type Sent<T> = T extends (infer Item)[]
     ? { [Key in keyof T]-?: Sent<Exclude<T[Key], undefined>> }
     : T;
 
-export type Page<T> = Omit<Sent<Schemas['Page_Job_']>, 'items'> & { items: T[] };
+export type Page<T> = Omit<Sent<Schemas['Page_JobSummary_']>, 'items'> & { items: T[] };
 
 export type Session = Sent<Schemas['Session']>;
 export type System = Sent<Schemas['System']>;
@@ -35,7 +35,10 @@ export type Agreement = Sent<Schemas['Agreement']>;
 export type Preset = Sent<Schemas['Preset']>;
 export type Profile = Sent<Schemas['Profile']>;
 export type Job = Sent<Schemas['Job']>;
-export type QueuedJobs = Sent<Schemas['QueuedJobs']>;
+export type JobSummary = Sent<Schemas['JobSummary']>;
+export type Batch = Sent<Schemas['Batch']>;
+export type Queue = Sent<Schemas['Queue']>;
+export type QueuedBatch = Sent<Schemas['QueuedBatch']>;
 
 export type ClipRequest = Schemas['ClipRequest'];
 export type RoundRequest = Schemas['RoundRequest'];

@@ -44,9 +44,15 @@ export const api = {
   profiles: () => get<T.Profile[]>('/profiles'),
   setProfile: (kind: T.SourceKind, body: T.ProfileRequest) =>
     put<T.Profile>(`/profiles/${id(kind)}`, body),
-  createJobs: (body: T.JobRequest) => post<T.QueuedJobs>('/jobs', body),
+  createJobs: (body: T.JobRequest) => post<T.QueuedBatch>('/jobs', body),
   jobs: (cursor: string | null, filters?: object) =>
-    get<T.Page<T.Job>>('/jobs', { ...filters, cursor, limit: 25 }),
+    get<T.Page<T.JobSummary>>('/jobs', { ...filters, cursor, limit: 25 }),
   job: (jobId: string) => get<T.Job>(`/jobs/${id(jobId)}`),
   cancelJob: (jobId: string) => post<T.Job>(`/jobs/${id(jobId)}/cancel`),
+  retryJob: (jobId: string) => post<T.Job>(`/jobs/${id(jobId)}/retry`),
+  moveJobToTop: (jobId: string) => post<T.Job>(`/jobs/${id(jobId)}/move`, { to: 'top' }),
+  queue: () => get<T.Queue>('/queue'),
+  pauseQueue: (paused: boolean) => put<T.Queue>('/queue', { paused }),
+  activeBatches: () => get<T.Page<T.Batch>>('/batches', { active: true, limit: 100 }),
+  cancelBatch: (batchId: string) => post<T.Batch>(`/batches/${id(batchId)}/cancel`),
 };

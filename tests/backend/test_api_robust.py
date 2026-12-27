@@ -201,7 +201,7 @@ def test_a_file_name_that_is_not_utf8_is_left_out_and_counted(client, settings):
     os.link(show / "one.mkv", os.fsencode(show) + b"/caf\xe9.mkv")
     answer = client.post("/api/jobs", json=job_body("Show"))
     assert answer.status_code == 200
-    assert (len(answer.json()["jobs"]), answer.json()["skipped"]) == (2, 1)
+    assert (answer.json()["batch"]["queued"], answer.json()["skipped"]) == (2, 1)
     (settings.media_dir / "tv/Odd").mkdir()
     os.link(show / "one.mkv", os.fsencode(settings.media_dir) + b"/tv/Odd/caf\xe9.mkv")
     refused = client.post("/api/jobs", json=job_body("Odd"))

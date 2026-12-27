@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Batches */
+        get: operations["list_batches_api_batches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{batch_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Batch */
+        post: operations["cancel_batch_api_batches__batch_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clips/{clip_id}/original": {
         parameters: {
             query?: never;
@@ -122,6 +156,40 @@ export interface paths {
         put?: never;
         /** Cancel Job */
         post: operations["cancel_job_api_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Job */
+        post: operations["move_job_api_jobs__job_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Job */
+        post: operations["retry_job_api_jobs__job_id__retry_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -331,6 +399,24 @@ export interface paths {
         get?: never;
         /** Put Profile */
         put: operations["put_profile_api_profiles__source_kind__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Queue State */
+        get: operations["queue_state_api_queue_get"];
+        /** Steer Queue */
+        put: operations["steer_queue_api_queue_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -606,6 +692,44 @@ export interface components {
              */
             value: "copy" | "aac";
         };
+        /**
+         * Batch
+         * @description How many of its jobs have each status.
+         */
+        Batch: {
+            /** Cancelled */
+            cancelled: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Queued */
+            queued: number;
+            /** Running */
+            running: number;
+        };
+        /** BatchName */
+        BatchName: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
         /** BitDepthChoice */
         BitDepthChoice: {
             /**
@@ -855,6 +979,8 @@ export interface components {
         };
         /** Job */
         Job: {
+            /** @description what it was queued with */
+            batch: components["schemas"]["BatchName"] | null;
             /**
              * Created At
              * Format: date-time
@@ -862,6 +988,8 @@ export interface components {
             created_at: string;
             /** Engine */
             engine: string;
+            /** Finished At */
+            finished_at: string | null;
             /**
              * Height
              * @enum {integer}
@@ -872,10 +1000,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Log
-             * @default
-             */
+            /** Log */
             log: string;
             /**
              * Motion
@@ -886,22 +1011,50 @@ export interface components {
              * Note
              * @description why it failed or was skipped, in one line
              */
-            note?: string | null;
+            note: string | null;
             /** Output */
-            output?: string | null;
+            output: string | null;
+            /** Output Bytes */
+            output_bytes: number | null;
             output_settings: components["schemas"]["OutputSettings"];
             /**
              * Preset
              * @description the name of the preset it was queued with
              */
             preset: string | null;
+            /** @description only while it runs */
+            progress: components["schemas"]["JobProgress"] | null;
             /** Source */
             source: string;
+            /** Started At */
+            started_at: string | null;
             /**
              * Status
              * @enum {string}
              */
             status: "queued" | "running" | "done" | "failed" | "cancelled";
+        };
+        /** JobProgress */
+        JobProgress: {
+            /** Fps */
+            fps: number | null;
+            /** Frames Done */
+            frames_done: number | null;
+            /**
+             * Frames Total
+             * @description null while it is not known
+             */
+            frames_total: number | null;
+            /**
+             * Left S
+             * @description null until the speed has settled
+             */
+            left_s: number | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "preparing" | "repairing" | "upscaling" | "writing";
         };
         /** JobRequest */
         JobRequest: {
@@ -923,6 +1076,33 @@ export interface components {
             preset_id: string;
             /** Root */
             root: string;
+        };
+        /** JobStageChoice */
+        JobStageChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "preparing" | "repairing" | "upscaling" | "writing";
         };
         /** JobStatusChoice */
         JobStatusChoice: {
@@ -950,6 +1130,61 @@ export interface components {
              * @enum {string}
              */
             value: "queued" | "running" | "done" | "failed" | "cancelled";
+        };
+        /** JobSummary */
+        JobSummary: {
+            /** @description what it was queued with */
+            batch: components["schemas"]["BatchName"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Engine */
+            engine: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Height
+             * @enum {integer}
+             */
+            height: 480 | 720 | 1080 | 2160;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Motion
+             * @enum {string}
+             */
+            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
+            /**
+             * Note
+             * @description why it failed or was skipped, in one line
+             */
+            note: string | null;
+            /** Output */
+            output: string | null;
+            /** Output Bytes */
+            output_bytes: number | null;
+            output_settings: components["schemas"]["OutputSettings"];
+            /**
+             * Preset
+             * @description the name of the preset it was queued with
+             */
+            preset: string | null;
+            /** @description only while it runs */
+            progress: components["schemas"]["JobProgress"] | null;
+            /** Source */
+            source: string;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed" | "cancelled";
         };
         /** MediaEntry */
         MediaEntry: {
@@ -1070,6 +1305,14 @@ export interface components {
              */
             value: "auto" | "progressive" | "ivtc" | "match" | "bob";
         };
+        /** MoveRequest */
+        MoveRequest: {
+            /**
+             * To
+             * @constant
+             */
+            to: "top";
+        };
         /** OnExistingChoice */
         OnExistingChoice: {
             /**
@@ -1112,6 +1355,8 @@ export interface components {
             containers: components["schemas"]["ContainerChoice"][];
             /** Heights */
             heights: components["schemas"]["HeightChoice"][];
+            /** Job Stages */
+            job_stages: components["schemas"]["JobStageChoice"][];
             /** Job Statuses */
             job_statuses: components["schemas"]["JobStatusChoice"][];
             /** Motions */
@@ -1218,10 +1463,17 @@ export interface components {
             motion?: ("auto" | "progressive" | "ivtc" | "match" | "bob") | null;
             output_settings?: components["schemas"]["OutputSettings"] | null;
         };
-        /** Page[Job] */
-        Page_Job_: {
+        /** Page[Batch] */
+        Page_Batch_: {
             /** Items */
-            items: components["schemas"]["Job"][];
+            items: components["schemas"]["Batch"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[JobSummary] */
+        Page_JobSummary_: {
+            /** Items */
+            items: components["schemas"]["JobSummary"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -1400,18 +1652,53 @@ export interface components {
              */
             value: "smaller" | "balanced" | "best";
         };
+        /** Queue */
+        Queue: {
+            /**
+             * Free Disk Gb
+             * @description in the output folder
+             */
+            free_disk_gb: number;
+            /**
+             * Hold
+             * @description why no waiting job starts now
+             */
+            hold: string | null;
+            /** Paused */
+            paused: boolean;
+            /** Waiting */
+            waiting: number;
+            /**
+             * Waiting S
+             * @description for all that wait, about; null unless a job with the same model and height has finished for each
+             */
+            waiting_s: number | null;
+        };
+        /** QueueRequest */
+        QueueRequest: {
+            /**
+             * Paused
+             * @description the job that runs finishes; none starts. Rounds still run
+             */
+            paused: boolean;
+        };
         /**
-         * QueuedJobs
-         * @description One job per video. A video that was already queued or running has its earlier job here.
+         * QueuedBatch
+         * @description What became of a request for jobs.
          */
-        QueuedJobs: {
+        QueuedBatch: {
+            /**
+             * Already
+             * @description videos that were queued or running already
+             */
+            already: number;
+            /** @description null when no job was made */
+            batch: components["schemas"]["Batch"] | null;
             /**
              * Finished
              * @description videos left out because their finished file is there
              */
             finished: number;
-            /** Jobs */
-            jobs: components["schemas"]["Job"][];
             /**
              * Skipped
              * @description videos left out because their name is not valid UTF-8
@@ -1734,6 +2021,161 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_batches_api_batches_get: {
+        parameters: {
+            query?: {
+                /** @description only those with jobs waiting or running */
+                active?: boolean;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Batch_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancel_batch_api_batches__batch_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     original_video_api_clips__clip_id__original_get: {
         parameters: {
             query?: never;
@@ -2124,6 +2566,8 @@ export interface operations {
                 cursor?: string | null;
                 limit?: number;
                 status?: ("queued" | "running" | "done" | "failed" | "cancelled") | null;
+                /** @description waiting: in the order of the queue; the others newest first */
+                view?: ("now" | "waiting" | "finished") | null;
             };
             header?: never;
             path?: never;
@@ -2137,7 +2581,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_Job_"];
+                    "application/json": components["schemas"]["Page_JobSummary_"];
                 };
             };
             /** @description Bad Request */
@@ -2215,7 +2659,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QueuedJobs"];
+                    "application/json": components["schemas"]["QueuedBatch"];
                 };
             };
             /** @description Bad Request */
@@ -2351,6 +2795,162 @@ export interface operations {
         };
     };
     cancel_job_api_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    move_job_api_jobs__job_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retry_job_api_jobs__job_id__retry_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3525,6 +4125,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    queue_state_api_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queue"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    steer_queue_api_queue_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queue"];
                 };
             };
             /** @description Bad Request */

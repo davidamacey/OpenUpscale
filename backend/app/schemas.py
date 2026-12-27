@@ -26,6 +26,8 @@ OnExisting = Literal["skip", "keep_both"]
 TaskStatus = Literal["idle", "queued", "running", "done", "failed"]
 RoundStatus = Literal["rendering", "ready", "scored", "failed", "cancelled"]
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
+JobStage = Literal["preparing", "repairing", "upscaling", "writing"]
+JobView = Literal["now", "waiting", "finished"]
 GradeStatus = Literal["off", "queued", "running", "done", "failed"]
 GradeFlag = Literal["halo", "drift", "invented", "face", "lettering", "flicker"]
 GradeMetric = Literal[
@@ -128,6 +130,10 @@ class JobStatusChoice(Choice):
     value: JobStatus
 
 
+class JobStageChoice(Choice):
+    value: JobStage
+
+
 class Options(BaseModel):
     """Every fixed choice, in the order to show it."""
 
@@ -143,6 +149,7 @@ class Options(BaseModel):
     resolutions: list[ResolutionChoice]
     round_statuses: list[RoundStatusChoice]
     job_statuses: list[JobStatusChoice]
+    job_stages: list[JobStageChoice]
 
 
 class Page[T](BaseModel):
@@ -236,6 +243,15 @@ class RoundQuery(ListQuery):
 
 class JobQuery(ListQuery):
     status: JobStatus | None = None
+    view: JobView | None = Field(
+        default=None, description="waiting: in the order of the queue; the others newest first"
+    )
+
+
+class BatchQuery(BaseModel):
+    active: bool = Field(default=False, description="only those with jobs waiting or running")
+    limit: int = Field(default=25, ge=1, le=100)
+    cursor: UUID | None = None
 
 
 class MediaQuery(ListQuery):
@@ -463,24 +479,76 @@ class JobRequest(BaseModel):
     )
 
 
-class Job(BaseModel):
+class JobProgress(BaseModel):
+    stage: JobStage
+    frames_done: int | None
+    frames_total: int | None = Field(description="null while it is not known")
+    fps: float | None
+    left_s: int | None = Field(description="null until the speed has settled")
+
+
+class BatchName(BaseModel):
+    id: UUID
+    label: str
+
+
+class JobSummary(BaseModel):
     id: UUID
     source: str
+    batch: BatchName | None = Field(description="what it was queued with")
     preset: str | None = Field(description="the name of the preset it was queued with")
     engine: str
     height: Height
     motion: Motion
     status: JobStatus
     output_settings: OutputSettings
-    output: str | None = None
-    note: str | None = Field(default=None, description="why it failed or was skipped, in one line")
-    log: str = ""
+    progress: JobProgress | None = Field(description="only while it runs")
+    output: str | None
+    output_bytes: int | None
+    note: str | None = Field(description="why it failed or was skipped, in one line")
     created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
 
 
-class QueuedJobs(BaseModel):
-    """One job per video. A video that was already queued or running has its earlier job here."""
+class Job(JobSummary):
+    log: str
 
-    jobs: list[Job]
+
+class Batch(BatchName):
+    """How many of its jobs have each status."""
+
+    created_at: datetime
+    queued: int
+    running: int
+    done: int
+    failed: int
+    cancelled: int
+
+
+class QueuedBatch(BaseModel):
+    """What became of a request for jobs."""
+
+    batch: Batch | None = Field(description="null when no job was made")
+    already: int = Field(description="videos that were queued or running already")
     finished: int = Field(description="videos left out because their finished file is there")
     skipped: int = Field(description="videos left out because their name is not valid UTF-8")
+
+
+class MoveRequest(BaseModel):
+    to: Literal["top"]
+
+
+class Queue(BaseModel):
+    paused: bool
+    hold: str | None = Field(description="why no waiting job starts now")
+    waiting: int
+    waiting_s: int | None = Field(
+        description="for all that wait, about; null unless a job with the same model and height has "
+        "finished for each"
+    )
+    free_disk_gb: float = Field(description="in the output folder")
+
+
+class QueueRequest(BaseModel):
+    paused: bool = Field(description="the job that runs finishes; none starts. Rounds still run")

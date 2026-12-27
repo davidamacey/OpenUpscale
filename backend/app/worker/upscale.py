@@ -7,6 +7,8 @@ the job's row is locked, the same lock a cancel takes.
 from __future__ import annotations
 
 import shutil
+from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 from uuid import UUID
 
@@ -15,10 +17,11 @@ from sqlalchemy.orm import Session
 from app import schemas
 from app.models import Job, utcnow
 from app.repositories import jobs as repo
-from app.repositories import library
-from app.services import media
+from app.repositories import library, state
+from app.services import media, queue
 from app.services.errors import ServiceError
-from app.worker import process
+from app.services.options import GPU_WORKER
+from app.worker import heartbeat, process, progress
 from app.worker.context import Context
 from app.worker.lease import Lease, closed_on_error, stored, tried
 
@@ -61,15 +64,35 @@ def _close(
                 if final.exists():
                     row.note = SKIPPED
                 else:
+                    row.output_bytes = made.stat().st_size
                     made.replace(final)
                     published = True
-            row.status, row.heartbeat_at = status, None
+            row.status, row.heartbeat_at, row.finished_at = status, None, utcnow()
             if status == "done":
                 library.was_upscaled(session, row.root, row.path)
-        elif row.status == "cancelled" and published:
-            final.unlink(missing_ok=True)
+        elif row.status == "cancelled":
+            # Says that the job can be tried again.
+            row.heartbeat_at = None
+            if published:
+                row.output_bytes = None
+                final.unlink(missing_ok=True)
 
     stored(context, write)
+
+
+def _reporter(context: Context, job: Job) -> Callable[[str], None]:
+    """Stores what the script prints and how far it is, when that has changed."""
+    before = ""
+
+    def report(log: str) -> None:
+        nonlocal before
+        if log == before:
+            return
+        before = log
+        found = asdict(progress.read(log))
+        tried(context, lambda s: repo.set_progress(s, job.public_id, log=log, **found), None)
+
+    return report
 
 
 def _upscale(context: Context, job: Job, staging: Path) -> None:
@@ -93,9 +116,7 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
         timeout_s=JOB_TIMEOUT_S,
         env={"MODEL_STORE_DIR": str(settings.model_store_dir)},
         should_stop=lease.lost,
-        on_log=lambda log: tried(
-            context, lambda s: repo.set_log(s, job.public_id, log), otherwise=None
-        ),
+        on_log=_reporter(context, job),
     )  # fmt: skip
     made = staging / f"{Path(source).stem}.{job.height}p.{written.container}"
     if done.ok and made.is_file():
@@ -105,9 +126,25 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
         _close(context, job, "failed", done.log)
 
 
-def run_job(context: Context, job_id: UUID) -> None:
-    if not stored(context, lambda s: repo.claim(s, job_id, utcnow())):
-        return
+def _claim(context: Context) -> UUID | None:
+    """The next job, unless something keeps the queue or goes before it."""
+
+    def ready(session: Session) -> bool:
+        return not queue.goes_first(session) and queue.hold(session, context.settings) is None
+
+    if stored(context, lambda s: state.preferences(s).min_free_gpu_mb):
+        # The last report may still count the job that has just ended.
+        heartbeat.beat(context)
+    if not stored(context, ready):
+        return None
+    return stored(context, lambda s: repo.claim_next(s, GPU_WORKER, utcnow()))
+
+
+def run_next(context: Context) -> bool:
+    """Run the first job of the queue. False when none was started."""
+    job_id = _claim(context)
+    if job_id is None:
+        return False
     job = stored(context, lambda s: repo.get(s, job_id))
     staging = context.settings.output_dir / ".staging" / str(job_id)
     try:
@@ -118,3 +155,4 @@ def run_job(context: Context, job_id: UUID) -> None:
                 _close(context, job, "failed", str(error))
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+    return True

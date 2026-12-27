@@ -9,13 +9,12 @@ from pathlib import Path
 from uuid import UUID
 
 from app.worker import lease, process, upscale
-from conftest import job_body
+from conftest import job_body, queue_videos
 
 
 def submit(client, path: str = "Show/one.mkv", **choices) -> dict:
-    answer = client.post("/api/jobs", json=job_body(path, **choices))
-    assert answer.status_code == 200, answer.text
-    return answer.json()["jobs"][0]
+    (job,) = queue_videos(client, path, **choices)
+    return job
 
 
 def published(context) -> list[Path]:
@@ -33,7 +32,7 @@ def alive(pid: int) -> bool:
 def test_finished_job_is_published(client, fake):
     context, _ = fake
     job = submit(client)
-    upscale.run_job(context, UUID(job["id"]))
+    upscale.run_next(context)
     done = client.get(f"/api/jobs/{job['id']}").json()
     assert done["status"] == "done", done["log"]
     assert done["output"] == "tv/Show/one.1080p.lanczos.mkv"
@@ -44,7 +43,7 @@ def test_failed_job_publishes_nothing(client, fake):
     context, repo = fake
     (repo / "fail").touch()
     job = submit(client)
-    upscale.run_job(context, UUID(job["id"]))
+    upscale.run_next(context)
     assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "failed"
     assert published(context) == []
 
@@ -55,7 +54,7 @@ def test_cancelling_a_running_job_stops_it_and_publishes_nothing(client, fake, m
     monkeypatch.setattr(process, "KILL_GRACE_S", 2)
     (repo / "hang").touch()
     job = submit(client)
-    worker = threading.Thread(target=upscale.run_job, args=(context, UUID(job["id"])))
+    worker = threading.Thread(target=upscale.run_next, args=(context,))
     worker.start()
     deadline = time.monotonic() + 20
     while not (repo / "child").exists() or not (repo / "child").read_text().strip():
@@ -82,7 +81,7 @@ def test_cancel_after_the_engine_finished_still_publishes_nothing(client, fake, 
         return done
 
     monkeypatch.setattr(process, "run", run_then_cancel)
-    upscale.run_job(context, UUID(job["id"]))
+    upscale.run_next(context)
     assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "cancelled"
     assert published(context) == []
 
@@ -91,7 +90,7 @@ def test_a_cancelled_queued_job_never_runs(client, fake):
     context, _ = fake
     job = submit(client)
     client.post(f"/api/jobs/{job['id']}/cancel")
-    upscale.run_job(context, UUID(job["id"]))
+    upscale.run_next(context)
     assert published(context) == []
     assert client.post(f"/api/jobs/{job['id']}/cancel").status_code == 200
 
@@ -99,15 +98,17 @@ def test_a_cancelled_queued_job_never_runs(client, fake):
 def test_the_same_video_is_not_queued_twice_and_stems_do_not_collide(client, queue, settings):
     show = settings.media_dir / "tv/Show"
     os.link(show / "one.mkv", show / "one.mp4")
-    first = submit(client)
-    assert submit(client)["id"] == first["id"]
-    assert len(queue.sent) == 1
-    both = client.post("/api/jobs", json=job_body("Show"))
-    assert len({job["id"] for job in both.json()["jobs"]}) == 3
+    submit(client)
+    queue.empty = False
+    again = client.post("/api/jobs", json=job_body("Show/one.mkv")).json()
+    assert (again["batch"], again["already"]) == (None, 1)
+    assert queue.sent == [("next_job",)]
+    assert len(queue_videos(client, "Show")) == 2
+    every = client.get("/api/jobs").json()["items"]
     with client.app.state.sessions() as session:
         from app.repositories import jobs as repo
 
-        targets = {repo.get(session, UUID(job["id"])).target for job in both.json()["jobs"]}
+        targets = {repo.get(session, UUID(job["id"])).target for job in every}
     assert "tv/Show/one.mkv.1080p.lanczos.mkv" in targets
     assert "tv/Show/one.mp4.1080p.lanczos.mkv" in targets
     assert "tv/Show/two.1080p.lanczos.mkv" in targets
@@ -116,10 +117,10 @@ def test_the_same_video_is_not_queued_twice_and_stems_do_not_collide(client, que
 def test_another_motion_setting_is_another_file(client, fake):
     context, _ = fake
     first = submit(client)
-    upscale.run_job(context, UUID(first["id"]))
+    upscale.run_next(context)
     second = submit(client, motion="bob")
     assert (second["id"] != first["id"], second["motion"]) == (True, "bob")
-    upscale.run_job(context, UUID(second["id"]))
+    upscale.run_next(context)
     done = client.get(f"/api/jobs/{second['id']}").json()
     assert (done["status"], done["output"]) == ("done", "tv/Show/one.1080p.lanczos.bob.mkv")
     assert "skip" not in done["log"]

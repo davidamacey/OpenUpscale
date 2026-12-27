@@ -8,11 +8,16 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
-from app.models import Profile, Round, TaskRun, WorkerState
+from app.models import Preferences, Profile, Round, TaskRun, WorkerState
 
 
 def ping(session: Session) -> None:
     session.execute(select(1))
+
+
+def preferences(session: Session, *, lock: bool = False) -> Preferences:
+    """The one row, which the migration made. Index: pk_preferences."""
+    return session.get_one(Preferences, 1, with_for_update=lock or None)
 
 
 def profiles(session: Session) -> list:

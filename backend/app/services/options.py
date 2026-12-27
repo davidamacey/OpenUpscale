@@ -63,6 +63,12 @@ RESOLUTIONS = {
     "hd": ("HD (up to 1080p)", ""),
     "uhd": ("Above 1080p", ""),
 }
+JOB_STAGES = {
+    "preparing": ("Looking at the video", ""),
+    "repairing": ("Repairing motion", ""),
+    "upscaling": ("Upscaling", ""),
+    "writing": ("Writing the file", ""),
+}
 DEFAULTS = schemas.OutputSettings()
 
 
@@ -124,4 +130,5 @@ def listing(session: Session) -> schemas.Options:
         resolutions=_choices(schemas.ResolutionChoice, RESOLUTIONS),
         round_statuses=_statuses(schemas.RoundStatusChoice, get_args(schemas.RoundStatus)),
         job_statuses=_statuses(schemas.JobStatusChoice, get_args(schemas.JobStatus)),
+        job_stages=_choices(schemas.JobStageChoice, JOB_STAGES),
     )

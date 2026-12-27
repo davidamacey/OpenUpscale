@@ -39,6 +39,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
   AAC sound; on the Videos page and as `--codec`, `--quality`, `--bits`, `--container` and `--audio`. The worker tries
   its encoders and only offers what works. HDR sources, and picture subtitles in MP4, are refused before the model
   runs. A finished file is skipped or kept beside the new one, never replaced.
+- The queue can be steered: move a video to the top, try again, cancel a folder at once, pause after the running file.
+  It shows progress, speed, time left and the size of each result, and waits while the output disk is nearly full. A
+  folder may hold 2,000 videos. Blind rounds go before the next video instead of behind all of them.
 - Presets: say what a video is and press Queue. Each uses the model judged best for its kind of source, or until then
   one that is labelled a suggestion; save your own. Queued work keeps the settings it was queued with.
 - Fixed: the model chosen on Judge was never used by the queue.
