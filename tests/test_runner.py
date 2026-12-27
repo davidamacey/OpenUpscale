@@ -1,10 +1,13 @@
 """The model runner and how openupscale.sh calls it. Needs ffmpeg and PyAV; no GPU, Docker or torch."""
 
 import itertools
+import json
 import os
 import subprocess
 import sys
 import time
+from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 
 import av
@@ -16,20 +19,22 @@ RUNNER = ROOT / "runner" / "upscale_frames.py"
 
 sys.path.insert(0, str(RUNNER.parent))
 import upscale_frames as runner
+from checks import check_brightness
+from encode import Encoder, VideoFile, encoders
+from job import Job, Source
+from on_cpu import CpuPicture, OnCpu
 
-# Stands in for docker: answers "image inspect" and runs the real runner here with no model.
+from weights import fuse_span
+
+# Stands in for docker: answers "image inspect" and runs the real runner here with the plain resize.
 FAKE_DOCKER = f"""#!/usr/bin/env bash
 [[ $1 == image ]] && exit 0
-while (($#)); do
-    case $1 in
-        -v) work=${{2%:/work}} ;;
-        --input) in=$work${{2#/work}} ;;
-        --output) out=$work${{2#/work}} ;;
-        --matrix) matrix=$2 ;;
-    esac
+while [[ $1 != --engine ]]; do
+    [[ $1 == -v && $2 == *:/work ]] && work=${{2%:/work}}
     shift
 done
-exec {sys.executable} {RUNNER} --engine copy --input "$in" --output "$out" --matrix "$matrix"
+shift 2
+exec {sys.executable} {RUNNER} --engine lanczos "${{@/#\\/work/$work}}"
 """
 
 
@@ -53,7 +58,8 @@ def upscale(tmp_path: Path, source: Path) -> Path:
     bin_dir.mkdir(exist_ok=True)
     (bin_dir / "docker").write_text(FAKE_DOCKER)
     (bin_dir / "docker").chmod(0o755)
-    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "OPENUPSCALE_ENCODER": "x265"}
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "OPENUPSCALE_ENCODER": "x265",
+           "OPENUPSCALE_RUNNER": "docker"}  # fmt: skip
     command = [ROOT / "openupscale.sh", "upscale", source, "-o", tmp_path / "out", "--height", "480",
                "--model", "span", "--motion", "progressive"]  # fmt: skip
     result = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
@@ -61,8 +67,10 @@ def upscale(tmp_path: Path, source: Path) -> Path:
     return tmp_path / "out" / f"{source.stem}.480p.mkv"
 
 
-def run_copy(source: Path, target: Path, **options: object) -> dict:
-    return runner.upscale(runner.Job(source, target, "copy", ROOT, **options))
+def run_plain(source: Path, target: Path, **options: object) -> dict:
+    """The plain resize on the CPU, to the source's own size unless told otherwise."""
+    job = Job(source, target, "lanczos", **{"width": 320, "height": 240, "nvenc": False, **options})
+    return runner.upscale(OnCpu(job))
 
 
 def source_clip(path: Path, *extra: object) -> Path:
@@ -76,7 +84,7 @@ def test_runner_keeps_uneven_frame_times(tmp_path: Path) -> None:
     source = source_clip(tmp_path / "vfr.mkv", "-vf", "select=mod(n\\,3)", "-fps_mode", "vfr",
                          "-c:v", "ffv1")  # fmt: skip
     target = tmp_path / "out.mkv"
-    report = run_copy(source, target)
+    report = run_plain(source, target)
     times = probe(source, "frame=pts_time")
     assert report["frames"] == len(times)
     assert probe(target, "frame=pts_time") == times
@@ -86,7 +94,7 @@ def test_avi_with_b_frames_plays_in_order(tmp_path: Path) -> None:
     # AVI stores no display times, so the decoder guesses them and swaps neighbours around B-frames.
     source = source_clip(tmp_path / "b.avi", "-c:v", "libx264", "-bf", "2")
     target = tmp_path / "out.mkv"
-    report = run_copy(source, target)
+    report = run_plain(source, target)
     times = [float(t) for t in probe(target, "frame=pts_time")]
     assert len(times) == report["frames"] > 20
     gaps = [b - a for a, b in itertools.pairwise(times)]
@@ -96,48 +104,76 @@ def test_avi_with_b_frames_plays_in_order(tmp_path: Path) -> None:
 def test_lossless_keeps_the_exact_pictures(tmp_path: Path) -> None:
     source = source_clip(tmp_path / "a.mkv", "-pix_fmt", "yuv420p", "-c:v", "ffv1")
     target = tmp_path / "out.mkv"
-    run_copy(source, target, lossless=True)
-    assert probe(target, "stream=codec_name,pix_fmt") == ["ffv1", "yuv420p"]
-    # What the runner should do to each picture, done here directly: to RGB and back.
-    expected = []
-    with av.open(str(source)) as reader:
-        for frame in reader.decode(video=0):
-            rgb = frame.reformat(format="rgb24", src_colorspace="itu601").to_ndarray()
-            back = av.VideoFrame.from_ndarray(rgb, format="rgb24")
-            expected.append(back.reformat(format="yuv420p", dst_colorspace="itu601").to_ndarray())
-    with av.open(str(target)) as reader:
-        written = [frame.to_ndarray() for frame in reader.decode(video=0)]
-    assert len(written) == 25
-    np.testing.assert_array_equal(written, expected)
+    # Same size and same matrix: nothing may change.
+    report = run_plain(source, target, lossless=True, matrix="bt709")
+    assert report["route"] == {"decode": "cpu", "model": "swscale-lanczos", "encode": "ffv1"}
+    pictures = []
+    for path in (source, target):
+        with av.open(str(path)) as reader:
+            pictures.append([frame.to_ndarray() for frame in reader.decode(video=0)])
+    assert len(pictures[1]) == 25
+    np.testing.assert_array_equal(*pictures)
 
 
-def test_batches_give_the_same_file_and_keep_the_last_frames(tmp_path: Path, monkeypatch) -> None:
-    sizes = []
-
-    class Recorder(runner.Copy):
-        def __call__(self, rgb, lap):
-            sizes.append(len(rgb))
-            return super().__call__(rgb, lap)
-
-    monkeypatch.setattr(runner, "make_engine", lambda *_: Recorder())
+def test_an_encoder_that_fails_is_replaced_and_named(tmp_path: Path) -> None:
     source = source_clip(tmp_path / "a.mkv", "-c:v", "ffv1")
-    one, four = tmp_path / "one.mkv", tmp_path / "four.mkv"
-    run_copy(source, one, lossless=True)
-    run_copy(source, four, lossless=True, batch=4)
-    assert sizes == [1] * 25 + [4] * 6 + [1]
-    assert packets(four) == packets(one)
+    job = Job(source, tmp_path / "out.mkv", "lanczos", width=320, height=240)
+    broken = Encoder("broken", "libx265", "yuv420p", {"preset": "no such preset"})
+    with av.open(str(source)) as reader:
+        frames = list(reader.decode(video=0))
+        about = Source(Fraction(25), reader.streams.video[0].time_base, None)
+    output = VideoFile(job, about, [broken, *encoders(replace(job, nvenc=False), on_card=False)])
+    for frame in frames:
+        output.write(CpuPicture(frame), frame.pts)
+    output.finish()
+    output.close()
+    assert output.used
+    assert output.used.name == "x265"
+    assert output.reasons[0].startswith("broken: ")
+    assert probe(job.target, "stream=codec_name") == ["hevc"]
+    assert len(packets(job.target)) == 25 + 1  # and the empty one that ends a stream
+
+
+def test_the_card_is_tried_before_the_cpu() -> None:
+    job = Job(Path("a"), Path("b"), "span", width=2, height=2)
+    names = [encoder.name for encoder in encoders(job, on_card=True)]
+    assert names == ["nvenc-gpu", "nvenc-cpu", "x265"]
+    assert [e.name for e in encoders(replace(job, nvenc=False), on_card=True)] == ["x265"]
+    assert [e.name for e in encoders(replace(job, codec="av1"), on_card=True)] == ["svtav1"]
+    deep = [e.pixel_format for e in encoders(replace(job, bits=10), on_card=True)]
+    assert deep == ["cuda", "p010le", "yuv420p10le"]
+
+
+def test_several_files_with_one_start(tmp_path: Path) -> None:
+    good = [source_clip(tmp_path / f"{n}.mkv", "-c:v", "ffv1") for n in range(2)]
+    broken = tmp_path / "broken.mkv"
+    broken.write_text("not a video")
+    sources = [good[0], broken, good[1]]
+    rows = [{"input": str(source), "output": f"{source}.out.mkv", "width": 640, "height": 480,
+             "matrix": "bt601"} for source in sources]  # fmt: skip
+    listed = tmp_path / "jobs"
+    listed.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    command = [sys.executable, RUNNER, "--engine", "lanczos", "--encoder", "x265", "--jobs", listed]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    reports = [json.loads(line) for line in result.stdout.splitlines()]
+    assert [report["input"] for report in reports] == ["0.mkv", "1.mkv"]
+    assert result.returncode == 1
+    assert "broken.mkv" in result.stderr
+    assert not Path(rows[1]["output"]).exists()
+    for row in (rows[0], rows[2]):
+        assert probe(Path(row["output"]), "stream=width,height") == ["640", "480"]
 
 
 def test_stage_times_add_up_to_the_whole_run(tmp_path: Path) -> None:
     source = source_clip(tmp_path / "a.mkv", "-vf", "loop=3:25", "-c:v", "ffv1")
     began = time.perf_counter()
-    report = run_copy(source, tmp_path / "out.mkv")
+    report = run_plain(source, tmp_path / "out.mkv")
     elapsed = time.perf_counter() - began
     assert report["frames"] == 100
     # The first 50 frames are warm-up.
     assert report["timed_frames"] == 50
-    assert {"decode", "colour_in"} < set(report["read"])
-    assert {"colour_out", "encode"} < set(report["write"])
+    assert "decode" in report["read"]
+    assert {"resize", "encode"} < set(report["write"])
     assert sum(report["write"].values()) == pytest.approx(report["wall_seconds"], rel=0.05)
     assert 0 < report["wall_seconds"] < elapsed
 
@@ -165,7 +201,7 @@ class Conv3XC(Module):
 def test_span_weights_are_fused_once_and_other_layers_are_left() -> None:
     block, relu, other = Conv3XC(has_relu=False), Conv3XC(has_relu=True), Module()
     model = Module(inner=Module(block=block, relu=relu), other=other)
-    assert runner.fuse_span(model) == 1
+    assert fuse_span(model) == 1
     assert block.updates == 1
     assert model.inner.block is block.eval_conv
     assert model.inner.relu is relu
@@ -173,15 +209,10 @@ def test_span_weights_are_fused_once_and_other_layers_are_left() -> None:
 
 
 @pytest.mark.parametrize("shift", [120.0, float("nan")])
-def test_black_output_is_refused(tmp_path: Path, monkeypatch, shift: float) -> None:
-    class Broken:
-        def __call__(self, rgb, lap):
-            return runner.Upscaled(np.zeros_like(rgb), np.full(len(rgb), shift))
-
-    source = source_clip(tmp_path / "a.mkv", "-c:v", "ffv1")
-    monkeypatch.setattr(runner, "make_engine", lambda *_: Broken())
-    with pytest.raises(RuntimeError, match="frame 0: .* engine output is wrong"):
-        run_copy(source, tmp_path / "out.mkv")
+def test_black_output_is_refused(shift: float) -> None:
+    check_brightness(3.0, 0)
+    with pytest.raises(RuntimeError, match="frame 7: .* engine output is wrong"):
+        check_brightness(shift, 7)
 
 
 def test_new_engine_goes_through_the_whole_script(tmp_path: Path) -> None:
@@ -213,9 +244,9 @@ def test_local_mode_runs_the_runner_without_docker(tmp_path: Path) -> None:
     source = source_clip(tmp_path / "in" / "a.mkv", "-c:v", "mpeg4")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    # python3 on PATH: the real runner, with the model swapped for the copy engine.
+    # python3 on PATH: the real runner, with the model swapped for the plain resize.
     (bin_dir / "python3").write_text(
-        f'#!/usr/bin/env bash\nexec {sys.executable} "${{@/#span/copy}}"\n'
+        f'#!/usr/bin/env bash\nexec {sys.executable} "${{@/#span/lanczos}}"\n'
     )
     (bin_dir / "docker").write_text("#!/usr/bin/env bash\nexit 99\n")
     for tool in ("python3", "docker"):
@@ -227,3 +258,14 @@ def test_local_mode_runs_the_runner_without_docker(tmp_path: Path) -> None:
     result = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     assert probe(tmp_path / "out" / "a.480p.mkv", "stream=width,height") == ["640", "480"]
+
+
+def test_sound_stays_in_step_with_a_picture_that_starts_late(tmp_path: Path) -> None:
+    late = tmp_path / "in" / "late.mkv"
+    late.parent.mkdir()
+    ffmpeg("-f", "lavfi", "-i", "sine=duration=2", "-itsoffset", "0.6", "-f", "lavfi", "-i",
+           "testsrc=size=320x240:rate=25:duration=1", "-map", "1:v", "-map", "0:a", "-c:v", "mpeg4",
+           "-c:a", "flac", late)  # fmt: skip
+    out = upscale(tmp_path, late)
+    starts = [float(probe(out, "stream=start_time", stream)[0]) for stream in ("v:0", "a:0")]
+    assert starts[0] - starts[1] == pytest.approx(0.6, abs=0.05)

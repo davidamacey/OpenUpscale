@@ -27,10 +27,10 @@ def run(*args: object) -> subprocess.CompletedProcess[str]:
 @pytest.mark.parametrize(
     ("size", "sar", "expected"),
     [
-        ("640x480", "1/1", "1440x1080, model realesr-animevideov3 2x"),
+        ("640x480", "1/1", "1440x1080, model anime"),
         ("720x480", "8/9", "1440x1080"),
-        ("496x368", "1/1", "1456x1080, model realesr-animevideov3 3x"),
-        ("1280x720", "1/1", "1920x1080, model realesr-animevideov3 2x"),
+        ("496x368", "1/1", "1456x1080"),
+        ("1280x720", "1/1", "1920x1080"),
     ],
 )
 def test_plan_keeps_picture_shape(tmp_path: Path, size: str, sar: str, expected: str) -> None:

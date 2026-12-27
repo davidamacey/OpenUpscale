@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `scripts/bench.py`: every engine end to end on one video, with speed, stages, card use and a picture check.
+- TensorRT engines for the Real-ESRGAN and SPAN models, built on first use and used only while their pictures match
+  the model in full precision; PyTorch takes over otherwise, and the report says why.
+- The picture stays on the graphics card from colour conversion to NVENC and is encoded once. Colours are 1.2 of 255
+  brighter than before, which is the correct value: do not compare with older blind rounds.
+- Removed: the video2x engine and `--no-runner`. `realesr-animevideov3` and `realesrgan-plus` now mean `anime` and
+  `x4plus`; the default model is `anime`.
+- Fixed: sound out of step when a file's picture starts later than its sound.
 - Hooks for JSON, Dockerfiles and the web app's types, and migration tests on a throwaway PostgreSQL 18.
 - One command installs the command line or the web app, finding media folders and stating download sizes;
   `openupscale.sh doctor` checks the machine; help per command and plainer errors.
@@ -31,7 +39,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Search and filters for videos (title, show, `S07E03`, path, type, resolution, has an upscale), rounds and the queue,
   kept in the address; `/` goes to the search. The downloader indexes the media folders every hour, with or without
   Plex, and now needs them and the output folder mounted read-only (`docker-compose.yml`).
-- Model runner for SPAN, Real-ESRGAN and NVIDIA VSR, a checksummed model manifest and an image build script.
+- Model runner for SPAN, Real-ESRGAN (now also `x4plus`) and NVIDIA VSR, a checksummed model manifest and an image
+  build script.
 - Security: the API image is Alpine based, and the worker image drops its C headers, `pip` and `uv` and updates its packages.
 - Fixed: rotated video, MP4 subtitles, DVD LPCM audio, SD to HD colour, and short output being published.
 - Fixed: a failed or interrupted run no longer publishes a cut-off file; `gpu_smoke.sh` can now pass.

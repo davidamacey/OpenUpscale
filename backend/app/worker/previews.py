@@ -113,7 +113,7 @@ def _version(
     return {
         "size_bytes": made.file.stat().st_size,
         "seconds_taken": taken,
-        "fps": progress.read(made.log).fps,
+        "fps": progress.measured_fps(made.log),
     }
 
 

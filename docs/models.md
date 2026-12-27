@@ -4,16 +4,16 @@
 
 | What | Where | Made for | Wired into `openupscale.sh` |
 | --- | --- | --- | --- |
-| `realesr-animevideov3` (2x, 3x, 4x) | video2x 6.4.0 image | animation, fast | yes (default) |
-| `realesrgan-plus` (4x) | video2x image | general pictures, very slow | yes |
+| `realesr-animevideov3.pth` (4x) | model store | animation, fast | yes, `anime` (default) |
+| `RealESRGAN_x4plus.pth` (4x) | model store | general pictures, very slow | yes, `x4plus` |
 | `realesrgan-plus-anime` (4x) | video2x image | anime stills | no |
 | Real-CUGAN (2x to 4x, several denoise levels) | video2x image | anime | no |
 | Anime4K shaders | video2x image | anime, very fast | no |
 | RIFE | video2x image | frame interpolation, not upscaling | no, and not wanted |
-| `RealESRGAN_x4plus.pth` | `weights/` | general, PyTorch | no (used by `legacy/`) |
 | LTX 2.3 / 2.5 latent upscalers | NAS model store | LTX's internal latents | no: a file would need encoding into latents first; untested |
 
-Docker images: `ghcr.io/k4yt3x/video2x:6.4.0` is the only upscaling image. A generic PyTorch CUDA image and
+Docker images: `openupscale-runner` runs every engine (`scripts/build_runner.sh`); the video2x image is no longer
+used. A generic PyTorch CUDA image and
 several FFmpeg images are also present.
 
 ## Not on this machine yet

@@ -37,6 +37,7 @@ def test_engines_report_what_is_installed(client):
         "x2plus": False,
         "anime": False,
         "general": False,
+        "x4plus": False,
         "vsr": True,
         "vsr-ultra": True,
     }

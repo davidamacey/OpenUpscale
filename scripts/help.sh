@@ -20,8 +20,8 @@ Options
   --height N         480, 720, 1080 (default) or 2160
   --gpu N            GPU number (default 0, or OPENUPSCALE_GPU)
   --model NAME       lanczos (plain resize, no model: the control)
-                     realesr-animevideov3 (default), realesrgan-plus (very slow): video2x
-                     span, x2plus, anime, general, vsr, vsr-ultra: our runner (docs/testing.md)
+                     anime (default), general, span, x2plus, x4plus (very slow),
+                     vsr, vsr-ultra (docs/testing.md)
   --models A,B       engines for compare (default: all three)
   --seconds N        length of each compare excerpt (default 10)
   --motion M         auto (default), progressive, ivtc, match or bob
@@ -102,7 +102,7 @@ EOF
                 "Runs several engines on one excerpt, names them A, B, C at random; key.csv says which is which." \
                 | head -c -1
             render_help
-            printf '%s\n' "  --models A,B engines, 2 to 6 (default: lanczos,realesr-animevideov3,realesrgan-plus)" \
+            printf '%s\n' "  --models A,B engines, 2 to 6 (default: lanczos,anime,x4plus)" \
                 "  --seconds N  length of each excerpt (default 10)" "  --start SEC  where it begins (default 300)" \
                 "" "Example: ./openupscale.sh compare episode.avi --models lanczos,span,x2plus"
             ;;

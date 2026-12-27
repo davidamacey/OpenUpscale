@@ -1,7 +1,7 @@
 # OpenUpscale
 
 Make old TV shows and home videos sharper and bigger, on your own NVIDIA GPU. One script, no accounts,
-nothing leaves your machine. Built on [video2x](https://github.com/k4yt3x/video2x) (Real-ESRGAN) and ffmpeg.
+nothing leaves your machine. Built on Real-ESRGAN, SPAN, NVIDIA's video libraries and ffmpeg.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
@@ -9,7 +9,7 @@ nothing leaves your machine. Built on [video2x](https://github.com/k4yt3x/video2
 
 Linux, an NVIDIA GPU with its driver, Docker with the
 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html),
-`ffmpeg`, and about 12 GB of free disk (7 GB download).
+`ffmpeg`, and about 20 GB of free disk (10 GB download).
 
 ## Install
 
@@ -66,4 +66,4 @@ Behaviour, limits and settings: [docs/usage.md](docs/usage.md).
 
 ## License
 
-[AGPL v3](LICENSE). The models and video2x keep their own licenses.
+[AGPL v3](LICENSE). The models keep their own licenses.

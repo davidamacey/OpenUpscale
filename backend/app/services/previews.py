@@ -31,6 +31,8 @@ PLAIN = "plain-resize"
 FINISHED = "Finished file"
 # A few seconds say little about the size of the whole.
 SIZE_RANGE = (0.7, 1.3)
+# Other work on the card, and scenes that take longer to encode.
+SLOWER = 1.3
 BLIND = (
     "this part of the video is in a blind round that is not scored yet: choose another part, or save the "
     "scores first"
@@ -226,13 +228,16 @@ def _waits_for(session: Session, preview: Preview) -> str | None:
 
 
 def _time(preview: Preview, output: PreviewOutput, share: float) -> schemas.Range | None:
-    """For the whole video: from the time this took, which includes the start, and from the speed at its end."""
+    """For the whole video: at the speed that was measured, or, without one, from the time that this took."""
     if output.seconds_taken is None:
         return None
-    guesses = [output.seconds_taken * share]
-    if output.fps:
-        guesses.append(preview.duration_s * preview.frame_rate / output.fps)
-    return schemas.Range(low=round(min(guesses)), high=round(max(guesses)))
+    if not output.fps:
+        whole, once = output.seconds_taken * share, 0.0
+    else:
+        whole = preview.duration_s * preview.frame_rate / output.fps
+        # Loading the model, and building its engine the first time.
+        once = max(0.0, output.seconds_taken - whole / share)
+    return schemas.Range(low=round(whole), high=round(whole * SLOWER + once))
 
 
 def _size(output: PreviewOutput, share: float) -> schemas.Range | None:

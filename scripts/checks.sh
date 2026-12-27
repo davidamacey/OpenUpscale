@@ -2,11 +2,10 @@
 # What OpenUpscale is made of, and checks that it is all there. Sourced by openupscale.sh and
 # setup-openupscale.sh, which set ROOT first. Each failed check prints what to do about it.
 
-IMAGE="ghcr.io/k4yt3x/video2x@sha256:e21b6893269b4cb6f5603802726fd7537be241f6b39217b73530478861acbca1"
 # shellcheck source=scripts/env_file.sh
 source "$ROOT/scripts/env_file.sh"
 manifest=${MODEL_MANIFEST:-$ROOT/models/manifest.tsv}
-# Built by scripts/build_runner.sh; runs the models that video2x does not ship.
+# Built by scripts/build_runner.sh; runs every engine.
 runner_image=${OPENUPSCALE_RUNNER_IMAGE:-openupscale-runner:local}
 
 toolkit_url="https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html"
@@ -44,16 +43,13 @@ has_image() { docker image inspect "$1" > /dev/null 2>&1; }
 
 check_images() {
     command -v docker > /dev/null && docker info > /dev/null 2>&1 || return 0
-    if has_image "$IMAGE"; then
-        ok "video2x engine image (the default model)"
-    else
-        bad "the video2x engine image is missing" "./setup-openupscale.sh"
-    fi
     if has_image "$runner_image"; then
         ok "model runner image ($runner_image)"
     else
-        warn "no model runner image: span, x2plus, anime, general and vsr cannot run" "./setup-openupscale.sh"
+        bad "the model runner image is missing" "./setup-openupscale.sh"
     fi
+    [[ ! -d $engine_cache || -w $engine_cache ]] \
+        || warn "cannot write to $engine_cache: the models run in PyTorch, which is slower" "make the folder yours"
 }
 
 check_tools() {

@@ -100,7 +100,8 @@ def test_a_stop_signal_ends_the_runner_and_removes_its_output(
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
                     "testsrc=size=640x480:rate=25:duration=100", "-c:v", "mpeg4", source],
                    check=True)  # fmt: skip
-    command = [sys.executable, RUNNER / "upscale_frames.py", "--engine", "copy",
+    command = [sys.executable, RUNNER / "upscale_frames.py", "--engine", "lanczos",
+               "--encoder", "x265", "--width", "640", "--height", "480",
                "--input", source, "--output", target]  # fmt: skip
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as child:
         try:

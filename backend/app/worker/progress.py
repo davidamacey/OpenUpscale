@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 
@@ -18,6 +19,14 @@ class Progress:
     frames_done: int | None = None
     frames_total: int | None = None
     fps: float | None = None
+
+
+def measured_fps(log: str) -> float | None:
+    """From the runner's report of a whole run, which leaves out loading and warming up."""
+    for line in reversed(log.splitlines()):
+        if line.startswith('{"engine":'):
+            return json.loads(line)["fps"]
+    return None
 
 
 def read(log: str) -> Progress:

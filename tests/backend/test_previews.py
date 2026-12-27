@@ -44,7 +44,9 @@ def quick(monkeypatch):
     def engine(_context, excerpt, engine, _height, folder, _written=None):
         folder.mkdir(parents=True)
         (folder / "made").write_bytes(b"x" * 1000)
-        return excerpts.Made(folder / "made", log="frame 75 of 75 (100%), 50.0 fps")
+        return excerpts.Made(
+            folder / "made", log='upscaling\n{"engine": "span", "fps": 50.0}\ndone: x'
+        )
 
     def copy(_context, _excerpt, _master, target, **_):
         target.write_bytes(b"0123456789")
@@ -110,8 +112,8 @@ def test_what_it_would_cost_and_queueing_it_as_it_was(client, context, quick):
     shown = get(client, preview)
     plain, mine = shown["outputs"]
     assert (plain["engine"], plain["height"]) == ("lanczos", 720)
-    # 1500 frames at 50 a second; 1000 bytes for 3 of 60 seconds.
-    assert mine["time_s"]["high"] == 30
+    # 1500 frames at 50 a second, and up to a third slower; 1000 bytes for 3 of 60 seconds.
+    assert mine["time_s"] == pytest.approx({"low": 30, "high": 39}, abs=1)
     assert mine["size_bytes"] == pytest.approx({"low": 14_000, "high": 26_000}, rel=0.01)
 
     client.delete(f"/api/presets/{saved['id']}")
@@ -209,9 +211,7 @@ def test_a_model_in_a_preview_cannot_be_removed(client, context):
     assert (refused.status_code, "preview" in refused.json()["detail"]) == (409, True)
 
 
-def test_a_finished_file_is_compared_with_its_source(client, context, quick, monkeypatch):
-    monkeypatch.undo()
-    monkeypatch.setenv("OPENUPSCALE_ENCODER", "x265")
+def test_a_finished_file_is_compared_with_its_source(client, context):
     job = queue_videos(client, height=480)[0]
     assert client.post(f"/api/jobs/{job['id']}/preview", json={}).status_code == 409
     assert upscale.run_next(context)

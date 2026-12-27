@@ -15,6 +15,7 @@ OUTSIDE_COMPOSE = {"COMPOSE_FILE", "PLEX_TOKEN"}
 # Given to containers for others than the app's Settings.
 NOT_SETTINGS = {
     "WORKER_ROLE",
+    "ENGINE_CACHE_DIR",
     "NVIDIA_DRIVER_CAPABILITIES",
     "POSTGRES_PASSWORD_FILE",
     "API_URL",

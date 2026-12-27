@@ -247,6 +247,7 @@ def test_every_suggested_model_is_fetched_at_once(shop):
         "x2plus": "missing",
         "anime": "waiting",
         "general": "missing",
+        "x4plus": "missing",
         "vsr": "built-in",
         "vsr-ultra": "built-in",
     }

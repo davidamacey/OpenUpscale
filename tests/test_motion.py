@@ -186,16 +186,20 @@ def test_whole_run_with_the_plain_resize_engine(
 
 
 WHITE_ENGINE = """#!/usr/bin/env bash
-# Stands in for docker: an engine that turns every picture white, so that its file can be told apart.
+# Stands in for docker: every engine but the plain resize turns the picture white, so its file can be told apart.
+[[ $1 == image ]] && exit 0
 while (($#)); do
     case $1 in
-        -v) work=${2%:/work} ;;
-        -i) in=$work${2#/work} ;;
-        -o) out=$work${2#/work} ;;
+        -v) [[ $2 != *:/work ]] || work=${2%:/work} ;;
+        --input) in=$work${2#/work} ;;
+        --output) out=$work${2#/work} ;;
+        --engine) engine=$2 ;;
+        --height) height=$2 ;;
     esac
     shift
 done
-ffmpeg -nostdin -v error -y -i "$in" -vf negate "$out"
+[[ $engine == lanczos ]] && invert= || invert=,negate
+ffmpeg -nostdin -v error -y -i "$in" -vf "scale=-2:$height$invert" "$out"
 """
 
 
@@ -218,11 +222,12 @@ def test_compare_is_blind_and_writes_a_key(tmp_path: Path, order: str) -> None:
     for name, script in {"docker": WHITE_ENGINE, "shuf": f"#!/bin/sh\nexec {order}\n"}.items():
         (tools / name).write_text(script)
         (tools / name).chmod(0o755)
-    engines = ["lanczos", "realesr-animevideov3"]
+    engines = ["lanczos", "anime"]
     result = subprocess.run(
         [ROOT / "openupscale.sh", "compare", source, "-o", tmp_path / "out", "--height", "480",
          "--models", ",".join(engines), "--start", "0", "--seconds", "2"],
-        env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "OPENUPSCALE_ENCODER": "x265"},
+        env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}",
+             "OPENUPSCALE_RUNNER": "docker"},
         capture_output=True, text=True, check=False,
     )  # fmt: skip
     assert result.returncode == 0, result.stderr
@@ -234,40 +239,6 @@ def test_compare_is_blind_and_writes_a_key(tmp_path: Path, order: str) -> None:
     assert list(rows.values()) == (engines if order == "cat" else engines[::-1])
     white = {f.stem: brightness(f) > 128 for f in run_dir.glob("*.mkv")}
     assert white == {label: model != "lanczos" for label, model in rows.items()}
-
-
-FAKE_DOCKER = """#!/usr/bin/env bash
-# Stands in for docker: records the arguments and copies the input to the output.
-echo "$*" >> "$FAKE_DOCKER_LOG"
-while (($#)); do
-    case $1 in
-        -v) work=${2%:/work} ;;
-        -i) in=$work${2#/work} ;;
-        -o) out=$work${2#/work} ;;
-    esac
-    shift
-done
-cp "$in" "$out"
-"""
-
-
-@pytest.mark.parametrize(("model", "scale"), [("realesr-animevideov3", 2), ("realesrgan-plus", 4)])
-def test_engine_is_called_with_a_scale_it_ships(tmp_path: Path, model: str, scale: int) -> None:
-    source = clip(tmp_path / "in" / "in.mkv", "30000/1001", "null", 30)
-    docker = tmp_path / "bin" / "docker"
-    docker.parent.mkdir()
-    docker.write_text(FAKE_DOCKER)
-    docker.chmod(0o755)
-    log = tmp_path / "docker.log"
-    result = subprocess.run(
-        [ROOT / "openupscale.sh", "upscale", source, "-o", tmp_path / "out", "--height", "480",
-         "--model", model],
-        env={**os.environ, "PATH": f"{docker.parent}:{os.environ['PATH']}",
-             "FAKE_DOCKER_LOG": str(log), "OPENUPSCALE_ENCODER": "x265"},
-        capture_output=True, text=True, check=False,
-    )  # fmt: skip
-    assert result.returncode == 0, result.stderr
-    assert f"--realesrgan-model {model} -s {scale} " in log.read_text()
 
 
 # idet flags testsrc2 as combed in both field orders about equally; real interlacing has one order.

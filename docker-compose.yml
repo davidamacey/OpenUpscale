@@ -39,6 +39,7 @@ x-env: &env
   OUTPUT_DIR: /output
   WORK_DIR: /work
   MODEL_STORE_DIR: /models
+  ENGINE_CACHE_DIR: /engines
   AI_GRADE: ${AI_GRADE:-on}
   AI_GRADE_FACES: ${AI_GRADE_FACES:-off}
 
@@ -86,6 +87,12 @@ x-data:
     source: ${MODEL_STORE_DIR:?set MODEL_STORE_DIR in .env}
     target: /models
     read_only: true
+    bind: {create_host_path: false}
+  # `openupscale.sh start` makes the folder: Docker would make it as root.
+  - &engines
+    type: bind
+    source: ${ENGINE_CACHE_DIR:-${MODEL_STORE_DIR}/engines}
+    target: /engines
     bind: {create_host_path: false}
 
 services:
@@ -213,7 +220,7 @@ services:
     secrets: [db_password]
     # Raw frames for the quality score and the libraries' caches; it counts as memory.
     tmpfs: ["/tmp:exec,size=4g"]
-    volumes: [*media-tv, *media-movies, *media-home, *media-pictures, *output, *work, *models-ro]
+    volumes: [*media-tv, *media-movies, *media-home, *media-pictures, *output, *work, *models-ro, *engines]
     deploy:
       resources:
         reservations:
