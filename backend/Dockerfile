@@ -16,4 +16,5 @@ COPY models/manifest.tsv /app/models/manifest.tsv
 COPY scripts/fetch_models.sh /app/scripts/fetch_models.sh
 USER 1000:1000
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn --factory app.main:create_app --host 0.0.0.0 --port 8000"]
+# The tables are made by the `migrate` service, which runs `alembic upgrade head` in this image.
+CMD ["uvicorn", "--factory", "app.main:create_app", "--host", "0.0.0.0", "--port", "8000"]

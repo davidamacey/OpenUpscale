@@ -35,6 +35,7 @@ env/
 # Environment overrides
 .env
 .env.new*
+secrets/
 .env.local
 
 # IDE

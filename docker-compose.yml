@@ -1,4 +1,5 @@
-# The OpenUpscale web app. Settings come from .env (see .env.example); first time: ./setup-openupscale.sh
+# The OpenUpscale web app. Settings come from .env (see .env.example), secrets from files in ./secrets
+# (scripts/make_secrets.sh). First time: ./setup-openupscale.sh --web
 name: openupscale
 
 x-logging: &logging
@@ -10,20 +11,29 @@ x-logging: &logging
 x-service: &service
   restart: unless-stopped
   logging: *logging
-  security_opt:
-    - no-new-privileges:true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
 
 x-app: &app
   <<: *service
-  # The owner's user, so files in the output folder belong to them.
+  # The owner's user: files in the output folder belong to them, and the secret files (mode 600)
+  # can be read. Never 0.
   user: "${PUID:-1000}:${PGID:-1000}"
   init: true
 
-x-env: &env
+x-database: &database
   POSTGRES_HOST: postgres
   POSTGRES_DB: ${POSTGRES_DB:-openupscale}
   POSTGRES_USER: ${POSTGRES_USER:-openupscale}
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  # Empty keeps the default in the code.
+  DB_POOL_SIZE: ${DB_POOL_SIZE:-}
+  DB_POOL_TIMEOUT_S: ${DB_POOL_TIMEOUT_S:-}
+  DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-}
+
+x-env: &env
+  <<: *database
   CELERY_BROKER_URL: redis://redis:6379/0
   MEDIA_DIR: /media
   OUTPUT_DIR: /output
@@ -81,13 +91,19 @@ x-data:
 services:
   postgres:
     <<: *service
-    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    image: postgres:18.7-alpine3.24@sha256:35e905948140421ac0f2eb620a4c387d3d9de12d20e6654f14917dbd2851e0df
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-openupscale}
       POSTGRES_USER: ${POSTGRES_USER:-openupscale}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    # The entrypoint starts as root to own the data folder, then runs the server as `postgres`.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    tmpfs: [/tmp, /var/run/postgresql]
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # PostgreSQL 18 keeps its data in a folder per version below this one.
+      # https://github.com/docker-library/docs/blob/master/postgres/README.md#pgdata
+      - postgres18_data:/var/lib/postgresql
     healthcheck:
       # Over TCP: the temporary server of a first start answers only on the socket.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
@@ -95,11 +111,16 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    stop_grace_period: 60s
+    shm_size: 128m
+    mem_limit: 1g
+    pids_limit: 128
 
   redis:
     <<: *service
     image: redis:8.2.11-alpine3.22@sha256:da23c2478319ceb4903857d77a2fd7aa5137d9e9d4c8165dafbacedac6403e95
-    # Queued work survives a restart.
+    user: redis
+    # Queued work and sign-ins survive a restart.
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
@@ -108,6 +129,23 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    mem_limit: 512m
+    pids_limit: 64
+
+  # Brings the tables up to date once, before anything uses them.
+  migrate:
+    <<: *app
+    image: openupscale-api:local
+    pull_policy: never # the image that `api` builds
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    environment: *database
+    secrets: [db_password]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 512m
+    pids_limit: 128
 
   api:
     <<: *app
@@ -119,10 +157,28 @@ services:
       <<: *env
       # Optional: titles and artwork in the browser. Only the api talks to Plex.
       PLEX_URL: ${PLEX_URL:-}
-      PLEX_TOKEN: ${PLEX_TOKEN:-}
+      SESSION_MAX_AGE_S: ${SESSION_MAX_AGE_S:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    volumes: [*media-tv, *media-movies, *media-home, *media-pictures, *output, *work, *models-ro]
+    networks:
+      default:
+        # The page may also be on networks where another app is called `api`.
+        aliases: [openupscale-api]
+    volumes:
+      - *media-tv
+      - *media-movies
+      - *media-home
+      - *media-pictures
+      - *output
+      - *work
+      - *models-ro
+      # The whole folder: the Plex token and the passphrase are optional, and a `secrets:` entry for
+      # a missing file would stop the start.
+      - type: bind
+        source: ${SECRETS_DIR:-./secrets}
+        target: /run/secrets
+        read_only: true
+        bind: {create_host_path: false}
     healthcheck:
       test:
         - CMD
@@ -134,10 +190,13 @@ services:
       retries: 5
       start_period: 60s
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
+    # ffmpeg makes the stills.
+    mem_limit: 2g
+    pids_limit: 512
 
   # The only service with a GPU. One task at a time.
   worker:
@@ -150,6 +209,9 @@ services:
       <<: *env
       WORKER_ROLE: gpu
       NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+    secrets: [db_password]
+    # Raw frames for the quality score and the libraries' caches; it counts as memory.
+    tmpfs: ["/tmp:exec,size=4g"]
     volumes: [*media-tv, *media-movies, *media-home, *media-pictures, *output, *work, *models-ro]
     deploy:
       resources:
@@ -168,6 +230,8 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    mem_limit: ${WORKER_MEM_LIMIT:-24g}
+    pids_limit: 4096
 
   # The only service that may write the model store.
   downloader:
@@ -180,6 +244,7 @@ services:
     environment:
       <<: *env
       WORKER_ROLE: download
+    secrets: [db_password]
     volumes:
       - type: bind
         source: ${MODEL_STORE_DIR:?set MODEL_STORE_DIR in .env}
@@ -188,6 +253,8 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    mem_limit: 1g
+    pids_limit: 128
 
   frontend:
     <<: *service
@@ -195,12 +262,20 @@ services:
     build:
       context: ./frontend
     ports:
-      # No login: only this machine unless APP_BIND says otherwise.
+      # Only this machine unless APP_BIND says otherwise. Sign-in: scripts/set_passphrase.sh
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-5480}:8080"
     depends_on:
       api:
         condition: service_healthy
+    mem_limit: 512m
+    pids_limit: 256
 
 volumes:
-  postgres_data:
+  # The database of PostgreSQL 17 is in openupscale_postgres_data, which nothing here uses or
+  # deletes: scripts/migrate_pg17_to_18.sh copies it.
+  postgres18_data:
   redis_data:
+
+secrets:
+  db_password:
+    file: ${SECRETS_DIR:-./secrets}/db_password

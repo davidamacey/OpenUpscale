@@ -1,0 +1,32 @@
+# Put OpenUpscale behind a home sign-in gate: a reverse proxy that signs people in and serves this app
+# at https://upscale.<GATE_DOMAIN>, adding its secret in the X-Gate-Secret header. The gate creates the
+# network gate_openupscale, this app's own; start the gate first.
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.gate.yaml   (one line in .env)
+# Set GATE_DOMAIN and GATE_SECRET_FILE in .env. Without this file everything is as before.
+services:
+  frontend:
+    # The gate is the way in: only this server reaches the port, and the API answers only requests
+    # that carry the gate's secret. The page's own files hold no data and need none.
+    ports: !override ["127.0.0.1:${APP_PORT:-5480}:8080"]
+    networks:
+      default: {}
+      gate:
+        aliases: [openupscale-frontend]
+
+  # Not on the gate's network.
+  api:
+    environment:
+      GATE_SECRET_FILE: /run/gate_secret
+      SIGN_OUT_URL: https://auth.${GATE_DOMAIN:?set GATE_DOMAIN in .env}/logout
+    volumes:
+      # Mode 600 and at least 32 characters, owned by PUID.
+      - type: bind
+        source: ${GATE_SECRET_FILE:?set GATE_SECRET_FILE in .env}
+        target: /run/gate_secret
+        read_only: true
+        bind: {create_host_path: false}
+
+networks:
+  gate:
+    name: gate_openupscale
+    external: true
