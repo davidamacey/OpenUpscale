@@ -1,7 +1,8 @@
-<!-- Queues one file, or every video in a folder, for upscaling: say what it is, and press Queue. -->
+<!-- Queues one file, its season or show, or every video in a folder, for upscaling: say what it is, and press Queue. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
+  import ConfirmQueue from './ConfirmQueue.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ChoiceSelect from '../ui/ChoiceSelect.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -25,6 +26,8 @@
     root,
     path,
     folder = false,
+    show = null,
+    season = null,
     lines = null,
     duration = null,
     engines,
@@ -34,6 +37,9 @@
     root: string;
     path: string;
     folder?: boolean;
+    /** What the video belongs to, where the index knows it. */
+    show?: string | null;
+    season?: number | null;
     /** The height of the video, where it is known. */
     lines?: number | null;
     /** The length of the video in seconds; without it no preview is offered. */
@@ -60,9 +66,21 @@
   let onExisting = $state<OnExisting>(defaultOf(optionsStore.all.on_existing));
   /** Only this graphics card may take it; null: any. */
   let card = $state<number | null>(null);
+  let scope = $state<NonNullable<JobRequest['scope']>>('path');
+  let neededOnly = $state(true);
   let busy = $state(false);
   let asking = $state<'' | 'queue' | 'save' | 'delete'>('');
 
+  /** A folder, season or show can be a whole library: it is counted and confirmed first. */
+  const many = $derived(folder || scope !== 'path');
+  const seasonName = $derived(`${show}, season ${season}`);
+  const name = $derived(
+    scope === 'path'
+      ? [root, path].filter(Boolean).join('/')
+      : scope === 'season'
+        ? seasonName
+        : show
+  );
   const cards = $derived(systemStore.data?.gpus ?? []);
   const preset = $derived(presets.find((p) => p.id === presetId) ?? presets[0]);
   const engine = $derived(engines.find((e) => e.id === draft.engine));
@@ -109,8 +127,7 @@
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
-    // A folder can be a whole library.
-    if (folder) asking = 'queue';
+    if (many) asking = 'queue';
     else void queue();
   }
 
@@ -126,19 +143,18 @@
     }
   }
 
-  const queue = () =>
-    attempt(async () =>
-      queuedNote(
-        await api.createJobs({
-          root,
-          path,
-          preset_id: preset.id,
-          overrides,
-          on_existing: onExisting,
-          card,
-        })
-      )
-    );
+  const request = $derived<JobRequest>({
+    root,
+    path,
+    preset_id: preset.id,
+    overrides,
+    on_existing: onExisting,
+    card,
+    scope,
+    needed_only: many && neededOnly,
+  });
+
+  const queue = () => attempt(async () => queuedNote(await api.createJobs(request)));
 
   const update = () =>
     attempt(async () => {
@@ -170,8 +186,28 @@
 
 <form class="space-y-2" onsubmit={submit}>
   <h3 class="text-body font-semibold">
-    {folder ? 'Upscale every video in this folder' : 'Upscale the whole file'}
+    {folder
+      ? 'Upscale every video in this folder'
+      : many
+        ? 'Upscale these videos'
+        : 'Upscale the whole file'}
   </h3>
+  {#if show && !folder}
+    <label class="block text-meta text-fg-2">
+      What to queue
+      <select class="select mt-1 w-full" bind:value={scope}>
+        <option value="path">This video</option>
+        {#if season !== null}<option value="season">{seasonName}</option>{/if}
+        <option value="show">All of {show}</option>
+      </select>
+    </label>
+  {/if}
+  {#if many}
+    <label class="flex items-start gap-2 text-body">
+      <input type="checkbox" class="mt-1" bind:checked={neededOnly} />
+      Only videos that are not HD yet and have no upscale
+    </label>
+  {/if}
   <label class="block text-meta text-fg-2">
     What is it?
     <select
@@ -296,13 +332,7 @@
 {/if}
 
 {#if asking === 'queue'}
-  <ConfirmDialog
-    title="Queue the folder?"
-    message="Every video in {root}/{path} is added to the queue."
-    confirmLabel="Queue them"
-    onconfirm={queue}
-    oncancel={() => (asking = '')}
-  />
+  <ConfirmQueue name={name ?? ''} {request} onconfirm={queue} oncancel={() => (asking = '')} />
 {:else if asking === 'delete'}
   <ConfirmDialog
     title="Delete {preset.name}?"

@@ -48,6 +48,7 @@ export type Batch = Sent<Schemas['Batch']>;
 export type Preferences = Sent<Schemas['Preferences']>;
 export type Queue = Sent<Schemas['Queue']>;
 export type QueuedBatch = Sent<Schemas['QueuedBatch']>;
+export type QueuePlan = Sent<Schemas['QueuePlan']>;
 
 export type ClipRequest = Schemas['ClipRequest'];
 export type RoundRequest = Schemas['RoundRequest'];

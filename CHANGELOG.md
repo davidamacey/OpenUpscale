@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Web app: queue a whole season or show from one of its videos (Videos, search, **What to queue**). Before a season,
+  show or folder is queued the app says how many videos there are, and leaves out those that are HD already, have an
+  upscale or are in the queue; switch that off to take every video.
 - SeedVR2 3B and 7B, for short, badly damaged scenes: models that look at up to 57 pictures at once and redraw them.
   Very slow (about 0.9 and 0.8 pictures a second at 1440x1080 on an RTX A6000) and only for cards with 22 or 26 GB of memory free;
   the web app gives them to no other card, and they are in no default list. They can invent detail. Their weights are

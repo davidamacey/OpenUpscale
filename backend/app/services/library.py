@@ -61,6 +61,7 @@ def search(
                 summary=art.summary if art else None,
                 poster=bool(art and art.poster),
                 show=row.show,
+                season=row.season,
                 height=row.height,
                 upscaled=row.upscaled,
             )

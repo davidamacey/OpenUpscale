@@ -57,6 +57,7 @@ export const api = {
   setProfile: (kind: T.SourceKind, body: T.ProfileRequest) =>
     put<T.Profile>(`/profiles/${id(kind)}`, body),
   createJobs: (body: T.JobRequest) => post<T.QueuedBatch>('/jobs', body),
+  planJobs: (body: T.JobRequest) => post<T.QueuePlan>('/jobs/plan', body),
   jobs: (cursor: string | null, filters?: object) =>
     get<T.Page<T.JobSummary>>('/jobs', { ...filters, cursor, limit: 25 }),
   job: (jobId: string) => get<T.Job>(`/jobs/${id(jobId)}`),

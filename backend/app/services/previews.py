@@ -22,6 +22,7 @@ from app.repositories import rounds
 from app.services import cards, engines, jobs, media, options, presets, probe
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, Invalid, NotFound, Unavailable
+from app.services.selection import Place
 from app.services.wire import aware
 
 LOG = logging.getLogger("openupscale.previews")
@@ -224,7 +225,7 @@ def queue(
         output.cleanup,
         output.output_settings,
     )
-    place = jobs.Place(preview.root, preview.path, request.on_existing == "keep_both")
+    place = Place(preview.root, preview.path, request.on_existing == "keep_both")
     return jobs.queue_videos(session, settings, dispatcher, recipe, place)
 
 
