@@ -35,6 +35,7 @@ def test_engines_report_what_is_installed(client):
         "lanczos": True,
         "span": True,
         "x2plus": False,
+        "x4plus": False,
         "anime": False,
         "general": False,
         "vsr": True,
