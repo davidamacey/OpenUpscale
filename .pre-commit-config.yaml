@@ -243,6 +243,18 @@ repos:
         files: ^scripts/motion\.sh$
         stages: [pre-merge-commit]
 
+  # Everything else can pass while an image cannot be built. Only when its inputs change; the layers come from
+  # Docker's cache, and the images of the running app stay as they are. CI does it in images.yml.
+  - repo: local
+    hooks:
+      - id: images-build
+        name: The images build and start (needs Docker)
+        entry: scripts/build_images.sh --check runner api worker frontend
+        language: system
+        pass_filenames: false
+        files: ^(backend|frontend|runner|grader|scripts|models|third_party/uvq)/|^(openupscale\.sh|VERSION)$
+        stages: [pre-merge-commit]
+
   # hadolint uses the binary on PATH (2.17.0, the version CI installs).
   - repo: local
     hooks:

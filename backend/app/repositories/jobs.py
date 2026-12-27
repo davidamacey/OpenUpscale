@@ -82,6 +82,12 @@ def waiting(session: Session) -> int:
     return session.scalar(select(func.count()).select_from(Job).where(Job.status == "queued"))
 
 
+def states(session: Session, public_ids: list[UUID]) -> dict[UUID, tuple]:
+    """(status, heartbeat) of those that exist. Index: uq_jobs_public_id."""
+    query = select(Job.public_id, Job.status, Job.heartbeat_at).where(Job.public_id.in_(public_ids))
+    return {row[0]: tuple(row[1:]) for row in session.execute(query)}
+
+
 def running(session: Session) -> list[Job]:
     """At most one for each card. Index: ix_jobs_status_id."""
     return list(session.scalars(select(Job).where(Job.status == "running").order_by(Job.id)))
@@ -139,19 +145,26 @@ def claim_next(
     return job.public_id
 
 
-def renew(session: Session, public_id: UUID, now: datetime) -> bool:
-    """Say that the job is still being worked on. False when it was cancelled. Index: uq_jobs_public_id."""
+def renew(session: Session, public_id: UUID, worker: str, now: datetime) -> bool:
+    """Say that the job is still being worked on. False when it was cancelled or taken over. Index:
+    uq_jobs_public_id."""
     result = session.execute(
         update(Job)
-        .where(Job.public_id == public_id, Job.status == "running")
+        .where(Job.public_id == public_id, Job.status == "running", Job.worker == worker)
         .values(heartbeat_at=now)
     )
     return result.rowcount == 1
 
 
-def set_progress(session: Session, public_id: UUID, **values: str | float | None) -> None:
-    """The log and how far it is. Index: uq_jobs_public_id."""
-    session.execute(update(Job).where(Job.public_id == public_id).values(**values))
+def set_progress(
+    session: Session, public_id: UUID, worker: str, **values: str | float | None
+) -> None:
+    """The log and how far this worker is. Index: uq_jobs_public_id."""
+    session.execute(
+        update(Job)
+        .where(Job.public_id == public_id, Job.status == "running", Job.worker == worker)
+        .values(**values)
+    )
 
 
 def requeue_stale(session: Session, gone: Gone) -> None:

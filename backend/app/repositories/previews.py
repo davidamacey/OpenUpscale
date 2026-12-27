@@ -72,11 +72,11 @@ def claim(session: Session, public_id: UUID, worker: str, now: datetime) -> bool
     return result.rowcount == 1
 
 
-def renew(session: Session, key: int, now: datetime) -> bool:
-    """False when it was cancelled. Index: pk_previews."""
+def renew(session: Session, key: int, worker: str, now: datetime) -> bool:
+    """False when it was cancelled or taken over. Index: pk_previews."""
     result = session.execute(
         update(Preview)
-        .where(Preview.id == key, Preview.status == "running")
+        .where(Preview.id == key, Preview.status == "running", Preview.worker == worker)
         .values(heartbeat_at=now)
     )
     return result.rowcount == 1
@@ -87,22 +87,31 @@ def set_frame_rate(session: Session, key: int, frame_rate: float) -> None:
     session.execute(update(Preview).where(Preview.id == key).values(frame_rate=frame_rate))
 
 
-def close(session: Session, key: int, status: str, note: str | None) -> bool:
-    """False when it was cancelled, which it then stays. Index: pk_previews."""
+def is_with(session: Session, key: int, worker: str) -> bool:
+    """Whether this worker was the last to take it. Index: pk_previews."""
+    query = select(Preview.id).where(Preview.id == key, Preview.worker == worker)
+    return session.scalar(query) is not None
+
+
+def close(session: Session, key: int, worker: str, status: str, note: str | None) -> bool:
+    """False when it was cancelled, which it then stays, or taken over. Index: pk_previews."""
     result = session.execute(
         update(Preview)
-        .where(Preview.id == key, Preview.status == "running")
+        .where(Preview.id == key, Preview.status == "running", Preview.worker == worker)
         .values(status=status, note=note, heartbeat_at=None)
     )
     return result.rowcount == 1
 
 
-def set_output(session: Session, key: int, **values: str | float | None) -> None:
-    """One of a cancelled preview stays cancelled. Index: pk_preview_outputs."""
+def set_output(session: Session, key: int, worker: str, **values: str | float | None) -> None:
+    """One of a cancelled preview stays cancelled, and one that was taken over is left alone. Index:
+    pk_preview_outputs, then pk_previews."""
+    own = select(Preview.id).where(Preview.id == PreviewOutput.preview_id, Preview.worker == worker)
     session.execute(
         update(PreviewOutput)
-        .where(PreviewOutput.id == key, PreviewOutput.status != "cancelled")
+        .where(PreviewOutput.id == key, PreviewOutput.status != "cancelled", own.exists())
         .values(**values)
+        .execution_options(synchronize_session=False)
     )
 
 

@@ -10,7 +10,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 The hooks also need [hadolint](https://github.com/hadolint/hadolint) 2.17.0 on `PATH`. The migration tests
 (`tests/db`) start a throwaway PostgreSQL with Docker and are skipped without it.
 
-The frontend's checks run at commit and merge, its build at merge. After a change to `backend/openapi.json` run
+The frontend's checks run at commit and merge, its build at merge. A merge that changes what the images are made of
+also builds and starts them (`scripts/build_images.sh --check`), without touching those of the running app. After a change to `backend/openapi.json` run
 `npm --prefix frontend run types` in the same commit.
 
 Until the repository has a remote, nothing is pushed and no CI runs: a merge into `main` counts as done only after

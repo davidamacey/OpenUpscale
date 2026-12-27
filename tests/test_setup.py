@@ -22,9 +22,10 @@ case "$1 $2" in
     "build --build-context")
         while [[ $1 != -t ]]; do shift; done
         echo "$2" >> "$FAKE/images" ;;
-    "compose --env-file" | "compose build")
+    "build --load")
         [[ -z ${FAKE_BUILD_FAIL-} ]] || exit 1
-        printf 'openupscale-%s:local\\n' api worker frontend >> "$FAKE/images" ;;
+        while [[ $1 != --tag ]]; do shift; done
+        echo "$2" >> "$FAKE/images" ;;
     "compose ps") printf '%s\\n' ${FAKE_SERVICES-} ;;
 esac
 """
@@ -57,6 +58,9 @@ class Machine:
         for name in ("openupscale.sh", "setup-openupscale.sh", ".env.example", "runner/Dockerfile"):
             shutil.copy(ROOT / name, self.repo / name)
         shutil.copytree(ROOT / "scripts", self.repo / "scripts")
+        for name in ("backend/Dockerfile", "backend/worker.Dockerfile", "frontend/Dockerfile"):
+            (self.repo / name).parent.mkdir(exist_ok=True)
+            shutil.copy(ROOT / name, self.repo / name)
         digest = hashlib.sha256(WEIGHTS).hexdigest()
         (self.repo / "models/manifest.tsv").write_text(
             f"span\tcore\tspan.pth\t{digest}\thttps://example.invalid/span.pth\tx\n"
@@ -102,8 +106,10 @@ def builds(machine: Machine) -> tuple[int, int]:
     """How often the runner image and the web app images were built."""
     log = machine.docker_log().splitlines()
     runner = sum(line.startswith("build ") and "-t openupscale-runner:" in line for line in log)
-    web = sum(line.startswith("compose ") and line.endswith(" build") for line in log)
-    return runner, web
+    web = [sum(f"--tag openupscale-{name}:local" in line for line in log)
+           for name in ("api", "worker", "frontend")]  # fmt: skip
+    assert len(set(web)) == 1
+    return runner, web[0]
 
 
 def install_web(machine: Machine, *args: str) -> None:
@@ -143,7 +149,7 @@ def test_command_line_install_and_rerun(machine: Machine) -> None:
     result = machine.setup("--yes")
     assert result.returncode == 0, result.stdout + result.stderr
     assert (machine.repo / "weights/span.pth").read_bytes() == WEIGHTS
-    assert "compose build" not in machine.docker_log()
+    assert builds(machine) == (1, 0)
     assert not (machine.repo / ".env").exists()
     again = machine.run("openupscale.sh", "setup")
     assert again.returncode == 0, again.stderr
@@ -181,6 +187,17 @@ def test_setup_refuses_output_inside_a_media_folder(machine: Machine) -> None:
     result = machine.setup("--web", "--yes", "--tv", str(machine.repo))
     assert result.returncode != 0
     assert "must not be inside MEDIA_TV" in result.stderr
+
+
+def test_setup_and_start_refuse_engines_inside_a_media_folder(machine: Machine) -> None:
+    shows = machine.home / "tv"
+    shows.mkdir()
+    install_web(machine)
+    edit_env(machine, "ENGINE_CACHE_DIR", f"ENGINE_CACHE_DIR={shows}/engines")
+    for result in (machine.setup("--yes"), machine.run("openupscale.sh", "start")):
+        assert result.returncode != 0
+        assert "ENGINE_CACHE_DIR must not be inside" in result.stderr
+    assert not (shows / "engines").exists()
 
 
 def test_setup_stops_on_a_missing_requirement_with_a_fix(machine: Machine) -> None:

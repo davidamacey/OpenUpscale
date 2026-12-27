@@ -7,6 +7,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/checks.sh
 source "$ROOT/scripts/checks.sh"
+# shellcheck source=scripts/images.sh
+source "$ROOT/scripts/images.sh"
 store=$model_store
 base=$(sed -n 's/^ARG BASE=//p' "$ROOT/runner/Dockerfile")
 
@@ -21,10 +23,12 @@ fetch() { # fetch <folder> <requirements> <index>
 }
 
 export DOCKER_BUILDKIT=1
+# Both are built from the one folder.
+label="$INPUTS_LABEL=$(image_inputs runner)"
 fetch wheels requirements.txt https://pypi.nvidia.com
-docker build --build-context "wheels=$store/wheels" -t "${runner_image:?}" "$ROOT/runner"
+docker build --build-context "wheels=$store/wheels" --label "$label" -t "${runner_image:?}" "$ROOT/runner"
 echo "built $runner_image"
 fetch wheels-seedvr seedvr-requirements.txt https://download.pytorch.org/whl/cu134
 docker build --build-context "wheels=$store/wheels-seedvr" --build-arg "RUNNER_IMAGE=$runner_image" \
-    -f "$ROOT/runner/seedvr.Dockerfile" -t "${seedvr_image:?}" "$ROOT/runner"
+    -f "$ROOT/runner/seedvr.Dockerfile" --label "$label" -t "${seedvr_image:?}" "$ROOT/runner"
 echo "built $seedvr_image"

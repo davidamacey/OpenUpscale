@@ -55,7 +55,7 @@ def grade_round(context: Context, round_id: UUID) -> None:
     if not stored(context, lambda s: grades.claim(s, round_id, context.worker, utcnow())):
         return
     round_ = stored(context, lambda s: rounds_repo.get(s, round_id))
-    lease = Lease(context, lambda s, now: grades.renew(s, round_.id, now))
+    lease = Lease(context, lambda s, now: grades.renew(s, round_.id, context.worker, now))
     own = replace(context, should_stop=lambda: lease.lost() or _round_waits(context))
     # The page must not wait for a grade that never comes.
     with closed_on_error(lambda: _close(context, round_, "failed", [])):
@@ -73,12 +73,12 @@ def grade_round(context: Context, round_id: UUID) -> None:
 
 def _close(context: Context, round_: Round, status: str, found: list[OutputGrade]) -> None:
     try:
-        stored(context, lambda s: grades.finish(s, round_.id, status, found))
+        stored(context, lambda s: grades.finish(s, round_.id, context.worker, status, found))
     except AWAY:
         raise
     except SQLAlchemyError:
         LOG.exception("the grades of round %s could not be stored", round_.public_id)
-        stored(context, lambda s: grades.finish(s, round_.id, "failed", []))
+        stored(context, lambda s: grades.finish(s, round_.id, context.worker, "failed", []))
 
 
 def _round_waits(context: Context) -> bool:
@@ -154,7 +154,9 @@ def run_grader(context: Context, request: dict, folder: Path) -> dict[str, dict]
 
 def _grade(context: Context, round_: Round) -> list[OutputGrade]:
     rules = grading.load_rules()
-    work = context.settings.work_dir / "rounds" / str(round_.public_id) / "grading"
+    work = (
+        context.settings.work_dir / "rounds" / str(round_.public_id) / f"grading.{context.worker}"
+    )
     readings = run_grader(context, _request(context, round_), work)
     found = []
     for clip in round_.clips:

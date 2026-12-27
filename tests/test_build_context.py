@@ -1,12 +1,21 @@
-"""Every file a Dockerfile copies is let through by its ignore list, so that an image can be built at all."""
+"""Every file a Dockerfile copies exists and is let through by its ignore list, so that an image can be built at all.
+Whether it does build is checked by scripts/build_images.sh --check."""
 
+import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).parents[1]
-# Those built from the repository's root, each with an ignore list that lets in only what is named.
-DOCKERFILES = ("backend/Dockerfile", "backend/worker.Dockerfile")
+# Every one of ours, with the folder it is built from.
+CONTEXTS = {
+    "backend/Dockerfile": ".",
+    "backend/worker.Dockerfile": ".",
+    "frontend/Dockerfile": "frontend",
+    "runner/Dockerfile": "runner",
+    "runner/seedvr.Dockerfile": "runner",
+}
 
 
 def copied(dockerfile: Path) -> list[str]:
@@ -17,7 +26,7 @@ def copied(dockerfile: Path) -> list[str]:
             if not word.startswith("--")]  # fmt: skip
 
 
-@pytest.mark.parametrize("name", DOCKERFILES)
+@pytest.mark.parametrize("name", [name for name, context in CONTEXTS.items() if context == "."])
 def test_the_build_context_holds_every_copied_file(name: str) -> None:
     ignore = (ROOT / f"{name}.dockerignore").read_text().splitlines()
     allowed = [line[1:].rstrip("/") for line in ignore if line.startswith("!")]
@@ -25,3 +34,28 @@ def test_the_build_context_holds_every_copied_file(name: str) -> None:
     assert sources
     missing = [s for s in sources if not any(s == a or s.startswith(f"{a}/") for a in allowed)]
     assert missing == []
+
+
+@pytest.mark.parametrize("name", CONTEXTS)
+def test_every_copied_file_exists(name: str) -> None:
+    context = ROOT / CONTEXTS[name]
+    sources = copied(ROOT / name)
+    assert sources
+    assert [source for source in sources if source != "." and not any(context.glob(source))] == []
+
+
+def test_the_build_script_knows_every_image_and_builds_it_as_compose_does() -> None:
+    recipes = re.findall(r'(\w+)\) echo "(\S+) (\S+)" ;;', (ROOT / "scripts/images.sh").read_text())
+    assert {file: context for _, context, file in recipes} == CONTEXTS
+    services = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]
+    built = {
+        name: (str(Path(own["build"]["context"])), own["build"].get("dockerfile"), own["image"])
+        for name, own in services.items()
+        if "build" in own
+    }
+    ours = {
+        image: (context, file if context == "." else None, f"openupscale-{image}:local")
+        for image, context, file in recipes
+        if image not in ("runner", "seedvr")
+    }
+    assert built == ours
