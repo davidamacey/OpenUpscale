@@ -7,6 +7,12 @@
   import { api } from '#lib/api/index.js';
   import { formatMb } from '#lib/format.js';
   import { systemStore } from '#lib/stores/system.svelte.js';
+
+  const PLEX = {
+    off: { chip: '', text: 'Plex not set up' },
+    connected: { chip: 'chip-success', text: 'Plex connected' },
+    error: { chip: 'chip-danger', text: 'Plex not reachable' },
+  };
 </script>
 
 <PageShell title="Settings">
@@ -43,6 +49,17 @@
         {:else}
           <p class="text-body text-fg-2">No GPU reported.</p>
         {/each}
+      </section>
+
+      <section class="surface space-y-2 p-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-title font-semibold">Plex</h2>
+          <span class="chip {PLEX[system.plex].chip}">{PLEX[system.plex].text}</span>
+        </div>
+        <p class="text-body text-fg-2">
+          Titles and artwork for the Videos page. Set PLEX_URL and PLEX_TOKEN in the .env file.
+          Without Plex, a picture beside the video or a still frame is used.
+        </p>
       </section>
 
       <section class="surface overflow-x-auto p-4">

@@ -31,6 +31,7 @@ export interface System {
   gpus: Gpu[];
   folders: Folder[];
   worker_online: boolean;
+  plex: 'off' | 'connected' | 'error';
 }
 
 export interface Task {
@@ -51,6 +52,12 @@ export interface MediaEntry {
   path: string;
   is_dir: boolean;
   size_bytes: number;
+  thumb_url: string | null;
+  title: string | null;
+  subtitle: string | null;
+  summary: string | null;
+  /** Upright picture (2:3) instead of 16:9. */
+  poster: boolean;
 }
 
 export interface MediaInfo {

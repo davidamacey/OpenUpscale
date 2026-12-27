@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from sqlalchemy.engine import URL
@@ -21,6 +21,9 @@ class Settings:
     output_dir: Path
     work_dir: Path
     model_store_dir: Path
+    plex_url: str = ""
+    # Never in a repr, so it cannot reach a log with the settings.
+    plex_token: str = field(default="", repr=False)
 
     @property
     def openupscale(self) -> Path:
@@ -55,4 +58,6 @@ def load_settings() -> Settings:
         output_dir=Path(env.get("OUTPUT_DIR", "/output")),
         work_dir=Path(env.get("WORK_DIR", "/work")),
         model_store_dir=Path(env.get("MODEL_STORE_DIR", "/models")),
+        plex_url=env.get("PLEX_URL", ""),
+        plex_token=env.get("PLEX_TOKEN", ""),
     )

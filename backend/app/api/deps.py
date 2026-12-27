@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.services.dispatch import Dispatcher
+from app.services.plex import PlexLibrary
 
 
 def _session(request: Request) -> Iterator[Session]:
@@ -25,6 +26,11 @@ def _dispatcher(request: Request) -> Dispatcher:
     return request.app.state.dispatcher
 
 
+def _plex(request: Request) -> PlexLibrary:
+    return request.app.state.plex
+
+
 Db = Annotated[Session, Depends(_session)]
 Config = Annotated[Settings, Depends(_settings)]
 Queue = Annotated[Dispatcher, Depends(_dispatcher)]
+Plex = Annotated[PlexLibrary, Depends(_plex)]

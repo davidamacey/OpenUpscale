@@ -4,20 +4,23 @@
   import FileDetails from '#lib/components/media/FileDetails.svelte';
   import MediaList from '#lib/components/media/MediaList.svelte';
   import QueueForm from '#lib/components/media/QueueForm.svelte';
+  import ViewSwitch from '#lib/components/media/ViewSwitch.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import ErrorState from '#lib/components/ui/ErrorState.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
+  import { loadView, saveView, type MediaView } from '#lib/gallery.js';
   import { basket } from '#lib/stores/basket.svelte.js';
-  import type { Engine } from '#lib/api/types.js';
+  import type { Engine, MediaEntry } from '#lib/api/types.js';
 
   let roots = $state<string[] | null>(null);
   let engines = $state<Engine[]>([]);
   let root = $state('');
   let path = $state('');
-  let file = $state<string | null>(null);
+  let file = $state<MediaEntry | null>(null);
+  let view = $state<MediaView>(loadView(localStorage));
   let error = $state('');
 
   const crumbs = $derived(
@@ -30,6 +33,11 @@
   function open(next: string) {
     path = next;
     file = null;
+  }
+
+  function show(next: MediaView) {
+    view = next;
+    saveView(localStorage, next);
   }
 
   async function load() {
@@ -81,19 +89,29 @@
               {crumb.name}
             </button>
           {/each}
+          <div class="ml-auto">
+            <ViewSwitch {view} onchange={show} />
+          </div>
         </div>
         {#if root}
           {#key `${root}/${path}`}
-            <MediaList {root} {path} selected={file} onopen={open} onselect={(p) => (file = p)} />
+            <MediaList
+              {root}
+              {path}
+              {view}
+              selected={file?.path ?? null}
+              onopen={open}
+              onselect={(entry) => (file = entry)}
+            />
           {/key}
         {/if}
       </div>
 
       <aside class="surface space-y-4 p-4 lg:sticky lg:top-4">
         {#if file}
-          {#key `${root}/${file}`}
-            <FileDetails {root} path={file}>
-              <QueueForm {root} path={file} {engines} />
+          {#key `${root}/${file.path}`}
+            <FileDetails {root} entry={file}>
+              <QueueForm {root} path={file.path} {engines} />
             </FileDetails>
           {/key}
         {:else}

@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app import schemas
-from app.api.deps import Config, Db, Queue
+from app.api.deps import Config, Db, Plex, Queue
 from app.services import engines, system
 
 router = APIRouter(tags=["system"])
@@ -17,8 +17,8 @@ def health() -> dict[str, str]:
 
 
 @router.get("/system")
-def system_report(db: Db, settings: Config) -> schemas.System:
-    return system.report(db, settings)
+def system_report(db: Db, settings: Config, plex: Plex) -> schemas.System:
+    return system.report(db, settings, plex.status())
 
 
 @router.get("/system/smoke")
