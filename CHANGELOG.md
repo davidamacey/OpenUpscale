@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- A documentation site (`docs-site/`), built from the documents and data files in the repository.
 - Your own upscaling model: `./openupscale.sh add-model file.safetensors --name ... --licence ... --source ...` tries a
   model that Spandrel can read on a test picture and keeps it if that works. It can then be used on the command line, in
   blind rounds, previews and the queue. Only `.safetensors` up to 1 GB; it runs in PyTorch in full precision.

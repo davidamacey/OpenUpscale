@@ -13,6 +13,8 @@ comparison or batch before stage 1 is done. Home videos: `docs/personal-media.md
 - Web app: `backend/` (FastAPI, Celery), `frontend/` (SvelteKit), `docker-compose.yml`; contract in
   `backend/app/schemas.py`. The worker runs `openupscale.sh` itself.
 - Deployed like OpenSuite: `docs/design/suite_alignment_plan.md`. Secrets are files in `secrets/` (`scripts/make_secrets.sh`), never read them.
+- Docs site: `docs-site/` (Docusaurus). Its pages include `docs/*.md` and data files; change the source, not a copy
+  (`docs-site/plugins/repo-content.ts`). No library titles, LAN addresses or personal names in anything it shows.
 - `legacy/` is the earlier attempts, unmaintained and outside the gates. Do not extend it; lift code out instead.
 - Media inventory: `scripts/inventory.py`; findings in `docs/library.md`.
 - `third_party/` is imported as delivered (the restoration lab kit, Google's UVQ). Lift code out instead of editing it.

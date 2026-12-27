@@ -56,3 +56,8 @@ results/
 .tmp/
 *.pyc
 config.local
+
+# Docs site
+node_modules/
+docs-site/build/
+docs-site/.docusaurus/

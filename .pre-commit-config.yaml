@@ -232,6 +232,18 @@ repos:
         files: ^frontend/
         stages: [pre-merge-commit, pre-push]
 
+  # Needs docs-site/node_modules (npm ci in docs-site/). In CI the docs workflow builds the site, so this does not
+  # build it a second time there. The other files are those that its pages show (docs-site/plugins/).
+  - repo: local
+    hooks:
+      - id: docs-site-build
+        name: The docs site has no type error, broken link or missing text
+        entry: bash -c 'if [ -n "${CI:-}" ]; then exit 0; fi; cd docs-site && npm run -s typecheck && exec npm run -s build'
+        language: system
+        pass_filenames: false
+        files: ^(docs-site/|docs/[^/]+\.md$|[A-Z]+\.md$|\.env\.example$|backend/openapi\.json$|models/[^/]+\.tsv$|scripts/help\.sh$)
+        stages: [pre-push]
+
   # The 48 kinds of clip that a plain pytest run only samples; several minutes, so only when they can change.
   - repo: local
     hooks:
