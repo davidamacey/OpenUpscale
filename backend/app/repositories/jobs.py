@@ -87,7 +87,7 @@ def waiting_by_recipe(session: Session) -> list:
 
 
 def recent_times(session: Session, limit: int) -> list:
-    """(model, height, start, end) of the last finished jobs. Index: ix_jobs_status_id."""
+    """(model, height, start, end) of the last finished jobs. Index: ix_jobs_finished."""
     query = (
         select(Job.engine, Job.height, Job.started_at, Job.finished_at)
         .where(Job.status == "done", Job.started_at.is_not(None), Job.output_bytes.is_not(None))
