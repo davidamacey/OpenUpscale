@@ -124,7 +124,10 @@ def decode_errors(file: Path) -> tuple[int, set[str]]:
                "-fps_mode", "passthrough", "-enc_time_base", "demux", "-progress", "-", "-f", "null", "-"]  # fmt: skip
     done = subprocess.run(command, capture_output=True, text=True, check=False)
     counted = re.findall(r"^frame=(\d+)", done.stdout, re.MULTILINE)
-    complaints = {re.sub(r" @ 0x[0-9a-f]+", "", line) for line in done.stderr.splitlines()}
+    # Without addresses and track numbers, which differ between a file and its source.
+    complaints = {
+        re.sub(r" @ 0x[0-9a-f]+|(?<=st)#\d+:\d+", "", line) for line in done.stderr.splitlines()
+    }
     return int(counted[-1]) if counted else 0, complaints
 
 
