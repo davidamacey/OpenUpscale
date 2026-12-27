@@ -43,30 +43,30 @@ x-env: &env
   AI_GRADE: ${AI_GRADE:-on}
   AI_GRADE_FACES: ${AI_GRADE_FACES:-off}
 
-# Sources are mounted read-only. A missing folder is an error: Docker must not create an empty one.
+# Sources are mounted read-only. An unused one is an empty folder. One that is set but missing is an error:
+# Docker must not create it.
 x-media:
   - &media-tv
     type: bind
-    source: ${MEDIA_TV:?set MEDIA_TV in .env}
+    source: ${MEDIA_TV:-./docker/no-media}
     target: /media/tv
     read_only: true
     bind: {create_host_path: false}
   - &media-movies
     type: bind
-    source: ${MEDIA_MOVIES:?set MEDIA_MOVIES in .env}
+    source: ${MEDIA_MOVIES:-./docker/no-media}
     target: /media/movies
     read_only: true
     bind: {create_host_path: false}
   - &media-home
     type: bind
-    source: ${MEDIA_HOME:?set MEDIA_HOME in .env}
+    source: ${MEDIA_HOME:-./docker/no-media}
     target: /media/home
     read_only: true
     bind: {create_host_path: false}
-
   - &media-pictures
     type: bind
-    source: ${MEDIA_PICTURES:?set MEDIA_PICTURES in .env}
+    source: ${MEDIA_PICTURES:-./docker/no-media}
     target: /media/pictures
     read_only: true
     bind: {create_host_path: false}

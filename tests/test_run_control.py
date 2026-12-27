@@ -22,10 +22,17 @@ while (($#)); do
         --engine) engine=$2 ;;
         --width) width=$2 ;;
         --height) height=$2 ;;
+        --codec) codec=$2 ;;
+        --bits) bits=$2 ;;
     esac
     shift
 done
-resize() { ffmpeg -nostdin -v error -y -i "$in" -an -vf "scale=$width:$height$1" -c:v libx264 "$out"; }
+declare -A libraries=([hevc]=libx265 [h264]=libx264 [av1]=libsvtav1)
+((bits == 8)) && pixels=yuv420p || pixels=yuv420p10le
+resize() {
+    ffmpeg -nostdin -v error -y -i "$in" -an -vf "scale=$width:$height$1,format=$pixels" \
+        -c:v "${libraries[$codec]}" "$out"
+}
 """
 COPY = "resize\n"
 FAIL_AFTER_PARTIAL_OUTPUT = 'cp "$in" "$out"\nexit 1\n'

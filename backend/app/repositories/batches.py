@@ -1,0 +1,55 @@
+"""Queries on batches: the videos that were queued together."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from app.models import Batch, Job
+from app.repositories.jobs import LIVE
+
+
+def add(session: Session, batch: Batch) -> None:
+    session.add(batch)
+
+
+def get(session: Session, public_id: UUID) -> Batch | None:
+    """Index: uq_batches_public_id."""
+    return session.scalar(select(Batch).where(Batch.public_id == public_id))
+
+
+def page(session: Session, cursor: UUID | None, limit: int, active: bool) -> list[Batch]:
+    """Newest first. Index: pk_batches, uq_batches_public_id for the cursor; for the active ones
+    ix_jobs_status_id."""
+    query = select(Batch)
+    if active:
+        query = query.where(Batch.id.in_(select(Job.batch_id).where(Job.status.in_(LIVE))))
+    if cursor:
+        after = select(Batch.id).where(Batch.public_id == cursor).scalar_subquery()
+        query = query.where(Batch.id < after)
+    return list(session.scalars(query.order_by(Batch.id.desc()).limit(limit)))
+
+
+def counts(session: Session, keys: list[int]) -> dict[int, dict[str, int]]:
+    """Jobs by status, for each batch. Index: ix_jobs_batch_id_status."""
+    query = (
+        select(Job.batch_id, Job.status, func.count())
+        .where(Job.batch_id.in_(keys))
+        .group_by(Job.batch_id, Job.status)
+    )
+    found: dict[int, dict[str, int]] = {key: {} for key in keys}
+    for key, status, number in session.execute(query):
+        found[key][status] = number
+    return found
+
+
+def cancel(session: Session, key: int, now: datetime) -> None:
+    """One statement; the row locks are those the worker takes to publish. Index: ix_jobs_batch_id_status."""
+    session.execute(
+        update(Job)
+        .where(Job.batch_id == key, Job.status.in_(LIVE))
+        .values(status="cancelled", finished_at=now)
+    )

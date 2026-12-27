@@ -4,6 +4,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SETUP_RUNS=1
 # shellcheck source=scripts/checks.sh
 source "$ROOT/scripts/checks.sh"
 
@@ -28,7 +29,7 @@ Web app (media folders are mounted read-only):
   --port N           web page port (default 5480)
 
 Without these, usual places are searched (OPENUPSCALE_MEDIA_ROOTS, colon separated, replaces them); a kind that
-is not found gets an empty folder.
+is not found stays unused.
 EOF
 }
 
@@ -76,7 +77,7 @@ interactive=0
 
 if [[ -z $web ]]; then
     web=0
-    if [[ -f $ROOT/.env ]]; then
+    if web_is_set_up; then
         web=1
     elif ((${#given[@]})) || [[ -n $media_root || -n $port ]]; then
         web=1
@@ -89,7 +90,7 @@ fi
 # The card asked for, else the one the web app already uses.
 gpu_flag=$gpu
 if [[ -z $gpu ]]; then
-    ((! web)) || [[ ! -f $ROOT/.env ]] || gpu=$(env_value WORKER_GPU)
+    ((! web)) || gpu=$(env_value WORKER_GPU)
     [[ $gpu =~ ^[0-9]+$ ]] || gpu=${OPENUPSCALE_GPU:-0}
 fi
 
@@ -139,7 +140,7 @@ choose_media() {
     for kind in "${kinds[@]}"; do
         name=MEDIA_${kind^^}
         configured=""
-        [[ ! -f $ROOT/.env ]] || unset_value "$name" || configured=$(env_value "$name")
+        unset_value "$name" || configured=$(env_value "$name")
         if [[ -n ${given[$kind]:-} ]]; then
             media[$kind]=${given[$kind]}
         else
@@ -154,10 +155,10 @@ choose_media() {
                 [[ -z $found || -d $found ]] || die "not a folder: $found"
                 [[ -z $found ]] || found=$(realpath -- "$found")
             fi
-            # Compose needs all four: an unused one points at an empty folder.
-            media[$kind]=${found:-$ROOT/results/no-media}
+            # An unused one stays empty, and Compose mounts an empty folder for it.
+            media[$kind]=$found
         fi
-        echo "  $name = ${media[$kind]}"
+        echo "  $name = ${media[$kind]:-not used}"
     done
 }
 
@@ -182,10 +183,11 @@ set_env() { # set_env <file> <name> <value>
 draft_env() {
     local kind
     draft=$(mktemp "$ROOT/.env.new.XXXXXX") # mode 600
-    if [[ -f $ROOT/.env ]]; then
+    if web_is_set_up; then
         cat "$ROOT/.env" > "$draft"
         [[ -z $gpu_flag ]] || set_env "$draft" WORKER_GPU "$gpu_flag"
-        [[ -z $models_dir ]] || set_env "$draft" MODEL_STORE_DIR "$models_dir"
+        [[ -z $models_dir && -n $(env_value MODEL_STORE_DIR "$draft") ]] \
+            || set_env "$draft" MODEL_STORE_DIR "$model_store"
     else
         cat "$ROOT/.env.example" > "$draft"
         set_env "$draft" PUID "$(id -u)"
@@ -206,24 +208,22 @@ inside() {
 
 # The draft's folders: media present, writable ones outside them. Changes nothing.
 check_folders() {
-    local name folder media_name source_dir parent store
+    local name folder media_name source_dir parent
     cd "$ROOT"
     for media_name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES; do
         folder=$(env_value "$media_name" "$draft")
         name=${media_name#MEDIA_}
-        [[ -d $folder || $folder == "$ROOT/results/no-media" ]] \
+        [[ -z $folder || -d $folder ]] \
             || die "$media_name is not a folder: $folder (give it with --${name,,})"
     done
-    store=$(env_value MODEL_STORE_DIR "$draft")
-    [[ -n $store ]] || die "MODEL_STORE_DIR is not set in .env: give --models-dir DIR"
-    [[ $(realpath -m -- "$store") == $(realpath -m -- "$model_store") ]] \
-        || die "config.local and .env name different model stores: give --models-dir DIR to set both"
+    [[ $(realpath -m -- "$(env_value MODEL_STORE_DIR "$draft")") == "$(realpath -m -- "$model_store")" ]] \
+        || die "MODEL_STORE_DIR is another folder in your shell than in .env: give --models-dir DIR to choose"
     for name in OUTPUT_DIR WORK_DIR MODEL_STORE_DIR; do
         folder=$(env_value "$name" "$draft")
         [[ -n $folder ]] || die "$name is not set in .env"
         for media_name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES; do
             source_dir=$(env_value "$media_name" "$draft")
-            ! inside "$folder" "$source_dir" || die "$name must not be inside $media_name"
+            [[ -z $source_dir ]] || ! inside "$folder" "$source_dir" || die "$name must not be inside $media_name"
         done
         parent=$(realpath -m -- "$folder")
         while [[ ! -e $parent ]]; do parent=$(dirname "$parent"); done
@@ -234,9 +234,6 @@ check_folders() {
 make_folders() {
     local name
     cd "$ROOT"
-    for name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES; do
-        [[ $(env_value "$name" "$draft") != "$ROOT/results/no-media" ]] || mkdir -p "$ROOT/results/no-media"
-    done
     for name in OUTPUT_DIR WORK_DIR MODEL_STORE_DIR; do
         mkdir -p "$(env_value "$name" "$draft")"
     done
@@ -247,7 +244,7 @@ check_store() {
     local kind folder root name folders=()
     for kind in "${kinds[@]}"; do
         folders+=("${given[$kind]:-}")
-        [[ ! -f $ROOT/.env ]] || folders+=("$(env_value "MEDIA_${kind^^}")")
+        folders+=("$(env_value "MEDIA_${kind^^}")")
         while read -r folder; do folders+=("$folder"); done < <(usual_folders "$kind")
     done
     for folder in "${folders[@]}"; do
@@ -256,30 +253,24 @@ check_store() {
     done
 }
 
-# A store named in .env by an earlier web setup is the command line's store too, unless config.local says so.
+# One store for the command line and the web app: the option, the environment, .env, or the file that earlier
+# versions kept it in.
+old=$(old_store)
 if [[ -n $models_dir ]]; then
     model_store=$models_dir
-elif [[ -z ${MODEL_STORE_DIR:-} && -f $ROOT/.env ]]; then
+elif [[ -z ${MODEL_STORE_DIR:-} ]]; then
     stored=$(env_value MODEL_STORE_DIR)
-    if [[ -n $stored ]]; then
-        model_store=$(cd "$ROOT" && realpath -m -- "$stored")
-        [[ $model_store == "$ROOT/weights" ]] || models_dir=$model_store
-    fi
+    [[ -z $stored || -z $old || $(from_root "$stored") == "$(from_root "$old")" ]] \
+        || die "config.local and .env name different model stores: give --models-dir DIR to choose"
+    if [[ -n $old && -z $stored ]]; then models_dir=$(from_root "$old") && model_store=$models_dir; fi
 fi
 # The web app's check names the setting; the command line has no draft to check.
 ((web)) || check_store
 
-draft="" config_before="" config_changed=0
-# A run that stops part way puts config.local back and leaves .env as it was.
+draft=""
+# A run that stops part way leaves .env as it was.
 undo() {
     [[ -z $draft ]] || rm -f -- "$draft"
-    if ((config_changed)); then
-        if [[ -n $config_before ]]; then
-            mv -- "$config_before" "$ROOT/config.local"
-        else
-            rm -f -- "$ROOT/config.local"
-        fi
-    fi
 }
 trap undo EXIT
 
@@ -333,18 +324,6 @@ fi
 
 # --- install -----------------------------------------------------------------------------------
 
-# Written first: the scripts below read the model store from it.
-if [[ -n $models_dir ]]; then
-    if [[ -f $ROOT/config.local ]]; then
-        config_before=$(mktemp)
-        cp -p -- "$ROOT/config.local" "$config_before"
-    fi
-    config_changed=1
-    touch "$ROOT/config.local"
-    sed -i '/^MODEL_STORE_DIR=/d' "$ROOT/config.local"
-    end_line "$ROOT/config.local"
-    printf 'MODEL_STORE_DIR=%q\n' "$models_dir" >> "$ROOT/config.local"
-fi
 if ((web)); then
     make_folders
     # Also moves the secrets that an earlier version kept in .env.
@@ -359,12 +338,23 @@ docker run --rm --gpus "device=$gpu" --entrypoint nvidia-smi "$runner_image" -L 
 ((! build_web)) || (cd "$ROOT" && docker compose --env-file "$draft" build)
 
 # Everything worked: keep the settings.
-if ((web)); then
+if ((! web)) && [[ -n $models_dir ]]; then
+    draft=$(mktemp "$ROOT/.env.new.XXXXXX")
+    [[ ! -f $ROOT/.env ]] || cat "$ROOT/.env" > "$draft"
+    set_env "$draft" MODEL_STORE_DIR "$models_dir"
+fi
+if [[ -n $draft ]]; then
     mv -- "$draft" "$ROOT/.env"
     draft=""
 fi
-config_changed=0
-[[ -z $config_before ]] || rm -f -- "$config_before"
+if [[ -n $old ]]; then
+    sed -i '/^MODEL_STORE_DIR=/d' "$ROOT/config.local"
+    if [[ -s $ROOT/config.local ]]; then
+        echo "note: nothing reads config.local any more; its model store is now in .env"
+    else
+        rm -f -- "$ROOT/config.local"
+    fi
+fi
 
 echo
 echo "Ready."

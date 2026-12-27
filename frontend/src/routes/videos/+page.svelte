@@ -16,15 +16,17 @@
   import SearchBox from '#lib/components/ui/SearchBox.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
-  import { RESOLUTIONS } from '#lib/api/options.js';
+  import { labels } from '#lib/choices.js';
   import { loadView, saveView, type MediaView } from '#lib/gallery.js';
   import { basket } from '#lib/stores/basket.svelte.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
   import { UrlFilters } from '#lib/urlFilters.svelte.js';
-  import type { Engine, MediaEntry, MediaHit, Profile } from '#lib/api/types.js';
+  import type { Engine, MediaEntry, MediaHit, Preset } from '#lib/api/types.js';
 
   let roots = $state<string[] | null>(null);
   let engines = $state<Engine[]>([]);
-  let profiles = $state<Profile[]>([]);
+  let presets = $state<Preset[]>([]);
+  let preferred = $state<string | null>(null);
   let root = $state('');
   let path = $state('');
   /** The chosen video, and the media folder it is in. */
@@ -35,12 +37,13 @@
   /** Tailwind's `lg`: the details fit beside the list. */
   const wide = new MediaQuery('min-width: 64rem', true);
 
+  const resolutions = labels(optionsStore.all.resolutions);
   const UPSCALED = { true: 'Has an upscale', false: 'Has none' };
   const filters = $derived(
     new UrlFilters('/videos', {
       q: null,
       root: roots ?? [],
-      resolution: Object.keys(RESOLUTIONS),
+      resolution: Object.keys(resolutions),
       upscaled: Object.keys(UPSCALED),
     })
   );
@@ -78,8 +81,15 @@
   async function load() {
     error = '';
     try {
-      [roots, engines, profiles] = await Promise.all([api.roots(), api.engines(), api.profiles()]);
-      root ||= roots[0] ?? '';
+      const [found, models, all, preferences] = await Promise.all([
+        api.roots(),
+        api.engines(),
+        api.presets(),
+        api.preferences(),
+      ]);
+      [roots, engines, presets] = [found, models, all];
+      preferred = preferences.default_preset;
+      root ||= found[0] ?? '';
     } catch (err) {
       error = errorText(err);
     }
@@ -91,7 +101,16 @@
 {#snippet details({ root, entry }: { root: string; entry: MediaEntry })}
   {#key `${root}/${entry.path}`}
     <FileDetails {root} {entry}>
-      <QueueForm {root} path={entry.path} {engines} {profiles} />
+      {#snippet children(info)}
+        <QueueForm
+          {root}
+          path={entry.path}
+          lines={info.height}
+          {engines}
+          {preferred}
+          bind:presets
+        />
+      {/snippet}
     </FileDetails>
   {/key}
 {/snippet}
@@ -109,7 +128,7 @@
     <EmptyState
       icon="folder"
       title="No media folders"
-      description="Set the media folders in the .env file and restart."
+      description="No media folder has anything in it. Set them in the .env file and restart."
     />
   {:else if roots}
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -130,7 +149,7 @@
           <FilterSelect
             label="Resolution"
             all="Any resolution"
-            options={RESOLUTIONS}
+            options={resolutions}
             value={filters.values.resolution}
             onchange={(value) => filters.set('resolution', value)}
           />
@@ -191,7 +210,9 @@
           <p class="text-body text-fg-2">Select a video to see it.</p>
         {:else}
           <p class="text-body text-fg-2">Select a video to see it, or queue the whole folder.</p>
-          <QueueForm {root} {path} {engines} {profiles} folder />
+          {#key root}
+            <QueueForm {root} {path} {engines} {preferred} bind:presets folder />
+          {/key}
         {/if}
       </aside>
     </div>

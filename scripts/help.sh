@@ -7,6 +7,7 @@ OpenUpscale: make old SD video sharper and bigger.
 
   ./openupscale.sh setup [options]           install what is needed (same as ./setup-openupscale.sh)
   ./openupscale.sh doctor                    check this machine and say how to fix what is wrong
+  ./openupscale.sh encoders                  try the video encoders of this machine
   ./openupscale.sh info    <file>            show size, shape and interlacing
   ./openupscale.sh preview <file> [options]  30 s sample plus a side-by-side picture
   ./openupscale.sh upscale <file|folder> [options]
@@ -25,11 +26,15 @@ Options
   --seconds N        length of each compare excerpt (default 10)
   --motion M         auto (default), progressive, ivtc, match or bob
   --parity P         auto (default), tff or bff
-  --quality N        encoder quality, lower is better (default 20)
+  --quality Q        smaller, balanced (default), best, or the encoder's own number (lower is better)
+  --codec C          hevc (default), h264 (plays anywhere) or av1 (smallest, slow: on the CPU)
+  --bits N           8 (default) or 10, which can reduce banding but adds no detail
+  --container C      mkv (default, keeps every subtitle) or mp4 (phones, browsers, Apple)
+  --audio A          copy (default) or aac
   --start SEC        where a preview or compare begins (default 300)
   --dry-run          print what would happen, change nothing
 
-Audio and subtitles are copied (converted only if mkv cannot hold them). Source files are never modified, and
+Audio and subtitles are copied (converted only if the container cannot hold them). Source files are never modified, and
 finished outputs are skipped, so a stopped folder run can simply be started again.
 EOF
 }
@@ -42,7 +47,9 @@ render_help() {
   --gpu N      GPU number (default 0, or OPENUPSCALE_GPU)
   --motion M   auto (default), progressive, ivtc, match or bob
   --parity P   auto (default), tff or bff
-  --quality N  encoder quality, lower is better (default 20)
+  --quality Q  smaller, balanced (default), best, or the encoder's own number
+  --codec C    hevc (default), h264 or av1; --bits 8 (default) or 10
+  --container C  mkv (default) or mp4; --audio copy (default) or aac
   --dry-run    print what would happen, change nothing
 EOF
 }
@@ -57,6 +64,13 @@ command_help() {
 
 Checks ffmpeg and NVENC, Docker and its NVIDIA runtime, GPUs and free memory, images, model weights, disk space
 and the web app. Every problem comes with a fix. Changes nothing, prints no secrets. Exits 1 if anything fails.
+EOF
+            ;;
+        encoders)
+            cat << 'EOF'
+./openupscale.sh encoders
+
+Tries every codec and bit depth on a few frames, and prints: codec, bits, encoder, yes or no.
 EOF
             ;;
         info)

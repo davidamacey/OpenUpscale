@@ -2,7 +2,7 @@
 # Blind comparison of engines on the same excerpt. Sourced by openupscale.sh.
 # Uses its globals (out_dir, height, start, seconds, models, model, length).
 
-# cmd_compare <file>: writes A.mkv, B.mkv, ..., sheet.png and key.csv (open key.csv last).
+# cmd_compare <file>: writes A.mkv, B.mkv, ... (or .mp4), sheet.png and key.csv (open key.csv last).
 cmd_compare() {
     # Set by openupscale.sh.
     : "${models:?}" "${out_dir:?}" "${height:?}" "${seconds:?}" "${start:?}" "${dry_run:?}" "${isolated_status:?}"
@@ -23,7 +23,7 @@ cmd_compare() {
     stop_on_signals
     echo "label,model,wall_seconds,bytes" > "$dir/key.csv"
     for m in "${list[@]}"; do
-        out="$dir/${labels[i]}.mkv"
+        out="$dir/${labels[i]}.${container:?}"
         export model=$m
         began=$(date +%s)
         # Engine names are kept out of the console so the review stays blind.

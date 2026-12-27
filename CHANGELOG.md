@@ -44,6 +44,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Security: the API image is Alpine based, and the worker image drops its C headers, `pip` and `uv` and updates its packages.
 - Fixed: rotated video, MP4 subtitles, DVD LPCM audio, SD to HD colour, and short output being published.
 - Fixed: a failed or interrupted run no longer publishes a cut-off file; `gpu_smoke.sh` can now pass.
+- Choose how the finished file is written: HEVC, H.264 or AV1, three qualities, 8 or 10-bit, MKV or MP4, original or
+  AAC sound; on the Videos page and as `--codec`, `--quality`, `--bits`, `--container` and `--audio`. The worker tries
+  its encoders and only offers what works. HDR sources, and picture subtitles in MP4, are refused before the model
+  runs. A finished file is skipped or kept beside the new one, never replaced.
+- The queue can be steered: move a video to the top, try again, cancel a folder at once, pause after the running file.
+  It shows progress, speed, time left and the size of each result, and waits while the output disk is nearly full. A
+  folder may hold 2,000 videos. Blind rounds go before the next video instead of behind all of them.
+- Presets: say what a video is and press Queue. Each uses the model judged best for its kind of source, or until then
+  one that is labelled a suggestion; save your own. Queued work keeps the settings it was queued with.
+- Fixed: the model chosen on Judge was never used by the queue.
+- Settings page: preferences that are kept in the database, cards, folders and space, connections, and a report to copy
+  for help. Media folders that are not used may stay unset, and empty ones are not shown.
+- Changed: `.env` is the only settings file. The model store in `config.local` is no longer read; run
+  `./setup-openupscale.sh` once, which moves it. The placeholder database password is refused.
 - Read-only library inventory, media profile and model list.
 - Blind engine comparison, plain-resize control engine and a GPU smoke test.
 - Earlier attempts imported with their history under `legacy/`.

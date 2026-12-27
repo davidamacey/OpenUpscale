@@ -8,7 +8,11 @@
   import { formatTime } from '#lib/format.js';
   import type { MediaEntry, MediaInfo } from '#lib/api/types.js';
 
-  let { root, entry, children }: { root: string; entry: MediaEntry; children: Snippet } = $props();
+  let {
+    root,
+    entry,
+    children,
+  }: { root: string; entry: MediaEntry; children: Snippet<[MediaInfo]> } = $props();
   const path = $derived(entry.path);
 
   let info = $state<MediaInfo | null>(null);
@@ -52,7 +56,7 @@
     <dd>{info.audio_codecs.join(', ') || 'none'}</dd>
   </dl>
   <ClipForm {root} {path} duration={info.duration_s} />
-  {@render children()}
+  {@render children(info)}
 {:else}
   <p class="text-body text-fg-2" role="status">Reading the file</p>
 {/if}

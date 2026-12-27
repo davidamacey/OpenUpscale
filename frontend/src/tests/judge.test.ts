@@ -34,10 +34,10 @@ describe('the list of rounds', () => {
         return page([readyRound({ status })]);
       });
       render(JudgePage);
-      expect(await screen.findByText('rendering')).toBeVisible();
+      expect(await screen.findByText('Rendering', { selector: '.chip' })).toBeVisible();
       status = 'ready';
       await vi.advanceTimersByTimeAsync(6000);
-      expect(screen.getByText('ready')).toBeVisible();
+      expect(screen.getByText('Ready', { selector: '.chip' })).toBeVisible();
       const before = asked;
       await vi.advanceTimersByTimeAsync(20_000);
       expect(asked).toBe(before);

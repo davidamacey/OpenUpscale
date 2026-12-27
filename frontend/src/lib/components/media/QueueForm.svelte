@@ -1,68 +1,142 @@
-<!-- Queues one file, or every video in a folder, for upscaling. -->
+<!-- Queues one file, or every video in a folder, for upscaling: say what it is, and press Queue. -->
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { resolve } from '$app/paths';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import Icon from '../ui/Icon.svelte';
+  import OutputOptions from '../OutputOptions.svelte';
   import RenderOptions from '../RenderOptions.svelte';
+  import SavePreset from './SavePreset.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
   import { queuedNote } from '#lib/jobs.js';
+  import { rememberPreset, startPreset } from '#lib/lastPreset.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
-  import { SOURCE_KINDS, sourceKinds } from '#lib/api/options.js';
-  import type { Engine, Height, Motion, Profile, SourceKind } from '#lib/api/types.js';
+  import { defaultOf } from '#lib/choices.js';
+  import type { Engine, JobRequest, OnExisting, Preset } from '#lib/api/types.js';
 
   let {
     root,
     path,
     folder = false,
+    lines = null,
     engines,
-    profiles,
+    preferred = null,
+    presets = $bindable(),
   }: {
     root: string;
     path: string;
     folder?: boolean;
+    /** The height of the video, where it is known. */
+    lines?: number | null;
     engines: Engine[];
-    profiles: Profile[];
+    /** The preset of the preferences. */
+    preferred?: string | null;
+    presets: Preset[];
   } = $props();
 
-  let kind = $state<SourceKind | ''>('');
-  let note = $state('');
-  let engine = $state('');
-  let height = $state<Height>(1080);
-  let motion = $state<Motion>('auto');
-  let busy = $state(false);
-  let confirming = $state(false);
+  const draftOf = (preset: Preset) => ({
+    engine: preset.uses,
+    height: preset.height,
+    motion: preset.motion,
+    output_settings: { ...preset.output_settings },
+  });
+  type Draft = ReturnType<typeof draftOf>;
 
-  /** Fills in the model saved on Judge for this kind of source. */
-  function fill() {
-    if (!kind) return;
-    const label = SOURCE_KINDS[kind].toLowerCase();
-    const saved = profiles.find((p) => p.source_kind === kind)?.engine;
-    if (!saved) {
-      note = `No model is saved for ${label} yet.`;
-      return;
+  const first = untrack(() => startPreset(presets, root, localStorage, preferred) ?? presets[0]);
+  let presetId = $state(first.id);
+  let draft = $state<Draft>(draftOf(first));
+  let onExisting = $state<OnExisting>(defaultOf(optionsStore.all.on_existing));
+  let busy = $state(false);
+  let asking = $state<'' | 'queue' | 'save' | 'delete'>('');
+
+  const preset = $derived(presets.find((p) => p.id === presetId) ?? presets[0]);
+  const engine = $derived(engines.find((e) => e.id === draft.engine));
+  /** Only what differs from the preset. */
+  const overrides = $derived.by(() => {
+    const before = draftOf(preset);
+    const found: NonNullable<JobRequest['overrides']> = {};
+    if (draft.engine !== before.engine) found.engine = draft.engine;
+    if (draft.height !== before.height) found.height = draft.height;
+    if (draft.motion !== before.motion) found.motion = draft.motion;
+    if (JSON.stringify(draft.output_settings) !== JSON.stringify(before.output_settings)) {
+      found.output_settings = $state.snapshot(draft.output_settings);
     }
-    const found = engines.find((e) => e.id === saved);
-    engine = found?.installed ? saved : '';
-    note = engine ? '' : `${found?.name ?? saved} is saved for ${label} but not installed.`;
+    return found;
+  });
+  const changed = $derived(Object.keys(overrides).length > 0);
+  const own = $derived({
+    // A model nobody picked goes on following what is judged best.
+    engine: overrides.engine ?? preset.engine,
+    height: draft.height,
+    motion: draft.motion,
+    output_settings: $state.snapshot(draft.output_settings),
+  });
+
+  function choose(next: Preset) {
+    presetId = next.id;
+    draft = draftOf(next);
+    rememberPreset(localStorage, root, next.id);
   }
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
     // A folder can be a whole library.
-    if (folder) confirming = true;
+    if (folder) asking = 'queue';
     else void queue();
   }
 
-  async function queue() {
-    confirming = false;
+  async function attempt(work: () => Promise<string>) {
+    asking = '';
     busy = true;
     try {
-      toast.success(queuedNote(await api.createJobs({ root, path, engine, height, motion })));
+      toast.success(await work());
     } catch (err) {
       toast.error(errorText(err));
     } finally {
       busy = false;
     }
+  }
+
+  const queue = () =>
+    attempt(async () =>
+      queuedNote(
+        await api.createJobs({
+          root,
+          path,
+          preset_id: preset.id,
+          overrides,
+          on_existing: onExisting,
+        })
+      )
+    );
+
+  const update = () =>
+    attempt(async () => {
+      const { id, name, source_kind } = preset;
+      if (!source_kind) throw new Error('a preset of your own has a kind of source');
+      const saved = await api.updatePreset(id, { ...own, name, source_kind });
+      presets = presets.map((p) => (p.id === id ? saved : p));
+      choose(saved);
+      return `Saved ${name}`;
+    });
+
+  const remove = () =>
+    attempt(async () => {
+      const { id, name } = preset;
+      await api.deletePreset(id);
+      const left = presets.filter((p) => p.id !== id);
+      choose(startPreset(left, root, localStorage, preferred) ?? left[0]);
+      presets = left;
+      return `Deleted ${name}`;
+    });
+
+  function added(saved: Preset) {
+    asking = '';
+    presets = [...presets, saved];
+    choose(saved);
+    toast.success(`Saved ${saved.name}`);
   }
 </script>
 
@@ -71,38 +145,102 @@
     {folder ? 'Upscale every video in this folder' : 'Upscale the whole file'}
   </h3>
   <label class="block text-meta text-fg-2">
-    Kind of source
-    <select class="select mt-1 w-full" bind:value={kind} onchange={fill}>
-      <option value="" disabled>Choose (optional)</option>
-      {#each sourceKinds as value (value)}
-        <option {value}>{SOURCE_KINDS[value]}</option>
-      {/each}
+    What is it?
+    <select
+      class="select mt-1 w-full"
+      bind:value={
+        () => presetId, (id) => choose(presets.find((candidate) => candidate.id === id) ?? preset)
+      }
+    >
+      <optgroup label="Built in">
+        {#each presets.filter((p) => p.built_in) as p (p.id)}
+          <option value={p.id}>{p.name}</option>
+        {/each}
+      </optgroup>
+      {#if presets.some((p) => !p.built_in)}
+        <optgroup label="Your own">
+          {#each presets.filter((p) => !p.built_in) as p (p.id)}
+            <option value={p.id}>{p.name}</option>
+          {/each}
+        </optgroup>
+      {/if}
     </select>
   </label>
-  {#if note}<p class="text-meta text-fg-2" role="status">{note}</p>{/if}
-  <label class="block text-meta text-fg-2">
-    Model
-    <select class="select mt-1 w-full" required bind:value={engine}>
-      <option value="" disabled>Choose a model</option>
-      {#each engines.filter((m) => m.installed) as m (m.id)}
-        <option value={m.id}>{m.name}</option>
-      {/each}
-    </select>
-  </label>
-  <div class="grid grid-cols-2 gap-2">
-    <RenderOptions bind:height bind:motion />
-  </div>
-  <button type="submit" class="btn" disabled={!engine || busy}>
+  <p class="text-body text-fg-2">
+    {preset.summary}{changed ? ', with your changes' : ''}.
+    {#if !overrides.engine}<span class="chip">{preset.basis_label}</span>{/if}
+  </p>
+
+  {#if engine && !engine.installed}
+    <p class="text-body text-warn-text" role="status">
+      {engine.name} is not downloaded.
+      <a class="underline" href={resolve('/models')}>Download it on the Models page</a>, or choose
+      another model below.
+    </p>
+  {:else if engine && lines && lines < engine.min_lines}
+    <p class="text-body text-warn-text" role="status">
+      This video has {lines} lines and {engine.name} is advised from {engine.min_lines}. Another
+      model may suit it better.
+    </p>
+  {/if}
+
+  <details>
+    <summary class="cursor-pointer py-1 text-meta text-fg-2">Change settings</summary>
+    <div class="mt-1 space-y-2">
+      <label class="block text-meta text-fg-2">
+        Model
+        <select class="select mt-1 w-full" bind:value={draft.engine}>
+          {#each engines as m (m.id)}
+            <option value={m.id} disabled={!m.installed}>
+              {m.name}{m.installed ? '' : ' (not downloaded)'}
+            </option>
+          {/each}
+        </select>
+      </label>
+      <div class="grid grid-cols-2 gap-2">
+        <RenderOptions bind:height={draft.height} bind:motion={draft.motion} />
+      </div>
+      <OutputOptions bind:settings={draft.output_settings} bind:onExisting />
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn-sm" onclick={() => (asking = 'save')}>
+          Save as preset
+        </button>
+        {#if !preset.built_in}
+          <button type="button" class="btn-sm" disabled={!changed || busy} onclick={update}>
+            Save changes
+          </button>
+          <button type="button" class="btn-sm" disabled={busy} onclick={() => (asking = 'delete')}>
+            Delete preset
+          </button>
+        {/if}
+      </div>
+    </div>
+  </details>
+  <button type="submit" class="btn" disabled={!engine?.installed || busy}>
     <Icon name="list" /> Queue
   </button>
 </form>
 
-{#if confirming}
+{#if asking === 'queue'}
   <ConfirmDialog
     title="Queue the folder?"
     message="Every video in {root}/{path} is added to the queue."
     confirmLabel="Queue them"
     onconfirm={queue}
-    oncancel={() => (confirming = false)}
+    oncancel={() => (asking = '')}
+  />
+{:else if asking === 'delete'}
+  <ConfirmDialog
+    title="Delete {preset.name}?"
+    message="Videos already in the queue keep their settings."
+    onconfirm={remove}
+    oncancel={() => (asking = '')}
+  />
+{:else if asking === 'save'}
+  <SavePreset
+    settings={own}
+    kind={preset.source_kind}
+    onsaved={added}
+    onclose={() => (asking = '')}
   />
 {/if}

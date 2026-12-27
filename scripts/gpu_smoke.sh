@@ -44,4 +44,26 @@ for model in "${engines[@]}"; do
         failed=1
     fi
 done
+
+# Every way of writing the file that this machine says it can, on the plain resize.
+mapfile -t encoders < <("$root/openupscale.sh" encoders)
+for line in "${encoders[@]}" "hevc 8 mp4 yes"; do
+    read -r codec bits name works <<< "$line"
+    [[ $works == yes ]] || continue
+    container=mkv
+    [[ $name != mp4 ]] || container=mp4
+    out="$work/$codec-$bits-$container"
+    set +e
+    "$root/openupscale.sh" upscale "$work/in/in.avi" -o "$out" --height 720 --gpu "$gpu" --model lanczos \
+        --motion progressive --codec "$codec" --bits "$bits" --container "$container" > /dev/null
+    got=$(ffprobe -v error -count_frames -select_streams v:0 \
+        -show_entries stream=codec_name,pix_fmt,nb_read_frames -of csv=p=0 "$out/in.720p.$container")
+    set -e
+    if [[ $got == "$codec,yuv420p$( ((bits == 8)) || echo 10le),50" ]]; then
+        echo "ok   $codec $bits-bit in $container ($name)"
+    else
+        echo "FAIL $codec $bits-bit in $container ($name): got ${got:-nothing}" >&2
+        failed=1
+    fi
+done
 exit "$failed"

@@ -106,6 +106,174 @@
         "title": "Agreement",
         "type": "object"
       },
+      "AudioChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "copy",
+              "aac"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "AudioChoice",
+        "type": "object"
+      },
+      "Batch": {
+        "description": "How many of its jobs have each status.",
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "running": {
+            "title": "Running",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "created_at",
+          "queued",
+          "running",
+          "done",
+          "failed",
+          "cancelled"
+        ],
+        "title": "Batch",
+        "type": "object"
+      },
+      "BatchName": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "BatchName",
+        "type": "object"
+      },
+      "BitDepthChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              8,
+              10
+            ],
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "BitDepthChoice",
+        "type": "object"
+      },
       "Clip": {
         "properties": {
           "frame_rate": {
@@ -184,6 +352,117 @@
         "title": "ClipRequest",
         "type": "object"
       },
+      "CodecChoice": {
+        "properties": {
+          "bit_depths": {
+            "default": [],
+            "items": {
+              "enum": [
+                8,
+                10
+              ],
+              "type": "integer"
+            },
+            "title": "Bit Depths",
+            "type": "array"
+          },
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "hevc",
+              "h264",
+              "av1"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "CodecChoice",
+        "type": "object"
+      },
+      "ContainerChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "mkv",
+              "mp4"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "ContainerChoice",
+        "type": "object"
+      },
       "Engine": {
         "properties": {
           "description": {
@@ -202,6 +481,11 @@
             "title": "Licence",
             "type": "string"
           },
+          "min_lines": {
+            "description": "fewest lines of a source it is advised for",
+            "title": "Min Lines",
+            "type": "integer"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -212,7 +496,8 @@
           "name",
           "description",
           "licence",
-          "installed"
+          "installed",
+          "min_lines"
         ],
         "title": "Engine",
         "type": "object"
@@ -232,6 +517,11 @@
       },
       "Folder": {
         "properties": {
+          "empty": {
+            "description": "holds nothing: not used, or a share that is away",
+            "title": "Empty",
+            "type": "boolean"
+          },
           "free_gb": {
             "title": "Free Gb",
             "type": "number"
@@ -253,7 +543,8 @@
           "name",
           "path",
           "writable",
-          "free_gb"
+          "free_gb",
+          "empty"
         ],
         "title": "Folder",
         "type": "object"
@@ -426,8 +717,70 @@
         "title": "Grading",
         "type": "object"
       },
+      "HeightChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              480,
+              720,
+              1080,
+              2160
+            ],
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "HeightChoice",
+        "type": "object"
+      },
       "Job": {
         "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what it was queued with"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -436,6 +789,18 @@
           "engine": {
             "title": "Engine",
             "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
           },
           "height": {
             "enum": [
@@ -453,7 +818,6 @@
             "type": "string"
           },
           "log": {
-            "default": "",
             "title": "Log",
             "type": "string"
           },
@@ -468,6 +832,18 @@
             "title": "Motion",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it failed or was skipped, in one line",
+            "title": "Note"
+          },
           "output": {
             "anyOf": [
               {
@@ -479,9 +855,58 @@
             ],
             "title": "Output"
           },
+          "output_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Bytes"
+          },
+          "output_settings": {
+            "$ref": "#/components/schemas/OutputSettings"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the name of the preset it was queued with",
+            "title": "Preset"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only while it runs"
+          },
           "source": {
             "title": "Source",
             "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
           },
           "status": {
             "enum": [
@@ -498,47 +923,117 @@
         "required": [
           "id",
           "source",
+          "batch",
+          "preset",
           "engine",
           "height",
           "motion",
           "status",
-          "created_at"
+          "output_settings",
+          "progress",
+          "output",
+          "output_bytes",
+          "note",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "log"
         ],
         "title": "Job",
         "type": "object"
       },
+      "JobProgress": {
+        "properties": {
+          "fps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fps"
+          },
+          "frames_done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frames Done"
+          },
+          "frames_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null while it is not known",
+            "title": "Frames Total"
+          },
+          "left_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null until the speed has settled",
+            "title": "Left S"
+          },
+          "stage": {
+            "enum": [
+              "preparing",
+              "repairing",
+              "upscaling",
+              "writing"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "frames_done",
+          "frames_total",
+          "fps",
+          "left_s"
+        ],
+        "title": "JobProgress",
+        "type": "object"
+      },
       "JobRequest": {
         "properties": {
-          "engine": {
-            "title": "Engine",
+          "on_existing": {
+            "default": "skip",
+            "description": "what to do when a finished file has the name already",
+            "enum": [
+              "skip",
+              "keep_both"
+            ],
+            "title": "On Existing",
             "type": "string"
           },
-          "height": {
-            "default": 1080,
-            "enum": [
-              480,
-              720,
-              1080,
-              2160
-            ],
-            "title": "Height",
-            "type": "integer"
-          },
-          "motion": {
-            "default": "auto",
-            "enum": [
-              "auto",
-              "progressive",
-              "ivtc",
-              "match",
-              "bob"
-            ],
-            "title": "Motion",
-            "type": "string"
+          "overrides": {
+            "$ref": "#/components/schemas/Overrides",
+            "default": {}
           },
           "path": {
             "description": "a video file, or a folder to queue every video in it",
             "title": "Path",
+            "type": "string"
+          },
+          "preset_id": {
+            "title": "Preset Id",
             "type": "string"
           },
           "root": {
@@ -549,9 +1044,281 @@
         "required": [
           "root",
           "path",
-          "engine"
+          "preset_id"
         ],
         "title": "JobRequest",
+        "type": "object"
+      },
+      "JobStageChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "preparing",
+              "repairing",
+              "upscaling",
+              "writing"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "JobStageChoice",
+        "type": "object"
+      },
+      "JobStatusChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "JobStatusChoice",
+        "type": "object"
+      },
+      "JobSummary": {
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what it was queued with"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "engine": {
+            "title": "Engine",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "height": {
+            "enum": [
+              480,
+              720,
+              1080,
+              2160
+            ],
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "motion": {
+            "enum": [
+              "auto",
+              "progressive",
+              "ivtc",
+              "match",
+              "bob"
+            ],
+            "title": "Motion",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it failed or was skipped, in one line",
+            "title": "Note"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output"
+          },
+          "output_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Bytes"
+          },
+          "output_settings": {
+            "$ref": "#/components/schemas/OutputSettings"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the name of the preset it was queued with",
+            "title": "Preset"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only while it runs"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "batch",
+          "preset",
+          "engine",
+          "height",
+          "motion",
+          "status",
+          "output_settings",
+          "progress",
+          "output",
+          "output_bytes",
+          "note",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "JobSummary",
         "type": "object"
       },
       "MediaEntry": {
@@ -800,6 +1567,234 @@
         "title": "MediaInfo",
         "type": "object"
       },
+      "MotionChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "auto",
+              "progressive",
+              "ivtc",
+              "match",
+              "bob"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "MotionChoice",
+        "type": "object"
+      },
+      "MoveRequest": {
+        "properties": {
+          "to": {
+            "const": "top",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "title": "MoveRequest",
+        "type": "object"
+      },
+      "OnExistingChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "skip",
+              "keep_both"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "OnExistingChoice",
+        "type": "object"
+      },
+      "Options": {
+        "description": "Every fixed choice, in the order to show it.",
+        "properties": {
+          "audio": {
+            "items": {
+              "$ref": "#/components/schemas/AudioChoice"
+            },
+            "title": "Audio",
+            "type": "array"
+          },
+          "bit_depths": {
+            "items": {
+              "$ref": "#/components/schemas/BitDepthChoice"
+            },
+            "title": "Bit Depths",
+            "type": "array"
+          },
+          "codecs": {
+            "items": {
+              "$ref": "#/components/schemas/CodecChoice"
+            },
+            "title": "Codecs",
+            "type": "array"
+          },
+          "containers": {
+            "items": {
+              "$ref": "#/components/schemas/ContainerChoice"
+            },
+            "title": "Containers",
+            "type": "array"
+          },
+          "heights": {
+            "items": {
+              "$ref": "#/components/schemas/HeightChoice"
+            },
+            "title": "Heights",
+            "type": "array"
+          },
+          "job_stages": {
+            "items": {
+              "$ref": "#/components/schemas/JobStageChoice"
+            },
+            "title": "Job Stages",
+            "type": "array"
+          },
+          "job_statuses": {
+            "items": {
+              "$ref": "#/components/schemas/JobStatusChoice"
+            },
+            "title": "Job Statuses",
+            "type": "array"
+          },
+          "motions": {
+            "items": {
+              "$ref": "#/components/schemas/MotionChoice"
+            },
+            "title": "Motions",
+            "type": "array"
+          },
+          "on_existing": {
+            "items": {
+              "$ref": "#/components/schemas/OnExistingChoice"
+            },
+            "title": "On Existing",
+            "type": "array"
+          },
+          "qualities": {
+            "items": {
+              "$ref": "#/components/schemas/QualityChoice"
+            },
+            "title": "Qualities",
+            "type": "array"
+          },
+          "resolutions": {
+            "items": {
+              "$ref": "#/components/schemas/ResolutionChoice"
+            },
+            "title": "Resolutions",
+            "type": "array"
+          },
+          "round_statuses": {
+            "items": {
+              "$ref": "#/components/schemas/RoundStatusChoice"
+            },
+            "title": "Round Statuses",
+            "type": "array"
+          },
+          "source_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/SourceKindChoice"
+            },
+            "title": "Source Kinds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source_kinds",
+          "motions",
+          "heights",
+          "codecs",
+          "qualities",
+          "bit_depths",
+          "containers",
+          "audio",
+          "on_existing",
+          "resolutions",
+          "round_statuses",
+          "job_statuses",
+          "job_stages"
+        ],
+        "title": "Options",
+        "type": "object"
+      },
       "Original": {
         "description": "The excerpt before any upscaling, to compare with. Not an entry: it has no label and no score.",
         "properties": {
@@ -927,11 +1922,128 @@
         "title": "Output",
         "type": "object"
       },
-      "Page_Job_": {
+      "OutputSettings": {
+        "description": "How the finished file is written. The same rules are in scripts/output.sh, for the command line.",
+        "properties": {
+          "audio": {
+            "default": "copy",
+            "enum": [
+              "copy",
+              "aac"
+            ],
+            "title": "Audio",
+            "type": "string"
+          },
+          "bit_depth": {
+            "default": 8,
+            "enum": [
+              8,
+              10
+            ],
+            "title": "Bit Depth",
+            "type": "integer"
+          },
+          "codec": {
+            "default": "hevc",
+            "enum": [
+              "hevc",
+              "h264",
+              "av1"
+            ],
+            "title": "Codec",
+            "type": "string"
+          },
+          "container": {
+            "default": "mkv",
+            "enum": [
+              "mkv",
+              "mp4"
+            ],
+            "title": "Container",
+            "type": "string"
+          },
+          "quality": {
+            "default": "balanced",
+            "enum": [
+              "smaller",
+              "balanced",
+              "best"
+            ],
+            "title": "Quality",
+            "type": "string"
+          }
+        },
+        "title": "OutputSettings",
+        "type": "object"
+      },
+      "Overrides": {
+        "description": "What to do differently from the preset, for these videos only.",
+        "properties": {
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "enum": [
+                  480,
+                  720,
+                  1080,
+                  2160
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "progressive",
+                  "ivtc",
+                  "match",
+                  "bob"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "output_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "Overrides",
+        "type": "object"
+      },
+      "Page_Batch_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/Job"
+              "$ref": "#/components/schemas/Batch"
             },
             "title": "Items",
             "type": "array"
@@ -951,7 +2063,34 @@
         "required": [
           "items"
         ],
-        "title": "Page[Job]",
+        "title": "Page[Batch]",
+        "type": "object"
+      },
+      "Page_JobSummary_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JobSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[JobSummary]",
         "type": "object"
       },
       "Page_MediaEntry_": {
@@ -1035,6 +2174,250 @@
         "title": "Page[RoundSummary]",
         "type": "object"
       },
+      "Preferences": {
+        "properties": {
+          "default_preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what Videos starts with; null: the preset made for the media folder",
+            "title": "Default Preset"
+          },
+          "min_free_disk_gb": {
+            "description": "in the output folder",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Min Free Disk Gb",
+            "type": "integer"
+          },
+          "min_free_gpu_mb": {
+            "description": "0: not looked at",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Min Free Gpu Mb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "default_preset",
+          "min_free_disk_gb",
+          "min_free_gpu_mb"
+        ],
+        "title": "Preferences",
+        "type": "object"
+      },
+      "Preset": {
+        "description": "Everything a job needs, for one kind of source.",
+        "properties": {
+          "basis": {
+            "enum": [
+              "judged",
+              "suggested",
+              "chosen"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "basis_label": {
+            "title": "Basis Label",
+            "type": "string"
+          },
+          "built_in": {
+            "description": "cannot be changed",
+            "title": "Built In",
+            "type": "boolean"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the model judged best for this kind of source",
+            "title": "Engine"
+          },
+          "height": {
+            "default": 1080,
+            "enum": [
+              480,
+              720,
+              1080,
+              2160
+            ],
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "installed": {
+            "description": "that model is downloaded",
+            "title": "Installed",
+            "type": "boolean"
+          },
+          "motion": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "progressive",
+              "ivtc",
+              "match",
+              "bob"
+            ],
+            "title": "Motion",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "output_settings": {
+            "$ref": "#/components/schemas/OutputSettings",
+            "default": {
+              "audio": "copy",
+              "bit_depth": 8,
+              "codec": "hevc",
+              "container": "mkv",
+              "quality": "balanced"
+            }
+          },
+          "roots": {
+            "description": "the media folders that start with this preset",
+            "items": {
+              "type": "string"
+            },
+            "title": "Roots",
+            "type": "array"
+          },
+          "source_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "live-action",
+                  "film",
+                  "interlaced",
+                  "black-and-white",
+                  "animation",
+                  "home-video"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Kind"
+          },
+          "summary": {
+            "description": "what will be made, in one line",
+            "title": "Summary",
+            "type": "string"
+          },
+          "uses": {
+            "description": "the model a job queued now gets",
+            "title": "Uses",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "source_kind",
+          "id",
+          "built_in",
+          "uses",
+          "basis",
+          "basis_label",
+          "installed",
+          "summary",
+          "roots"
+        ],
+        "title": "Preset",
+        "type": "object"
+      },
+      "PresetRequest": {
+        "properties": {
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the model judged best for this kind of source",
+            "title": "Engine"
+          },
+          "height": {
+            "default": 1080,
+            "enum": [
+              480,
+              720,
+              1080,
+              2160
+            ],
+            "title": "Height",
+            "type": "integer"
+          },
+          "motion": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "progressive",
+              "ivtc",
+              "match",
+              "bob"
+            ],
+            "title": "Motion",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "output_settings": {
+            "$ref": "#/components/schemas/OutputSettings",
+            "default": {
+              "audio": "copy",
+              "bit_depth": 8,
+              "codec": "hevc",
+              "container": "mkv",
+              "quality": "balanced"
+            }
+          },
+          "source_kind": {
+            "enum": [
+              "live-action",
+              "film",
+              "interlaced",
+              "black-and-white",
+              "animation",
+              "home-video"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "source_kind"
+        ],
+        "title": "PresetRequest",
+        "type": "object"
+      },
       "Profile": {
         "properties": {
           "engine": {
@@ -1098,15 +2481,143 @@
         "title": "ProfileRequest",
         "type": "object"
       },
-      "QueuedJobs": {
-        "description": "One job per video. A video that was already queued or running has its earlier job here.",
+      "QualityChoice": {
         "properties": {
-          "jobs": {
-            "items": {
-              "$ref": "#/components/schemas/Job"
-            },
-            "title": "Jobs",
-            "type": "array"
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "smaller",
+              "balanced",
+              "best"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "QualityChoice",
+        "type": "object"
+      },
+      "Queue": {
+        "properties": {
+          "free_disk_gb": {
+            "description": "in the output folder",
+            "title": "Free Disk Gb",
+            "type": "number"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why no waiting job starts now",
+            "title": "Hold"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "waiting_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "for all that wait, about; null unless a job with the same model and height has finished for each",
+            "title": "Waiting S"
+          }
+        },
+        "required": [
+          "paused",
+          "hold",
+          "waiting",
+          "waiting_s",
+          "free_disk_gb"
+        ],
+        "title": "Queue",
+        "type": "object"
+      },
+      "QueueRequest": {
+        "properties": {
+          "paused": {
+            "description": "the job that runs finishes; none starts. Rounds still run",
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "title": "QueueRequest",
+        "type": "object"
+      },
+      "QueuedBatch": {
+        "description": "What became of a request for jobs.",
+        "properties": {
+          "already": {
+            "description": "videos that were queued or running already",
+            "title": "Already",
+            "type": "integer"
+          },
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Batch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when no job was made"
+          },
+          "finished": {
+            "description": "videos left out because their finished file is there",
+            "title": "Finished",
+            "type": "integer"
           },
           "skipped": {
             "description": "videos left out because their name is not valid UTF-8",
@@ -1115,10 +2626,62 @@
           }
         },
         "required": [
-          "jobs",
+          "batch",
+          "already",
+          "finished",
           "skipped"
         ],
-        "title": "QueuedJobs",
+        "title": "QueuedBatch",
+        "type": "object"
+      },
+      "ResolutionChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "sd",
+              "hd",
+              "uhd"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "ResolutionChoice",
         "type": "object"
       },
       "Result": {
@@ -1394,6 +2957,58 @@
         "title": "RoundRequest",
         "type": "object"
       },
+      "RoundStatusChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "rendering",
+              "ready",
+              "scored",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "RoundStatusChoice",
+        "type": "object"
+      },
       "RoundSummary": {
         "properties": {
           "created_at": {
@@ -1550,6 +3165,59 @@
         "title": "SignInRequest",
         "type": "object"
       },
+      "SourceKindChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "live-action",
+              "film",
+              "interlaced",
+              "black-and-white",
+              "animation",
+              "home-video"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "SourceKindChoice",
+        "type": "object"
+      },
       "System": {
         "properties": {
           "folders": {
@@ -1578,12 +3246,17 @@
             "title": "Plex",
             "type": "string"
           },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
           "worker_online": {
             "title": "Worker Online",
             "type": "boolean"
           }
         },
         "required": [
+          "version",
           "gpus",
           "folders",
           "worker_online",
@@ -1627,6 +3300,223 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/batches": {
+      "get": {
+        "operationId": "list_batches_api_batches_get",
+        "parameters": [
+          {
+            "description": "only those with jobs waiting or running",
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "only those with jobs waiting or running",
+              "title": "Active",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Batch_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Batches",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/cancel": {
+      "post": {
+        "operationId": "cancel_batch_api_batches__batch_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Cancel Batch",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
     "/api/clips/{clip_id}/original": {
       "get": {
         "operationId": "original_video_api_clips__clip_id__original_get",
@@ -2119,6 +4009,29 @@
               ],
               "title": "Status"
             }
+          },
+          {
+            "description": "waiting: in the order of the queue; the others newest first",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "now",
+                    "waiting",
+                    "finished"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "waiting: in the order of the queue; the others newest first",
+              "title": "View"
+            }
           }
         ],
         "responses": {
@@ -2126,7 +4039,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_Job_"
+                  "$ref": "#/components/schemas/Page_JobSummary_"
                 }
               }
             },
@@ -2215,7 +4128,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueuedJobs"
+                  "$ref": "#/components/schemas/QueuedBatch"
                 }
               }
             },
@@ -2469,6 +4382,202 @@
           }
         },
         "summary": "Cancel Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}/move": {
+      "post": {
+        "operationId": "move_job_api_jobs__job_id__move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Move Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}/retry": {
+      "post": {
+        "operationId": "retry_job_api_jobs__job_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Retry Job",
         "tags": [
           "jobs"
         ]
@@ -3232,6 +5341,87 @@
         ]
       }
     },
+    "/api/options": {
+      "get": {
+        "operationId": "option_list_api_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Options"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Option List",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/api/outputs/{output_id}/video": {
       "get": {
         "operationId": "output_video_api_outputs__output_id__video_get",
@@ -3324,6 +5514,535 @@
         "summary": "Output Video",
         "tags": [
           "judge"
+        ]
+      }
+    },
+    "/api/preferences": {
+      "get": {
+        "operationId": "get_preferences_api_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Preferences",
+        "tags": [
+          "preferences"
+        ]
+      },
+      "put": {
+        "operationId": "save_preferences_api_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Save Preferences",
+        "tags": [
+          "preferences"
+        ]
+      }
+    },
+    "/api/presets": {
+      "get": {
+        "operationId": "list_presets_api_presets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Preset"
+                  },
+                  "title": "Response List Presets Api Presets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Presets",
+        "tags": [
+          "presets"
+        ]
+      },
+      "post": {
+        "operationId": "create_preset_api_presets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Preset",
+        "tags": [
+          "presets"
+        ]
+      }
+    },
+    "/api/presets/{preset_id}": {
+      "delete": {
+        "operationId": "delete_preset_api_presets__preset_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Delete Preset",
+        "tags": [
+          "presets"
+        ]
+      },
+      "put": {
+        "operationId": "update_preset_api_presets__preset_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Update Preset",
+        "tags": [
+          "presets"
         ]
       }
     },
@@ -3519,6 +6238,176 @@
         "summary": "Put Profile",
         "tags": [
           "judge"
+        ]
+      }
+    },
+    "/api/queue": {
+      "get": {
+        "operationId": "queue_state_api_queue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Queue State",
+        "tags": [
+          "queue"
+        ]
+      },
+      "put": {
+        "operationId": "steer_queue_api_queue_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Steer Queue",
+        "tags": [
+          "queue"
         ]
       }
     },

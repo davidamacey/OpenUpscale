@@ -58,8 +58,7 @@ def profiles(session: Session) -> list[schemas.Profile]:
 def set_profile(
     session: Session, source_kind: str, request: schemas.ProfileRequest
 ) -> schemas.Profile:
-    if request.engine not in engines.ENGINES:
-        raise Invalid(f"unknown engine: {request.engine}")
+    engines.require_known(request.engine)
     round_key = None
     if request.round_id:
         found = rounds.key_of(session, request.round_id)

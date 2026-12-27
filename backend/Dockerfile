@@ -20,7 +20,8 @@ COPY backend/alembic.ini ./
 COPY backend/app ./app
 COPY backend/migrations ./migrations
 COPY models/manifest.tsv /app/models/manifest.tsv
-COPY scripts/fetch_models.sh /app/scripts/fetch_models.sh
+COPY scripts/env_file.sh scripts/fetch_models.sh /app/scripts/
+COPY VERSION /app/VERSION
 USER 1000:1000
 EXPOSE 8000
 # The tables are made by the `migrate` service, which runs `alembic upgrade head` in this image.

@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from sqlalchemy import (
     JSON,
     BigInteger,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Identity,
@@ -18,6 +19,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    false,
     func,
     text,
 )
@@ -28,7 +30,12 @@ NAMING = {
     "uq": "uq_%(table_name)s_%(column_0_N_name)s",
     "fk": "fk_%(table_name)s_%(column_0_N_name)s",
     "pk": "pk_%(table_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
 }
+# For the rows from before the settings were stored.
+OUTPUT_DEFAULTS = (
+    '{"codec": "hevc", "quality": "balanced", "bit_depth": 8, "container": "mkv", "audio": "copy"}'
+)
 # SQLite (tests) only auto-numbers a column declared INTEGER.
 BigKey = BigInteger().with_variant(Integer, "sqlite")
 
@@ -152,11 +159,28 @@ class OutputGrade(Keyed, Timed, Base):
     metrics: Mapped[dict] = mapped_column(JSON)
 
 
+class Batch(Public, Timed, Base):
+    """What was queued together: one video, or those of a folder."""
+
+    __tablename__ = "batches"
+
+    label: Mapped[str] = mapped_column(Text)
+
+
 class Job(Public, Timed, Leased, Base):
     __tablename__ = "jobs"
     __table_args__ = (
         # The worker's sweep reads jobs by status.
         Index(None, "status", "id"),
+        # The order of the queue.
+        Index(
+            "ix_jobs_waiting",
+            "position",
+            "id",
+            postgresql_where=text("status = 'queued'"),
+            sqlite_where=text("status = 'queued'"),
+        ),
+        Index(None, "batch_id", "status"),
         _trigrams("jobs", "path"),
         # Two live jobs must never write the same file.
         Index(
@@ -170,12 +194,31 @@ class Job(Public, Timed, Leased, Base):
 
     root: Mapped[str] = mapped_column(String(32))
     path: Mapped[str] = mapped_column(Text)
+    # The name of the preset it was queued with; what follows is what that meant then.
+    preset: Mapped[str | None] = mapped_column(String(120))
     engine: Mapped[str] = mapped_column(String(32))
     height: Mapped[int]
     motion: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16), default="queued")
     target: Mapped[str] = mapped_column(Text)
+    # schemas.OutputSettings, as they were when the job was queued.
+    output_settings: Mapped[dict] = mapped_column(JSON, server_default=OUTPUT_DEFAULTS)
     log: Mapped[str] = mapped_column(Text, default="")
+    # One line for people: why it failed or was skipped.
+    note: Mapped[str | None] = mapped_column(Text)
+    # Lowest first, then the oldest.
+    position: Mapped[int] = mapped_column(default=0, server_default="0")
+    batch_id: Mapped[int | None] = mapped_column(BigKey, ForeignKey("batches.id"))
+    batch: Mapped[Batch | None] = relationship()
+    # Who took it last. Another worker's job is only taken over when its lease has run out.
+    worker: Mapped[str | None] = mapped_column(String(32))
+    stage: Mapped[str | None] = mapped_column(String(16))
+    frames_done: Mapped[int | None]
+    frames_total: Mapped[int | None]
+    fps: Mapped[float | None]
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    output_bytes: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class MediaFile(Public, Base):
@@ -223,6 +266,20 @@ class Profile(Keyed, Base):
     round_id: Mapped[int | None] = mapped_column(BigKey, ForeignKey("rounds.id"))
 
 
+class Preset(Public, Base):
+    """Saved by a person. The built-in ones are in presets.toml."""
+
+    __tablename__ = "presets"
+
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+    source_kind: Mapped[str] = mapped_column(String(32))
+    # NULL: the model judged best for the kind of source.
+    engine: Mapped[str | None] = mapped_column(String(32))
+    height: Mapped[int]
+    motion: Mapped[str] = mapped_column(String(16))
+    output_settings: Mapped[dict] = mapped_column(JSON)
+
+
 class TaskRun(Keyed, Leased, Base):
     """Latest run of a background action: weight download, GPU smoke test or library index."""
 
@@ -240,4 +297,21 @@ class WorkerState(Keyed, Base):
 
     name: Mapped[str] = mapped_column(String(32), unique=True)
     gpus: Mapped[list] = mapped_column(JSON)
+    # NULL until they have been tried.
+    encoders: Mapped[list | None] = mapped_column(JSON(none_as_null=True))
     seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Preferences(Base):
+    """What people set in the app. One row; the machine's settings are in .env."""
+
+    __tablename__ = "preferences"
+    __table_args__ = (CheckConstraint("id = 1", name="one_row"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False, default=1)
+    queue_paused: Mapped[bool] = mapped_column(default=False, server_default=false())
+    min_free_disk_gb: Mapped[int] = mapped_column(default=10, server_default="10")
+    # The id of a built-in or saved preset; NULL: by media folder.
+    default_preset: Mapped[str | None] = mapped_column(String(36))
+    # 0: not looked at.
+    min_free_gpu_mb: Mapped[int] = mapped_column(default=0, server_default="0")

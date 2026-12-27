@@ -1,5 +1,4 @@
 /** The AI grade in plain words. Every comparison is with a plain resize of the same clip. */
-import { SOURCE_KINDS } from './api/options';
 import type { Agreement, Grade, GradeFlag, GradeMetric, GradeState, Round } from './api/types';
 
 const FLAGS: Record<GradeFlag, string> = {
@@ -97,8 +96,9 @@ export function gradeNote(round: Round): string {
 
 const percent = (share: number) => `${Math.round(share * 100)} percent`;
 
-export function trustLine(a: Agreement): string {
-  const who = a.source_kind ? `${SOURCE_KINDS[a.source_kind]}: ` : '';
+/** `kind` names the kind of source it is about; empty for all of them together. */
+export function trustLine(a: Agreement, kind = ''): string {
+  const who = kind ? `${kind}: ` : '';
   if (a.agreement === null) return `${who}Experimental: no graded held-out clips yet.`;
   const range =
     a.low !== null && a.high !== null

@@ -12,7 +12,7 @@ die() {
     exit 1
 }
 
-[[ -f $ROOT/.env ]] || die "the web app is not set up: run ./setup-openupscale.sh --web"
+web_is_set_up || die "the web app is not set up: run ./setup-openupscale.sh --web"
 secrets=$(secrets_dir)
 target=$secrets/household_passphrase_argon2
 

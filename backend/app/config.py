@@ -26,6 +26,7 @@ LOG = logging.getLogger("openupscale.config")
 MEDIA_ROOT_NAMES = ("tv", "movies", "home", "pictures")
 SECRETS_DIR = Path("/run/secrets")
 MIN_GATE_SECRET = 32
+PLACEHOLDER = "change-me"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -113,6 +114,12 @@ class Settings(BaseSettings):
     def _gate_secret_is_usable(self) -> Self:
         if self.gate_secret_file and len(self.gate_secret() or "") < MIN_GATE_SECRET:
             raise ValueError(f"the gate secret needs at least {MIN_GATE_SECRET} characters")
+        return self
+
+    @model_validator(mode="after")
+    def _database_password_was_chosen(self) -> Self:
+        if self.db_password and self.db_password.get_secret_value() == PLACEHOLDER:
+            raise ValueError("the database password is a placeholder: run scripts/make_secrets.sh")
         return self
 
     def gate_secret(self) -> str | None:

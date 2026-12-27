@@ -1,7 +1,8 @@
 /** What jsdom lacks of a browser: modal dialogs, popovers, media queries and playing videos. */
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach } from 'vitest';
-import { resetServer } from './server';
+import { optionsStore } from '#lib/stores/options.svelte.js';
+import { OPTIONS, resetServer } from './server';
 
 export const screenSize = { width: 1280 };
 
@@ -61,7 +62,11 @@ window.matchMedia = (query) => {
   return Object.assign(list, { media: query, matches: screenSize.width >= rem * 16 });
 };
 
-beforeEach(resetServer);
+beforeEach(() => {
+  resetServer();
+  localStorage.clear();
+  optionsStore.data = OPTIONS;
+});
 afterEach(() => {
   localStorage.clear();
   screenSize.width = 1280;

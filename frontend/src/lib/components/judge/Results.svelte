@@ -1,24 +1,29 @@
 <!-- How each model did over the scored rounds, and the model chosen for each kind of source. -->
 <script lang="ts">
   import EmptyState from '../ui/EmptyState.svelte';
-  import { SOURCE_KINDS, sourceKinds } from '#lib/api/options.js';
+  import { labelOf } from '#lib/choices.js';
+  import { followers } from '#lib/lastPreset.js';
   import { trustLine } from '#lib/grade.js';
-  import type { Agreement, Engine, Profile, Result, SourceKind } from '#lib/api/types.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
+  import type { Agreement, Engine, Preset, Profile, Result, SourceKind } from '#lib/api/types.js';
 
   let {
     results,
     agreement,
     profiles,
+    presets,
     engines,
     onchoose,
   }: {
     results: Result[];
     agreement: Agreement[];
     profiles: Profile[];
+    presets: Preset[];
     engines: Engine[];
     onchoose: (kind: SourceKind, engine: string) => void;
   } = $props();
 
+  const kinds = optionsStore.all.source_kinds;
   const engineName = (id: string) => engines.find((e) => e.id === id)?.name ?? id;
   const profileOf = (kind: SourceKind) =>
     profiles.find((p) => p.source_kind === kind)?.engine ?? '';
@@ -26,11 +31,13 @@
 
 <section class="space-y-3">
   <h2 class="text-title font-semibold">Model used for each kind of source</h2>
-  <p class="text-body text-fg-2">Filled in on Videos when you queue that kind of source.</p>
+  <p class="text-body text-fg-2">
+    Your presets for that kind of source use it from the next video you queue.
+  </p>
   <div class="card-grid">
-    {#each sourceKinds as kind (kind)}
+    {#each kinds as { value: kind, label } (kind)}
       <label class="surface block p-3 text-meta text-fg-2">
-        {SOURCE_KINDS[kind]}
+        {label}
         <select
           class="select mt-1 w-full"
           value={profileOf(kind)}
@@ -41,6 +48,7 @@
             <option value={engine.id}>{engine.name}</option>
           {/each}
         </select>
+        <span class="mt-1 block">Used by: {followers(presets, kind)}</span>
       </label>
     {/each}
   </div>
@@ -67,7 +75,7 @@
         <tbody>
           {#each results as r (`${r.source_kind}/${r.engine}`)}
             <tr class="border-b border-line last:border-0">
-              <td class="p-2">{SOURCE_KINDS[r.source_kind]}</td>
+              <td class="p-2">{labelOf(kinds, r.source_kind)}</td>
               <td class="p-2">{engineName(r.engine)}</td>
               <td class="p-2">{r.wins} of {r.clips}</td>
               <td class="p-2">{r.held_out_wins} of {r.held_out_clips}</td>
@@ -89,7 +97,9 @@
         The AI grade compares each version with a plain resize, which is 50. It never decides a
         winner.
       </p>
-      {#each agreement as a (a.source_kind)}<p>{trustLine(a)}</p>{/each}
+      {#each agreement as a (a.source_kind)}
+        <p>{trustLine(a, a.source_kind ? labelOf(kinds, a.source_kind) : '')}</p>
+      {/each}
     </div>
   {:else}
     <EmptyState title="No results yet" description="Score a round and its results appear here." />

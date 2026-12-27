@@ -65,8 +65,7 @@ resize on a generated clip; picture quality is not judged by it). Until motion d
 | `vsr`, `vsr-ultra` | NVIDIA Video Super Resolution, quality High and Ultra | runner |
 
 `realesr-animevideov3` and `realesrgan-plus`, the names used while video2x ran those models, still mean `anime` and
-`x4plus`. The weight folder is
-`MODEL_STORE_DIR`, set in `config.local` (ignored by git); it defaults to `weights/`.
+`x4plus`. The weight folder is `MODEL_STORE_DIR`, set in `.env` (ignored by git); it defaults to `weights/`.
 
 ## Inventory
 

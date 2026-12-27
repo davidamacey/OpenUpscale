@@ -157,7 +157,7 @@ def test_web_install_needs_no_editing_and_keeps_settings(machine: Machine) -> No
     assert result.returncode == 0, result.stdout + result.stderr
     assert machine.setting("MEDIA_TV") == str(shows)
     assert machine.setting("MEDIA_MOVIES") == str(films)
-    assert Path(machine.setting("MEDIA_HOME")).is_dir()
+    assert machine.setting("MEDIA_HOME") == ""
     assert machine.setting("APP_PORT") == "6000"
     password = machine.secret("db_password")
     assert len(password) == 64
@@ -313,14 +313,13 @@ def test_files_without_a_final_newline_are_not_glued(machine: Machine) -> None:
         if not x.startswith(("WORKER_GPU=", "PLEX_TOKEN="))
     ]
     env_file.write_text("\n".join([*kept, "PLEX_TOKEN=abc123"]))
-    (machine.repo / "config.local").write_text("OTHER=1")
     store = machine.home / "store"
     result = machine.setup("--yes", "--gpu", "0", "--models-dir", str(store))
     assert result.returncode == 0, result.stdout + result.stderr
     assert machine.secret("plex_token") == "abc123"
     assert machine.setting("PLEX_TOKEN") == ""
     assert machine.setting("WORKER_GPU") == "0"
-    assert (machine.repo / "config.local").read_text().splitlines()[0] == "OTHER=1"
+    assert machine.setting("MODEL_STORE_DIR") == str(store)
 
 
 def test_the_model_store_may_not_be_in_a_media_folder(machine: Machine) -> None:
@@ -329,7 +328,49 @@ def test_the_model_store_may_not_be_in_a_media_folder(machine: Machine) -> None:
     assert result.returncode != 0
     assert "inside a media folder" in result.stderr
     assert not (machine.home / "tv/weights").exists()
-    assert not (machine.repo / "config.local").exists()
+    assert not (machine.repo / ".env").exists()
+
+
+def test_the_command_line_keeps_its_model_store_without_a_web_app(machine: Machine) -> None:
+    store = machine.home / "my store"
+    result = machine.setup("--cli", "--yes", "--models-dir", str(store))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (machine.repo / ".env").read_text() == f"MODEL_STORE_DIR={store}\n"
+    # Still no web app, for a rerun, the doctor and the start.
+    assert machine.setup("--yes").returncode == 0
+    assert "compose" not in machine.docker_log().replace("compose version", "")
+    assert "web app is not set up" in machine.doctor().stdout
+    assert "--web" in machine.run("openupscale.sh", "start").stderr
+    install_web(machine)
+    assert machine.setting("MODEL_STORE_DIR") == str(store)
+    assert machine.setting("APP_PORT") == "5480"
+
+
+@pytest.mark.parametrize("web", [True, False])
+def test_the_second_settings_file_is_moved_once(machine: Machine, web: bool) -> None:
+    old = machine.repo / "config.local"
+    store = machine.home / "old store"
+    old.write_text(f"MODEL_STORE_DIR={str(store).replace(' ', chr(92) + ' ')}\n")
+    assert "no longer read" in machine.doctor().stderr
+    result = machine.setup("--yes", *(["--web"] if web else []))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert machine.setting("MODEL_STORE_DIR") == str(store)
+    assert (store / "span.pth").read_bytes() == WEIGHTS
+    assert not old.exists()
+
+
+def test_two_different_stores_are_not_guessed_between(machine: Machine) -> None:
+    install_web(machine)
+    (machine.repo / "config.local").write_text("MODEL_STORE_DIR=/elsewhere\n")
+    refused = machine.setup("--yes")
+    assert (refused.returncode, "different model stores" in refused.stderr) == (1, True)
+    assert (machine.repo / "config.local").exists()
+
+
+def test_a_media_folder_that_is_not_there_stays_unused(machine: Machine) -> None:
+    install_web(machine)
+    assert machine.setting("MEDIA_TV") == ""
+    assert "MEDIA_TV" not in machine.doctor().stdout
 
 
 def test_a_rerun_builds_only_when_asked(machine: Machine) -> None:

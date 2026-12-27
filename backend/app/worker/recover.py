@@ -18,6 +18,7 @@ from app.models import utcnow
 from app.repositories import grades, jobs, rounds, state
 from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, Dispatcher
 from app.services.errors import Unavailable
+from app.services.options import GPU_WORKER
 from app.worker import cleanup
 from app.worker.context import Context
 from app.worker.lease import EXPIRES_AFTER
@@ -36,18 +37,20 @@ Sweep = Callable[[Context, Dispatcher, datetime], None]
 
 def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> None:
     with context.sessions.begin() as session:
-        found_jobs = jobs.requeue_stale(session, stale_before)
+        jobs.requeue_stale(
+            session, GPU_WORKER, stale_before, min(stale_before, utcnow() - EXPIRES_AFTER)
+        )
         found_rounds = rounds.requeue_stale(session, stale_before)
         found_grades = grades.requeue_stale(session, stale_before)
         state.fail_stale_task(session, "smoke", stale_before, INTERRUPTED)
     found_originals = []
-    smoke = False
+    smoke = job = False
     if dispatcher.is_empty(GPU_QUEUE):
         # Whatever is still marked as queued was never sent, or its message was lost.
         with context.sessions() as session:
             found_originals = rounds.waiting_originals(session)
             found_rounds = rounds.waiting_ids(session)
-            found_jobs = jobs.queued_ids(session)
+            job = jobs.waiting(session) > 0
             found_grades = grades.waiting_ids(session)
             smoke = _is_queued(session, "smoke")
     # First: quick, and somebody may be judging.
@@ -55,12 +58,12 @@ def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> Non
         dispatcher.make_originals(round_id)
     for round_id in found_rounds:
         dispatcher.render_round(round_id)
-    for job_id in found_jobs:
-        dispatcher.upscale_job(job_id)
     for round_id in found_grades:
         dispatcher.grade_round(round_id)
     if smoke:
         dispatcher.smoke()
+    if job:
+        dispatcher.next_job()
 
 
 def downloader(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> None:

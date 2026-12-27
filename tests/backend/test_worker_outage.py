@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 import time
 from datetime import timedelta
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 from app.models import Job, Round, utcnow
@@ -54,7 +54,7 @@ def test_a_job_survives_an_outage_while_the_engine_runs_and_when_it_ends(
         return real(command, **options)
 
     monkeypatch.setattr(process, "run", run)
-    upscale.run_job(type(context)(context.settings, shaky.sessions), UUID(job["id"]))
+    upscale.run_next(type(context)(context.settings, shaky.sessions))
     assert status_of(context, job["id"]) == "done"
     assert len(published(context)) == 1
 
@@ -63,7 +63,7 @@ def test_a_job_whose_commit_was_lost_after_the_file_was_moved_is_still_done(clie
     context, _ = fake
     job = submit(client)
     with context.sessions.begin() as session:
-        assert jobs.claim(session, UUID(job["id"]), utcnow())
+        assert jobs.claim_next(session, "gpu", utcnow())
         row = jobs.get(session, UUID(job["id"]))
     made = context.settings.output_dir / "made.mkv"
     made.write_text("x")
@@ -144,7 +144,7 @@ def test_the_sweep_queues_what_nobody_works_on_and_leaves_the_rest(client, conte
     round_id = stored_round(context, "progressive", ["lanczos", "lanczos"])
     with context.sessions.begin() as session:
         for job in (lost, alive):
-            assert jobs.claim(session, UUID(job["id"]), utcnow())
+            assert jobs.claim_next(session, "gpu", utcnow())
         session.execute(
             update(Job).where(Job.public_id == UUID(lost["id"])).values(heartbeat_at=STALE)
         )
@@ -154,13 +154,13 @@ def test_the_sweep_queues_what_nobody_works_on_and_leaves_the_rest(client, conte
     queue.sent.clear()
     queue.empty = False
     recover.gpu(context, queue, utcnow() - timedelta(minutes=2))
-    assert queue.sent == [("render_round", round_id), ("upscale_job", UUID(lost["id"]))]
+    assert queue.sent == [("render_round", round_id)]
     assert [status_of(context, job["id"]) for job in (lost, alive)] == ["queued", "running"]
     assert {o.status for o in round_of(context, round_id).clips[0].outputs} == {"queued"}
 
 
 def test_a_message_that_was_lost_is_sent_again_only_when_the_queue_is_empty(client, context, queue):
-    job = submit(client)
+    submit(client)
     client.post("/api/system/smoke")
     round_id = stored_round(context, "progressive", ["lanczos", "lanczos"])
     queue.sent.clear()
@@ -169,14 +169,14 @@ def test_a_message_that_was_lost_is_sent_again_only_when_the_queue_is_empty(clie
     assert queue.sent == []
     queue.empty = True
     recover.gpu(context, queue, utcnow())
-    assert queue.sent == [("render_round", round_id), ("upscale_job", UUID(job["id"])), ("smoke",)]
+    assert queue.sent == [("render_round", round_id), ("smoke",), ("next_job",)]
 
 
 def test_recovery_is_tried_until_the_database_answers(client, shaky, queue, monkeypatch):
     monkeypatch.setattr(recover, "RETRY_S", 0.1)
-    job = submit(client)
+    submit(client)
     with shaky.sessions.begin() as session:
-        assert jobs.claim(session, UUID(job["id"]), STALE)
+        assert jobs.claim_next(session, "gpu", STALE)
     queue.sent.clear()
     shaky.sessions.for_seconds(1)
     stop = threading.Event()
@@ -188,7 +188,7 @@ def test_recovery_is_tried_until_the_database_answers(client, shaky, queue, monk
         time.sleep(0.05)
     stop.set()
     worker.join(20)
-    assert queue.sent == [("upscale_job", UUID(job["id"]))]
+    assert queue.sent == [("next_job",)]
 
 
 def test_only_old_heartbeats_are_stale_and_none_of_this_worker_right_after_an_outage():
@@ -202,7 +202,7 @@ def test_only_old_heartbeats_are_stale_and_none_of_this_worker_right_after_an_ou
 
 def test_running_work_renews_its_heartbeat(client, fake, monkeypatch):
     context, _ = fake
-    job = submit(client)
+    submit(client)
     seen = []
 
     def run(_command, **options):
@@ -213,7 +213,7 @@ def test_running_work_renews_its_heartbeat(client, fake, monkeypatch):
         return process.Done(1, "")
 
     monkeypatch.setattr(process, "run", run)
-    upscale.run_job(context, UUID(job["id"]))
+    upscale.run_next(context)
     assert seen[0].replace(tzinfo=None) > STALE.replace(tzinfo=None)
 
 
@@ -229,5 +229,5 @@ def test_a_smoke_test_that_lost_its_worker_can_be_started_again(client, context,
 def test_the_queue_says_whether_it_is_empty():
     dispatcher = CeleryDispatcher(make_celery("memory://"))
     assert dispatcher.is_empty(GPU_QUEUE)
-    dispatcher.upscale_job(uuid4())
+    dispatcher.next_job()
     assert not dispatcher.is_empty(GPU_QUEUE)
