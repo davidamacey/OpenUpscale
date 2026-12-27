@@ -58,25 +58,68 @@ class Job:
     lossless: bool = False
 
 
+@dataclass(frozen=True)
+class Upscaled:
+    """A batch of pictures (number, height, width, 3; 8-bit)."""
+
+    pictures: np.ndarray
+    # Per picture, how far the mean brightness (0-255) is from the source's.
+    shifts: np.ndarray
+
+
 class Engine(Protocol):
-    """Turns one RGB frame (height, width, 3; 8-bit) into a larger one, booking its time with lap."""
+    """Turns a batch of RGB pictures (number, height, width, 3; 8-bit) into larger ones, booking its time
+    with lap."""
 
-    def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> np.ndarray: ...
-
-
-def gpu_lap(torch, lap: Callable[[str], None], stage: str, wait: bool) -> None:
-    """GPU calls return before the work is done, so a stage's own time needs a wait."""
-    if wait:
-        torch.cuda.synchronize()
-    lap(stage)
+    def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> Upscaled: ...
 
 
 class Copy:
     """No model. Exercises decode and encode on a machine without a GPU."""
 
-    def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> np.ndarray:
+    def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> Upscaled:
         lap("model")
-        return rgb
+        return Upscaled(rgb, np.zeros(len(rgb)))
+
+
+class TorchEngine:
+    """The way to the GPU and back, which every model shares."""
+
+    def __init__(self, torch, device: str, dtype, profile: bool) -> None:
+        self.torch = torch
+        self.device = device
+        self.dtype = dtype
+        self.profile = profile and device != "cpu"
+
+    def run(self, batch):
+        """From (number, 3, height, width) in 0 to 1 to the same, larger."""
+        raise NotImplementedError
+
+    def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> Upscaled:
+        torch = self.torch
+
+        def done(stage: str) -> None:
+            # GPU calls return before the work is done, so a stage's own time needs a wait.
+            if self.profile:
+                torch.cuda.synchronize()
+            lap(stage)
+
+        with torch.no_grad():
+            source = torch.from_numpy(rgb).to(self.device)
+            # permute() only changes the view; NVIDIA VSR refuses a tensor that is not contiguous in memory.
+            batch = source.permute(0, 3, 1, 2).contiguous().to(self.dtype) / 255
+            done("upload")
+            # Back to full precision before scaling: half has steps of 1/8 near 255, which would round twice.
+            out = self.run(batch).float().clamp(0, 1) * 255
+            done("model")
+            whole = (1, 2, 3)
+            # Before rounding, so that a "not a number" from the model reaches the check.
+            shifts = (out.mean(whole) - source.mean(whole, dtype=torch.float)).abs()
+            out = out.permute(0, 2, 3, 1).round().byte().contiguous()
+            done("check")
+            result = Upscaled(out.cpu().numpy(), shifts.cpu().numpy())
+            done("download")
+            return result
 
 
 def fuse_span(module) -> int:
@@ -93,7 +136,7 @@ def fuse_span(module) -> int:
     return fused
 
 
-class Spandrel:
+class Spandrel(TorchEngine):
     """Any image model that Spandrel can load (SPAN, Real-ESRGAN)."""
 
     def __init__(self, weights: Path, device: str, profile: bool) -> None:
@@ -103,56 +146,31 @@ class Spandrel:
         model = ModelLoader().load_from_file(weights)
         if not isinstance(model, ImageModelDescriptor):
             raise TypeError(f"{weights.name} is not an image model")
-        self.torch = torch
-        self.device = device
-        self.wait = profile and device != "cpu"
         fuse_span(model.model.eval())
         # Fused at full precision above. Half precision is for the GPU only: CPUs are slower with it.
-        self.dtype = torch.half if model.supports_half and device != "cpu" else torch.float
-        self.model = model.to(device, self.dtype)
-
-    def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> np.ndarray:
-        torch = self.torch
-        with torch.inference_mode():
-            batch = torch.from_numpy(rgb).to(self.device).permute(2, 0, 1)[None]
-            batch = batch.to(self.dtype) / 255
-            gpu_lap(torch, lap, "upload", self.wait)
-            # Back to full precision before scaling: half has steps of 1/8 near 255, which would round twice.
-            out = self.model(batch).float().clamp(0, 1)[0].permute(1, 2, 0)
-            out = (out * 255).round().byte()
-            gpu_lap(torch, lap, "model", self.wait)
-            result = out.cpu().numpy()
-            lap("download")
-            return result
+        dtype = torch.half if model.supports_half and device != "cpu" else torch.float
+        super().__init__(torch, device, dtype, profile)
+        self.run = model.to(device, dtype)
 
 
-class NvidiaVsr:
+class NvidiaVsr(TorchEngine):
     """NVIDIA Video Super Resolution (nvidia-vfx), at twice the source size."""
 
     def __init__(self, quality: str, width: int, height: int, profile: bool) -> None:
         import torch
         from nvvfx import VideoSuperRes
 
-        self.torch = torch
-        self.wait = profile
+        super().__init__(torch, "cuda", torch.float, profile)
         self.effect = VideoSuperRes(quality=VideoSuperRes.QualityLevel[quality])
         self.effect.output_width = width * 2
         self.effect.output_height = height * 2
         # Each load() leaks host memory, so there is one per process, and one process per file.
         self.effect.load()
 
-    def __call__(self, rgb: np.ndarray, lap: Callable[[str], None]) -> np.ndarray:
+    def run(self, batch):
         torch = self.torch
-        # permute() only changes the view; the effect refuses a tensor that is not contiguous in memory.
-        frame = torch.from_numpy(rgb).cuda().permute(2, 0, 1).contiguous().float() / 255
-        gpu_lap(torch, lap, "upload", self.wait)
-        # The effect reuses its output buffer on the next call, hence the clone.
-        out = torch.from_dlpack(self.effect.run(frame).image).clone()
-        out = (out.clamp(0, 1).permute(1, 2, 0) * 255).round().byte()
-        gpu_lap(torch, lap, "model", self.wait)
-        result = out.cpu().numpy()
-        lap("download")
-        return result
+        # One picture at a time. The effect reuses its output buffer on the next call, hence the clone.
+        return torch.stack([torch.from_dlpack(self.effect.run(p).image).clone() for p in batch])
 
 
 def make_engine(job: Job, width: int, height: int) -> Engine:
@@ -172,13 +190,14 @@ def peak_vram_mb(name: str) -> int | None:
     return round(torch.cuda.max_memory_reserved() / 2**20)
 
 
-def check_picture(source: np.ndarray, result: np.ndarray, number: int) -> None:
+def check_brightness(shifts: np.ndarray, first: int) -> None:
     """NVIDIA VSR has returned all-black frames without an error on some cards."""
-    shift = abs(float(source.mean()) - float(result.mean()))
-    if shift > MAX_BRIGHTNESS_SHIFT:
-        raise RuntimeError(
-            f"frame {number}: brightness moved by {shift:.0f} of 255, engine output is wrong"
-        )
+    for number, shift in enumerate(shifts, first):
+        # Written so that "not a number" fails too.
+        if not shift <= MAX_BRIGHTNESS_SHIFT:
+            raise RuntimeError(
+                f"frame {number}: brightness moved by {shift:.0f} of 255, engine output is wrong"
+            )
 
 
 def in_order(frames: Iterator[av.VideoFrame]) -> Iterator[tuple[av.VideoFrame, int]]:
@@ -221,9 +240,9 @@ def upscale(job: Job) -> dict:
             if engine is None:
                 engine = make_engine(job, frame.width, frame.height)
                 watch.lap("load")
-            result = engine(rgb, watch.lap)
-            check_picture(rgb, result, count)
-            watch.lap("check")
+            upscaled = engine(rgb[None], watch.lap)
+            check_brightness(upscaled.shifts, count)
+            result = upscaled.pictures[0]
             if count == 0:
                 stream.codec_context.height, stream.codec_context.width = result.shape[:2]
             picture = av.VideoFrame.from_numpy_buffer(result, format="rgb24")

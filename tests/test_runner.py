@@ -150,11 +150,16 @@ def test_span_weights_are_fused_once_and_other_layers_are_left() -> None:
     assert model.other is other
 
 
-def test_black_output_is_refused() -> None:
-    picture = np.full((4, 4, 3), 120, dtype=np.uint8)
-    runner.check_picture(picture, picture, 0)
-    with pytest.raises(RuntimeError, match="engine output is wrong"):
-        runner.check_picture(picture, np.zeros_like(picture), 0)
+@pytest.mark.parametrize("shift", [120.0, float("nan")])
+def test_black_output_is_refused(tmp_path: Path, monkeypatch, shift: float) -> None:
+    class Broken:
+        def __call__(self, rgb, lap):
+            return runner.Upscaled(np.zeros_like(rgb), np.full(len(rgb), shift))
+
+    source = source_clip(tmp_path / "a.mkv", "-c:v", "ffv1")
+    monkeypatch.setattr(runner, "make_engine", lambda *_: Broken())
+    with pytest.raises(RuntimeError, match="frame 0: .* engine output is wrong"):
+        run_copy(source, tmp_path / "out.mkv")
 
 
 def test_new_engine_goes_through_the_whole_script(tmp_path: Path) -> None:
