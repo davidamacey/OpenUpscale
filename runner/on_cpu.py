@@ -6,14 +6,18 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from av.video.reformatter import Interpolation, VideoReformatter
+from decode import decode
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Generator
 
     import av
-    from job import Job
+    from job import Job, Source
+    from measure import Stopwatch
 
 MATRICES = {"bt601": "itu601", "bt709": "itu709"}
+# Degrees against the clock as filters.
+TURNS = {90: "transpose=cclock", 180: "hflip,vflip", 270: "transpose=clock"}
 
 
 @dataclass(frozen=True)
@@ -35,6 +39,10 @@ class OnCpu:
         self.job = job
         # One converter for the whole run: frame.reformat() sets up a new one, with threads, per frame.
         self._convert = VideoReformatter()
+
+    def pictures(self, watch: Stopwatch) -> Generator[tuple[av.VideoFrame, int, Source]]:
+        steps = (self.job.filters, TURNS.get(self.job.turn))
+        return decode(self.job, watch, ",".join(step for step in steps if step))
 
     def prepare(
         self, frame: av.VideoFrame, lap: Callable[[str], None]

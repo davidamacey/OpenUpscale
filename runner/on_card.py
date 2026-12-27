@@ -17,15 +17,18 @@ import av
 import colour
 import cvcuda
 import numpy as np
+import nvdec
 import torch
 from checked import Checked
 from checks import check_brightness
+from decode import decode
 from engines import make_engine
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Generator, Iterator
 
-    from job import EngineOptions, Job
+    from job import EngineOptions, Job, Source
+    from measure import Stopwatch
 
 PLANAR_420 = ("yuv420p", "yuvj420p")
 FULL_RANGE = 2
@@ -145,11 +148,13 @@ def planes(frame: av.VideoFrame) -> tuple[np.ndarray, list[tuple[int, int, int]]
 
 class OnCard:
     on_card = True
-    decode = "cpu"
 
     def __init__(self, job: Job, options: EngineOptions) -> None:
         self.job = job
         self.options = options
+        self.decode = "cpu"
+        # Why the CPU decoded.
+        self.decode_fell_back: str | None = None
         self.device = torch.device("cuda:0")
         # Nothing here is worth more than one thread of the CPU, and idle helpers would still use many.
         torch.set_num_threads(1)
@@ -163,17 +168,36 @@ class OnCard:
     def model(self) -> str:
         return self.engine.route if self.engine else "none"
 
-    def prepare(self, frame: av.VideoFrame, lap: Callable[[str], None]) -> HandedOver:
-        data, parts = planes(frame)
+    def pictures(self, watch: Stopwatch) -> Generator[tuple[Any, int, Source]]:
+        # FFmpeg joins the CUDA context of this thread, which PyTorch sets on its first call.
+        torch.cuda.synchronize()
+        self.decode_fell_back = nvdec.why_not(self.job)
+        self.decode = "cpu" if self.decode_fell_back else "nvdec"
+        watch.lap("trial")
+        if self.decode_fell_back:
+            return decode(self.job, watch, self.job.filters)
+        return nvdec.decode_on_card(self.job, watch)
+
+    def prepare(
+        self, frame: av.VideoFrame | nvdec.CardFrame, lap: Callable[[str], None]
+    ) -> HandedOver:
         times = self._times[0]
         with torch.cuda.stream(self._streams[0]):
-            pinned = torch.from_numpy(data).pin_memory()
-            with times.stage("upload"):
-                flat = pinned.to(self.device, non_blocking=True)
+            if isinstance(frame, nvdec.CardFrame):
+                y, u, v = frame.y, frame.uv[..., 0], frame.uv[..., 1]
+                for plane in (frame.y, frame.uv):
+                    # Made on another stream, which would use the memory again before this one has read it.
+                    plane.record_stream(self._streams[0])
+            else:
+                data, parts = planes(frame)
+                pinned = torch.from_numpy(data).pin_memory()
+                with times.stage("upload"):
+                    flat = pinned.to(self.device, non_blocking=True)
+                y, u, v = (flat[at : at + h * w].view(h, w) for at, h, w in parts)
             with times.stage("colour_in"):
-                y, u, v = (flat[at : at + h * w].view(h, w).float() for at, h, w in parts)
                 full = frame.color_range == FULL_RANGE
-                rgb = colour.to_rgb(torch, y, u, v, self.job.matrix, full)
+                rgb = colour.to_rgb(torch, y.float(), u.float(), v.float(), self.job.matrix, full)
+                rgb = torch.rot90(rgb, self.job.turn // 90, (1, 2))
             made = HandedOver.make(rgb[None])
         lap("colour_in")
         return made
@@ -231,6 +255,7 @@ class OnCard:
             stages.update(times.report())
         engine = self.engine
         return {
+            "decode_fell_back": self.decode_fell_back,
             "card_ms": stages,
             "check": engine.comparison.report() if isinstance(engine, Checked) else None,
             "model_fell_back": engine.reasons if isinstance(engine, Checked) else [],

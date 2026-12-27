@@ -106,16 +106,16 @@ place_excerpt() { # place_excerpt <file> <seconds>
 }
 
 # Refuse to begin what the disk cannot hold: the finished file, taken to be as large as the source, and the lossless
-# one between the motion repair and the model. With grain that was 0.56 of the plain pictures' size.
-check_space() { # check_space <source> <lossless: 0 or 1> <motion>
+# one that some sources need before the model. With grain that was 0.56 of the plain pictures' size.
+check_space() { # check_space <source> <lossless: 0 or 1>
     local seconds need free
     if (($2)); then
         seconds=$(duration "$1")
         ((${length:?} == 0)) || seconds=$length
         need=$(awk -v s="${seconds:-0}" -v w="$(probe "$1" width)" -v h="$(probe "$1" height)" \
-            -v r="$(probe "$1" avg_frame_rate)" -v fields="$([[ $3 == bob ]] && echo 2 || echo 1)" \
+            -v r="$(probe "$1" avg_frame_rate)" \
             'BEGIN { split(r, a, "/"); f = a[2] > 0 ? a[1] / a[2] : 0
-                printf "%d\n", s * w * h * 1.5 * f * fields * 0.6 / 1024 }')
+                printf "%d\n", s * w * h * 1.5 * f * 0.6 / 1024 }')
     else
         need=0
     fi
@@ -125,14 +125,16 @@ check_space() { # check_space <source> <lossless: 0 or 1> <motion>
         || die "not enough disk space: about $((need / 1048576 + 1)) GB needed, $((free / 1048576)) GB free in $(dirname "$work")"
 }
 
-# "<pictures> <seconds from the first to the last>"; the seconds are - for a file without times.
+# "<pictures> <seconds from the first to the last>"; the seconds are - for a file without times. Camcorders store the
+# two fields of a picture in a packet each: then there are twice as many packets as the picture rate allows.
 picture_span() { # picture_span <file>
     ffprobe -v error -select_streams v:0 -show_entries packet=pts_time,dts_time -of csv=p=0 "$1" \
-        | awk -F, '{ n++; t = $1 != "N/A" ? $1 : $2
+        | awk -F, -v rate="$(probe "$1" avg_frame_rate)" '{ n++; t = $1 != "N/A" ? $1 : $2
             if (t == "N/A" || t == "") next
             if (!seen++ || t + 0 < low) low = t + 0
             if (seen == 1 || t + 0 > high) high = t + 0 }
-            END { if (seen) printf "%d %.3f\n", n, high - low; else printf "%d -\n", n }'
+            END { split(rate, r, "/"); if (r[2] > 0 && n > 1.8 * ((high - low) * r[1] / r[2] + 1)) n /= 2
+                if (seen) printf "%d %.3f\n", n, high - low; else printf "%d -\n", n }'
 }
 
 count_streams() { # count_streams <file> <a|s|t>
@@ -140,9 +142,10 @@ count_streams() { # count_streams <file> <a|s|t>
 }
 
 # Refuse a result that lost pictures, time, sound or subtitles: an engine or encoder can stop early and still exit 0.
-check_result() { # check_result <prepared source> <result>
+check_result() { # check_result <source> <result> <pictures made of each one, such as 4/5>
     local want got long lasts kind
     read -r want long <<< "$(picture_span "$1")"
+    want=$((want * $3))
     read -r got lasts <<< "$(picture_span "$2")"
     ((got * 100 >= want * 98)) || die "output has $got of $want frames, not published"
     [[ $long == - || $lasts == - ]] \

@@ -31,10 +31,12 @@ FAKE_DOCKER = f"""#!/usr/bin/env bash
 [[ $1 == image ]] && exit 0
 while [[ $1 != --engine ]]; do
     [[ $1 == --mount && $2 == *,dst=/work ]] && work=${{2#*\\"src=}} && work=${{work%\\",dst=/work}}
+    [[ $1 == --mount && $2 == *,dst=/source/* ]] && source=${{2#*\\"src=}} && source=${{source%\\",dst=*}}
     shift
 done
 shift 2
-exec {sys.executable} {RUNNER} --engine lanczos "${{@/#\\/work/$work}}"
+set -- "${{@/#\\/work/$work}}"
+exec {sys.executable} {RUNNER} --engine lanczos "${{@/#\\/source\\/*/$source}}"
 """
 
 

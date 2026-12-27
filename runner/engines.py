@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 import torch
 from checked import Checked
 
-from weights import FULL_STAGES, SPANDREL_WEIGHTS, load_model, lower_precision
+from weights import FULL_STAGES, SPANDREL_WEIGHTS, flat_stages, load_model, lower_precision
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -49,6 +49,30 @@ class Torch:
 
     def __call__(self, rgb: Any) -> Any:
         return self.module(rgb.to(memory_format=self.layout))
+
+
+class Stage(torch.nn.Module):
+    """An engine in the place of a model's layer."""
+
+    def __init__(self, engine: Engine) -> None:
+        super().__init__()
+        self.engine = engine
+
+    def forward(self, picture: Any) -> Any:
+        return self.engine(picture).to(memory_format=Torch.layout)
+
+
+class Shared(Torch):
+    """The first stages in TensorRT and in full precision, the rest in PyTorch in half."""
+
+    def __init__(self, module: Any, full: int, first: Any) -> None:
+        """module: the whole model, already lowered. first: the engine for its first `full` stages."""
+        module.body = torch.nn.ModuleList([Stage(first), *module.body[full:]])
+        super().__init__(module, f"fp16-after-{first.route}")
+        self.plan = first.plan
+
+    def __call__(self, rgb: Any) -> Any:
+        return self.module(rgb)
 
 
 class NvidiaVsr:
@@ -90,20 +114,29 @@ def spandrel_engine(name: str, options: EngineOptions, width: int, height: int) 
     def precision(runtime: str) -> str:
         return f"fp16-first{full[runtime]}in32" if full[runtime] else "fp16"
 
-    def tensorrt() -> Engine:
+    def tensorrt(kind: str, module: Callable[[], Any]) -> Engine:
         from tensorrt_engine import LARGEST, SMALLEST, TensorRt
 
         if not TensorRt.takes(height, width):
             raise RuntimeError(
                 f"{width}x{height} is outside {SMALLEST} to {LARGEST} (height, width)"
             )
-        return TensorRt(
-            weights, options.engines, precision("tensorrt"), lambda: lowered("tensorrt")
+        return TensorRt(weights, options.engines, kind, module)
+
+    def shared() -> Engine:
+        count = full["shared"]
+        first = tensorrt(
+            f"fp32-first{count}", lambda: flat_stages(load_model(weights), count).to("cuda")
         )
+        return Shared(lowered("shared"), count, first)
 
     choices: list[tuple[str, Callable[[], Engine]]] = []
     if options.tensorrt and "tensorrt" in full:
-        choices.append(("tensorrt", tensorrt))
+        choices.append(
+            ("tensorrt", lambda: tensorrt(precision("tensorrt"), lambda: lowered("tensorrt")))
+        )
+    if options.tensorrt and "shared" in full:
+        choices.append(("shared", shared))
     if "torch" in full:
         choices.append(("torch", lambda: Torch(lowered("torch"), precision("torch"))))
     return Checked(choices, lambda: Torch(load_model(weights), "fp32"), options.check)

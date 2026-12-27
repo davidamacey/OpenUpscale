@@ -24,6 +24,13 @@ MAX_DIFFERENCE = 3
 PERFECT = 999.0
 
 
+def psnr(square_error: float) -> float:
+    """Of 8-bit values, in dB. "Not a number" must not pass, and compares as false everywhere."""
+    if square_error == 0:
+        return PERFECT
+    return 10 * math.log10(255**2 / square_error) if square_error > 0 else 0.0
+
+
 class Comparison:
     """An engine's pictures against the model's own."""
 
@@ -34,12 +41,7 @@ class Comparison:
 
     def add(self, square_error: float, largest: float) -> None:
         self.pictures += 1
-        if square_error == 0:
-            psnr = PERFECT
-        else:
-            # "Not a number" must not pass, and compares as false everywhere.
-            psnr = 10 * math.log10(255**2 / square_error) if square_error > 0 else 0.0
-        self.min_psnr = min(self.min_psnr, psnr)
+        self.min_psnr = min(self.min_psnr, psnr(square_error))
         self.max_difference = max(self.max_difference, round(largest) if largest >= 0 else 255)
 
     @property

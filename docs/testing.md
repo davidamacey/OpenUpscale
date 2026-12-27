@@ -108,6 +108,10 @@ runs on the first 8 pictures of every normal run, and an engine that fails it is
 then PyTorch, then PyTorch in full precision. `--engines span,anime` runs some, `--no-check` skips the comparison.
 NVIDIA's licence keeps timings of its VSR private: do not publish those rows.
 
+The start of the route says who decoded. That is the CPU, unless `OPENUPSCALE_DECODE=card` is in the environment: then it
+is `nvdec` where the card gives the same pictures, or `cpu` with the reason in the report (`decode_fell_back`). The card
+is no faster and does not notice damaged files; it only spares the CPU a little.
+
 The first use of a model on a kind of card builds its TensorRT engine, which takes half a minute to some minutes.
 It is kept in `engines/` in the model store, or in `ENGINE_CACHE_DIR`, and can be deleted at any time.
 

@@ -289,13 +289,17 @@ def test_what_a_killed_run_left_is_taken_over(tmp_path: Path) -> None:
 def test_a_full_disk_is_noticed_before_the_work(tmp_path: Path) -> None:
     source = clip(tmp_path / "in" / "a.avi", size="640x360", seconds=2)
     path = stub(tmp_path / "bin", "df", "printf 'head\\ndisk 9 9 5000 1%% /\\n'")
-    asked = ("upscale", source, "-o", tmp_path / "out", *PLAIN[:4])
-    result = run(*asked, "--motion", "bob", PATH=path)
+    asked = (source, "-o", tmp_path / "out", *PLAIN[:4])
+    # A sample is cut out without loss first.
+    result = run("preview", *asked, "--motion", "progressive", PATH=path)
     assert result.returncode != 0
     assert "not enough disk space" in result.stderr
     assert "upscaling" not in result.stdout
-    # Without the lossless step 5 MB are plenty.
-    assert run(*asked, "--motion", "progressive", PATH=path).returncode == 0
+    # Without that step 5 MB are plenty, also to repair motion.
+    for motion in ("progressive", "bob"):
+        out = tmp_path / motion
+        done = run("upscale", source, "-o", out, *PLAIN[:4], "--motion", motion, PATH=path)
+        assert done.returncode == 0, done.stderr
 
 
 # Shape, sound and the rest of the file

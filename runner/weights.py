@@ -45,16 +45,39 @@ def load_model(weights: Path) -> Any:
 # How many stages at the start of a model stay in full precision when the rest runs in half, per runtime.
 # Measured on an RTX A6000 against the model in full precision, on 113 to 787 pictures of a real clip: these
 # models enlarge a rounding error made in their first layers until it shows. TensorRT needs more stages than
-# PyTorch because it also adds up a convolution's products in half precision. Without a number the runtime is not
-# used. No split of the two RRDBNet models brought TensorRT within the limits and was faster than PyTorch, and
-# x4plus passes nowhere but in full precision.
+# PyTorch because it also adds up a convolution's products in half precision, and it has no fast way to add them up
+# in full. Without a number the runtime is not used.
+# "shared": TensorRT runs the stages in full precision, which it does nearly twice as fast as PyTorch, and PyTorch
+# the rest. For "general" 24 stages would do and be 7% faster, but come closer to the limit. TensorRT alone fails
+# there on generated pictures with hard edges, with 28, 36 and 44 of the 67 stages in full precision; with more it
+# is no faster than PyTorch.
+# No split of the two RRDBNet models brought TensorRT within the limits and was faster than PyTorch, and x4plus
+# passes nowhere but in full precision.
 FULL_STAGES: dict[str, dict[str, int]] = {
     "span": {"tensorrt": 0, "torch": 0},
     "anime": {"tensorrt": 2, "torch": 2},
-    "general": {"tensorrt": 28, "torch": 24},
+    "general": {"shared": 28, "torch": 24},
     "x2plus": {"torch": 4},
     "x4plus": {},
 }
+
+
+def flat_stages(module: Any, full: int) -> Any:
+    """The first stages of an SRVGGNetCompact, whose stages are one flat list, on their own. Their result is in half
+    precision, as the rest wants it."""
+    import torch
+
+    class First(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.stages = module.body[:full]
+
+        def forward(self, rgb: Any) -> Any:
+            for stage in self.stages:
+                rgb = stage(rgb)
+            return rgb.half()
+
+    return First()
 
 
 def _to_half(_module: Any, inputs: tuple) -> tuple:

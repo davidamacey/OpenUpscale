@@ -14,13 +14,13 @@ import signal
 import sys
 import time
 from contextlib import closing, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from fractions import Fraction
 from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
-import av
-from decode import decode
+from decode import CardDecodeFailed
 from encode import ON_CPU, Picture, VideoFile, encoders
 from job import EngineOptions, Job, Source
 from measure import Progress, Stopwatch
@@ -47,7 +47,8 @@ class Route(Protocol):
     model: str
     job: Job
 
-    def prepare(self, frame: av.VideoFrame, lap: Callable[[str], None]) -> Any: ...
+    def pictures(self, watch: Stopwatch) -> Generator[tuple[Any, int, Source]]: ...
+    def prepare(self, frame: Any, lap: Callable[[str], None]) -> Any: ...
     def upscale(self, picture: Any, lap: Callable[[str], None]) -> Any: ...
     def finish(self, picture: Any, number: int, lap: Callable[[str], None]) -> Picture: ...
     def report(self) -> dict: ...
@@ -68,7 +69,7 @@ class Watches:
 
 
 def read(route: Route, watch: Stopwatch) -> Generator[Item]:
-    for frame, pts, source in decode(route.job.source, watch):
+    for frame, pts, source in route.pictures(watch):
         watch.start(1)
         yield Item(route.prepare(frame, watch.lap), pts, source)
         watch.lap("wait")
@@ -184,6 +185,17 @@ def share_python() -> None:
     sys.setswitchinterval(0.0005)
 
 
+def upscale_file(route: Route, job: Job) -> dict:
+    route.job = job
+    try:
+        return upscale(route, card_sampler(route))
+    except CardDecodeFailed as error:
+        # From the beginning: a file must not be half one decoder's and half the other's.
+        LOG.warning("%s: doing the file again with the CPU decoding", error)
+        route.job = replace(job, cpu_decode=str(error))
+        return upscale(route, card_sampler(route))
+
+
 def run_all(jobs: list[Job], options: EngineOptions) -> int:
     """Every file with one engine, loaded once. A file that fails does not stop the others."""
     failed = 0
@@ -193,8 +205,7 @@ def run_all(jobs: list[Job], options: EngineOptions) -> int:
         try:
             if route is None:
                 route = choose_route(job, options)
-            route.job = job
-            report = upscale(route, card_sampler(route))
+            report = upscale_file(route, job)
             sys.stdout.write(json.dumps(report) + "\n")
             sys.stdout.flush()
         except (OSError, RuntimeError, TypeError, ValueError):
@@ -216,9 +227,12 @@ def even(text: str) -> int:
 def read_jobs(args: argparse.Namespace) -> list[Job]:
     shared = {"engine": ALIASES.get(args.engine, args.engine), "quality": args.quality, "nvenc": args.encoder == "auto",
               "lossless": args.lossless, "codec": args.codec, "bits": args.bits}  # fmt: skip
+    if args.decode == "card":
+        shared["cpu_decode"] = None
     if args.jobs is None:
         return [Job(args.input, args.output, width=args.width, height=args.height,
-                    matrix=args.matrix, **shared)]  # fmt: skip
+                    matrix=args.matrix, filters=args.filters, yields=args.yields, turn=args.turn,
+                    **shared)]  # fmt: skip
     rows = [json.loads(line) for line in args.jobs.read_text().splitlines() if line.strip()]
     return [Job(Path(row["input"]), Path(row["output"]), width=even(str(row["width"])),
                 height=even(str(row["height"])), matrix=row["matrix"], **shared)
@@ -234,6 +248,14 @@ def main() -> int:
     parser.add_argument("--height", type=even, help="of the finished picture")
     parser.add_argument("--matrix", choices=("bt601", "bt709"), default="bt601",
                         help="colour matrix of the source")  # fmt: skip
+    parser.add_argument("--filters", default="", help="motion repair: a chain of ffmpeg filters")
+    parser.add_argument("--yields", type=Fraction, default=Fraction(1),
+                        help="how many pictures the filters give for each one, such as 4/5")  # fmt: skip
+    parser.add_argument("--turn", type=int, choices=(0, 90, 180, 270), default=0,
+                        help="degrees to turn the picture against the clock")  # fmt: skip
+    parser.add_argument("--decode", choices=("cpu", "card"), default="cpu",
+                        help="card: where it gives the CPU's pictures; spares the CPU, but does not notice "
+                        "damaged data")  # fmt: skip
     parser.add_argument("--jobs", type=Path, help="several files with the engine loaded once: a file of JSON "
                         "lines with input, output, width, height and matrix")  # fmt: skip
     parser.add_argument("--models", type=Path, default=Path("/models"))
