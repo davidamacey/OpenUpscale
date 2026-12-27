@@ -16,6 +16,7 @@ GPU_QUEUE = "gpu"
 DOWNLOAD_QUEUE = "download"
 TASK_QUEUES = {
     "openupscale.render_round": GPU_QUEUE,
+    "openupscale.grade_round": GPU_QUEUE,
     "openupscale.upscale_job": GPU_QUEUE,
     "openupscale.smoke": GPU_QUEUE,
     "openupscale.download": DOWNLOAD_QUEUE,
@@ -24,6 +25,8 @@ TASK_QUEUES = {
 
 class Dispatcher(Protocol):
     def render_round(self, round_id: UUID) -> None: ...
+
+    def grade_round(self, round_id: UUID) -> None: ...
 
     def upscale_job(self, job_id: UUID) -> None: ...
 
@@ -51,6 +54,9 @@ class CeleryDispatcher:
 
     def render_round(self, round_id: UUID) -> None:
         self._send("openupscale.render_round", str(round_id))
+
+    def grade_round(self, round_id: UUID) -> None:
+        self._send("openupscale.grade_round", str(round_id))
 
     def upscale_job(self, job_id: UUID) -> None:
         self._send("openupscale.upscale_job", str(job_id))

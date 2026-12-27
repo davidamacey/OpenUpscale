@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
+from statistics import median
+
 from sqlalchemy.orm import Session
 
 from app import schemas
-from app.repositories import rounds, state
-from app.services import engines
+from app.repositories import grades, rounds, state
+from app.services import engines, grading
 from app.services.errors import Invalid, NotFound
 
 # Roadmap acceptance rule: six of eight held-out clips, no severe defect.
@@ -23,6 +26,10 @@ def passes(held_out_clips: int, held_out_wins: int, severe: int) -> bool:
 
 
 def listing(session: Session) -> list[schemas.Result]:
+    graded = defaultdict(list)
+    for row in grades.judged(session, grading.CURRENT_VERSION):
+        if row.grade is not None:
+            graded[row.source_kind, row.engine].append(row)
     return [
         schemas.Result(
             source_kind=row.source_kind,
@@ -33,6 +40,9 @@ def listing(session: Session) -> list[schemas.Result]:
             held_out_wins=row.held_out_wins,
             severe=row.severe,
             passes=passes(row.held_out_clips, row.held_out_wins, row.severe),
+            graded_clips=len(own := graded[row.source_kind, row.engine]),
+            median_grade=round(median(g.grade for g in own)) if own else None,
+            flagged_clips=sum(1 for g in own if g.flags),
         )
         for row in rounds.results(session)
     ]

@@ -1,4 +1,5 @@
-"""Blind rounds. Nothing that says which engine made an output leaves here before the scores."""
+"""Blind rounds. Nothing that says which engine made an output, or how the machine graded it, leaves here
+before the scores."""
 
 from __future__ import annotations
 
@@ -10,9 +11,10 @@ from sqlalchemy.orm import Session
 
 from app import schemas
 from app.config import Settings
-from app.models import Clip, Output, Round
+from app.models import Clip, Output, OutputGrade, Round
+from app.repositories import grades as grades_repo
 from app.repositories import rounds as repo
-from app.services import engines, media, probe
+from app.services import engines, grading, media, probe
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, Invalid, NotFound, Unavailable
 from app.services.wire import aware
@@ -70,7 +72,14 @@ def get(session: Session, round_id: UUID) -> schemas.Round:
     round_ = repo.get(session, round_id)
     if round_ is None:
         raise NotFound("no such round")
-    return to_wire(round_)
+    return _shown(session, round_)
+
+
+def _shown(session: Session, round_: Round) -> schemas.Round:
+    """Grades are not even read before the round is scored."""
+    if round_.status != "scored":
+        return to_wire(round_)
+    return to_wire(round_, grades_repo.of_round(session, round_.id))
 
 
 def page(session: Session, cursor: UUID | None, limit: int) -> schemas.Page[schemas.RoundSummary]:
@@ -111,7 +120,7 @@ def score(session: Session, round_id: UUID, scores: schemas.Scores) -> schemas.R
         output.rank, output.severe, output.note = item.rank, item.severe, item.note
     round_.status = "scored"
     session.commit()
-    return to_wire(round_)
+    return _shown(session, round_)
 
 
 def video_file(session: Session, settings: Settings, output_id: UUID) -> Path:
@@ -134,8 +143,20 @@ def _shown_status(round_: Round) -> str:
     return "running" if started else "queued"
 
 
-def to_wire(round_: Round) -> schemas.Round:
+def _grade(found: OutputGrade | None) -> schemas.Grade | None:
+    if found is None:
+        return None
+    return schemas.Grade(
+        score=None if found.grade is None else round(found.grade),
+        version=found.version,
+        flags=found.flags,
+        parts=grading.parts(found.metrics, grading.load_rules(found.version)),
+    )
+
+
+def to_wire(round_: Round, grades: dict[int, OutputGrade] | None = None) -> schemas.Round:
     revealed = round_.status == "scored"
+    grades = grades or {}
     status = _shown_status(round_)
     clips = [
         schemas.Clip(
@@ -156,6 +177,7 @@ def to_wire(round_: Round) -> schemas.Round:
                     rank=output.rank if revealed else None,
                     severe=output.severe if revealed else None,
                     note=output.note if revealed else None,
+                    grade=_grade(grades.get(output.id)) if revealed else None,
                 )
                 for output in clip.outputs
             ],
@@ -172,4 +194,5 @@ def to_wire(round_: Round) -> schemas.Round:
         height=round_.height,
         motion=round_.motion,
         clips=clips,
+        grade_status=round_.grade_status if revealed else None,
     )

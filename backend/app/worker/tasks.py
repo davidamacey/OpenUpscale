@@ -11,7 +11,7 @@ from celery.signals import worker_ready
 from app.config import load_settings
 from app.db import make_sessions
 from app.services.dispatch import CeleryDispatcher
-from app.worker import heartbeat, maintenance, recover, render, upscale
+from app.worker import grade, heartbeat, maintenance, recover, render, upscale
 from app.worker.celery_app import make_celery
 from app.worker.context import Context
 
@@ -26,7 +26,15 @@ def context() -> Context:
 
 @app.task(name="openupscale.render_round")
 def render_round(round_id: str) -> None:
-    render.render_round(context(), UUID(round_id))
+    try:
+        render.render_round(context(), UUID(round_id))
+    finally:
+        grade.send_waiting(context(), CeleryDispatcher(app))
+
+
+@app.task(name="openupscale.grade_round")
+def grade_round(round_id: str) -> None:
+    grade.grade_round(context(), UUID(round_id))
 
 
 @app.task(name="openupscale.upscale_job")

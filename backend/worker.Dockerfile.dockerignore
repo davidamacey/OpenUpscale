@@ -6,4 +6,6 @@
 !openupscale.sh
 !scripts
 !runner
+!grader
+!third_party/uvq
 **/__pycache__

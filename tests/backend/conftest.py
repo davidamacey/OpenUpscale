@@ -16,6 +16,7 @@ from app.config import Settings
 from app.db import make_sessions
 from app.main import create_app
 from app.models import Base
+from app.services import grading, weights
 from app.worker.context import Context
 from fastapi.testclient import TestClient
 
@@ -27,6 +28,9 @@ class FakeQueue:
     def render_round(self, round_id) -> None:
         self.sent.append(("render_round", round_id))
 
+    def grade_round(self, round_id) -> None:
+        self.sent.append(("grade_round", round_id))
+
     def upscale_job(self, job_id) -> None:
         self.sent.append(("upscale_job", job_id))
 
@@ -35,6 +39,15 @@ class FakeQueue:
 
     def download(self) -> None:
         self.sent.append(("download",))
+
+
+def readings(delta: float = 0.0, **changed) -> dict:
+    """What the grader reports for one version: every measurement moved by delta, unless given."""
+    every = {
+        name: {"value": 1 + delta, "baseline": 1.0, "delta": delta}
+        for name in grading.load_rules().metrics
+    }
+    return every | changed
 
 
 def make_video(path: Path, seconds: int = 4) -> Path:
@@ -82,6 +95,13 @@ def context(settings) -> Context:
     Base.metadata.create_all(sessions.kw["bind"])
     yield Context(settings, sessions)
     sessions.kw["bind"].dispose()
+
+
+@pytest.fixture
+def grading_weights(settings) -> None:
+    """Files that make the AI grade count as installed."""
+    for item in weights.listed(settings, weights.GRADING):
+        (settings.model_store_dir / item.file).write_bytes(b"not a model")
 
 
 @pytest.fixture

@@ -18,6 +18,8 @@ services:
       - ./openupscale.sh:/app/openupscale.sh:ro
       - ./scripts:/app/scripts:ro
       - ./runner:/app/runner:ro
+      - ./grader:/app/grader:ro
+      - ./third_party/uvq:/app/third_party/uvq:ro
       - ./models:/app/models:ro
 
   downloader:

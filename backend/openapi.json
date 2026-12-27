@@ -1,6 +1,111 @@
 {
   "components": {
     "schemas": {
+      "Agreement": {
+        "description": "How often the AI grade ordered two versions as the owner did, on scored held-out clips only.",
+        "properties": {
+          "agreement": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 to 1; 0.5 is guessing",
+            "title": "Agreement"
+          },
+          "clips": {
+            "title": "Clips",
+            "type": "integer"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "lower end of the 95 percent range",
+            "title": "Low"
+          },
+          "pairs": {
+            "title": "Pairs",
+            "type": "integer"
+          },
+          "severe": {
+            "title": "Severe",
+            "type": "integer"
+          },
+          "severe_flagged": {
+            "title": "Severe Flagged",
+            "type": "integer"
+          },
+          "source_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "live-action",
+                  "film",
+                  "interlaced",
+                  "black-and-white",
+                  "animation",
+                  "home-video"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: every kind together",
+            "title": "Source Kind"
+          },
+          "titles": {
+            "title": "Titles",
+            "type": "integer"
+          },
+          "trusted": {
+            "description": "good enough to pre-screen new models",
+            "title": "Trusted",
+            "type": "boolean"
+          },
+          "wrongly_flagged": {
+            "description": "versions without a severe defect that were flagged",
+            "title": "Wrongly Flagged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_kind",
+          "pairs",
+          "clips",
+          "titles",
+          "agreement",
+          "low",
+          "high",
+          "severe",
+          "severe_flagged",
+          "wrongly_flagged",
+          "trusted"
+        ],
+        "title": "Agreement",
+        "type": "object"
+      },
       "Clip": {
         "properties": {
           "frame_rate": {
@@ -175,6 +280,146 @@
           "memory_total_mb"
         ],
         "title": "Gpu",
+        "type": "object"
+      },
+      "Grade": {
+        "description": "What the machine measured, against a plain resize of the same clip.",
+        "properties": {
+          "flags": {
+            "items": {
+              "enum": [
+                "halo",
+                "drift",
+                "invented",
+                "face",
+                "lettering",
+                "flicker"
+              ],
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/GradePart"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 to 100, 50 is a plain resize; null if one part failed",
+            "title": "Score"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "score",
+          "version",
+          "flags",
+          "parts"
+        ],
+        "title": "Grade",
+        "type": "object"
+      },
+      "GradePart": {
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the same for a plain resize",
+            "title": "Baseline"
+          },
+          "name": {
+            "enum": [
+              "blockiness",
+              "sharpness",
+              "arniqa",
+              "uvq",
+              "halo",
+              "source_match",
+              "embedding_match",
+              "faces",
+              "lettering",
+              "flicker"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "better",
+              "same",
+              "worse",
+              "not-applicable",
+              "error"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "name",
+          "state"
+        ],
+        "title": "GradePart",
+        "type": "object"
+      },
+      "Grading": {
+        "description": "The AI grade as set up on this machine. Says nothing about any round.",
+        "properties": {
+          "faces": {
+            "enum": [
+              "off",
+              "not-installed",
+              "ready"
+            ],
+            "title": "Faces",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "off",
+              "not-installed",
+              "ready"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "faces"
+        ],
+        "title": "Grading",
         "type": "object"
       },
       "Job": {
@@ -419,7 +664,7 @@
         "type": "object"
       },
       "Output": {
-        "description": "One engine's version of one clip. `engine` stays null until the round is scored.",
+        "description": "One engine's version of one clip. `engine` and `grade` stay null until the round is scored.",
         "properties": {
           "engine": {
             "anyOf": [
@@ -431,6 +676,16 @@
               }
             ],
             "title": "Engine"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Grade"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "format": "uuid",
@@ -660,6 +915,14 @@
             "title": "Engine",
             "type": "string"
           },
+          "flagged_clips": {
+            "title": "Flagged Clips",
+            "type": "integer"
+          },
+          "graded_clips": {
+            "title": "Graded Clips",
+            "type": "integer"
+          },
           "held_out_clips": {
             "title": "Held Out Clips",
             "type": "integer"
@@ -667,6 +930,17 @@
           "held_out_wins": {
             "title": "Held Out Wins",
             "type": "integer"
+          },
+          "median_grade": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Grade"
           },
           "passes": {
             "description": "at least six of eight held-out clips won and no severe defect",
@@ -702,7 +976,10 @@
           "held_out_clips",
           "held_out_wins",
           "severe",
-          "passes"
+          "passes",
+          "graded_clips",
+          "median_grade",
+          "flagged_clips"
         ],
         "title": "Result",
         "type": "object"
@@ -720,6 +997,25 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "grade_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "queued",
+                  "running",
+                  "done",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null until the round is scored",
+            "title": "Grade Status"
           },
           "height": {
             "enum": [
@@ -988,6 +1284,9 @@
             "title": "Gpus",
             "type": "array"
           },
+          "grading": {
+            "$ref": "#/components/schemas/Grading"
+          },
           "plex": {
             "enum": [
               "off",
@@ -1006,7 +1305,8 @@
           "gpus",
           "folders",
           "worker_online",
-          "plex"
+          "plex",
+          "grading"
         ],
         "title": "System",
         "type": "object"
@@ -2394,6 +2694,81 @@
           }
         },
         "summary": "Result List",
+        "tags": [
+          "judge"
+        ]
+      }
+    },
+    "/api/results/agreement": {
+      "get": {
+        "operationId": "agreement_list_api_results_agreement_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Agreement"
+                  },
+                  "title": "Response Agreement List Api Results Agreement Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Agreement List",
         "tags": [
           "judge"
         ]

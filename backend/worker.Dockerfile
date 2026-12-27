@@ -8,12 +8,17 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 # Into the runner's venv, so one interpreter has both the models and the worker.
 COPY backend/requirements.txt /tmp/requirements.txt
+COPY grader/requirements.txt /tmp/grader-requirements.txt
 # The runner venv has no pip of its own.
-RUN pip --python /opt/venv/bin/python install --no-cache-dir -r /tmp/requirements.txt
+RUN pip --python /opt/venv/bin/python install --no-cache-dir \
+        -r /tmp/requirements.txt -r /tmp/grader-requirements.txt \
+    && python -c "import cv2, timm, torchmetrics"
 ENV PYTHONUNBUFFERED=1 HOME=/tmp OPENUPSCALE_RUNNER=local OPENUPSCALE_GPU=0
 COPY openupscale.sh /app/openupscale.sh
 COPY scripts /app/scripts
 COPY runner /app/runner
+COPY grader /app/grader
+COPY third_party/uvq /app/third_party/uvq
 COPY models/manifest.tsv /app/models/manifest.tsv
 COPY backend/alembic.ini /app/backend/
 COPY backend/app /app/backend/app

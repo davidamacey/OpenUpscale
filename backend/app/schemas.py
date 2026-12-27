@@ -16,6 +16,20 @@ Height = Literal[480, 720, 1080, 2160]
 TaskStatus = Literal["idle", "queued", "running", "done", "failed"]
 RoundStatus = Literal["rendering", "ready", "scored", "failed"]
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
+GradeStatus = Literal["off", "queued", "running", "done", "failed"]
+GradeFlag = Literal["halo", "drift", "invented", "face", "lettering", "flicker"]
+GradeMetric = Literal[
+    "blockiness",
+    "sharpness",
+    "arniqa",
+    "uvq",
+    "halo",
+    "source_match",
+    "embedding_match",
+    "faces",
+    "lettering",
+    "flicker",
+]
 
 
 class Page[T](BaseModel):
@@ -37,11 +51,19 @@ class Folder(BaseModel):
     free_gb: float
 
 
+class Grading(BaseModel):
+    """The AI grade as set up on this machine. Says nothing about any round."""
+
+    status: Literal["off", "not-installed", "ready"]
+    faces: Literal["off", "not-installed", "ready"]
+
+
 class System(BaseModel):
     gpus: list[Gpu]
     folders: list[Folder]
     worker_online: bool
     plex: Literal["off", "connected", "error"]
+    grading: Grading
 
 
 class Task(BaseModel):
@@ -98,8 +120,24 @@ class RoundRequest(BaseModel):
     engines: list[str] = Field(min_length=2, max_length=6)
 
 
+class GradePart(BaseModel):
+    name: GradeMetric
+    value: float | None = None
+    baseline: float | None = Field(default=None, description="the same for a plain resize")
+    state: Literal["better", "same", "worse", "not-applicable", "error"]
+
+
+class Grade(BaseModel):
+    """What the machine measured, against a plain resize of the same clip."""
+
+    score: int | None = Field(description="0 to 100, 50 is a plain resize; null if one part failed")
+    version: str
+    flags: list[GradeFlag]
+    parts: list[GradePart]
+
+
 class Output(BaseModel):
-    """One engine's version of one clip. `engine` stays null until the round is scored."""
+    """One engine's version of one clip. `engine` and `grade` stay null until the round is scored."""
 
     id: UUID
     label: str
@@ -109,6 +147,7 @@ class Output(BaseModel):
     rank: int | None = None
     severe: bool | None = None
     note: str | None = None
+    grade: Grade | None = None
 
 
 class Clip(BaseModel):
@@ -135,6 +174,9 @@ class Round(RoundSummary):
     height: Height
     motion: Motion
     clips: list[Clip]
+    grade_status: GradeStatus | None = Field(
+        default=None, description="null until the round is scored"
+    )
 
 
 class Score(BaseModel):
@@ -163,6 +205,25 @@ class Result(BaseModel):
     passes: bool = Field(
         description="at least six of eight held-out clips won and no severe defect"
     )
+    graded_clips: int
+    median_grade: int | None
+    flagged_clips: int
+
+
+class Agreement(BaseModel):
+    """How often the AI grade ordered two versions as the owner did, on scored held-out clips only."""
+
+    source_kind: SourceKind | None = Field(description="null: every kind together")
+    pairs: int
+    clips: int
+    titles: int
+    agreement: float | None = Field(description="0 to 1; 0.5 is guessing")
+    low: float | None = Field(description="lower end of the 95 percent range")
+    high: float | None
+    severe: int
+    severe_flagged: int
+    wrongly_flagged: int = Field(description="versions without a severe defect that were flagged")
+    trusted: bool = Field(description="good enough to pre-screen new models")
 
 
 class ProfileRequest(BaseModel):

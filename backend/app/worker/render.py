@@ -17,7 +17,7 @@ from uuid import UUID
 
 from app.models import Clip, Round
 from app.repositories import rounds as repo
-from app.services import media, probe
+from app.services import media, probe, weights
 from app.services.errors import ServiceError
 from app.services.rounds import review_path
 from app.worker import process
@@ -198,3 +198,6 @@ def _finish(context: Context, round_id: UUID) -> None:
         states = {output.status for clip in round_.clips for output in clip.outputs}
         if round_.status == "rendering" and not states & {"queued", "running"}:
             round_.status = "ready" if states == {"done"} else "failed"
+            # Only marked here: the grade is a task of its own, after the videos are published.
+            if round_.status == "ready" and weights.grading(context.settings).status == "ready":
+                round_.grade_status = "queued"

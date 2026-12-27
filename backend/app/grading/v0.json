@@ -1,0 +1,18 @@
+{
+  "version": "v0",
+  "note": "Starting values, not calibrated on real clips. Scales: spread over the control copies of one generated clip (grader/trial.py, 2026-12-26). Limits: between its worst harmless and its harmful copy; lettering: half the characters; faces: the same-person threshold that OpenCV gives for SFace (cosine 0.363).",
+  "grade": {
+    "blockiness": { "weight": 0.4, "scale": 0.5, "sign": -1 },
+    "sharpness": { "weight": 0.2, "scale": 1.25, "sign": -1 },
+    "arniqa": { "weight": 0.2, "scale": 0.037, "sign": 1 },
+    "uvq": { "weight": 0.2, "scale": 0.26, "sign": 1 }
+  },
+  "guards": {
+    "halo": { "flag": "halo", "limit": 0.02, "sign": -1 },
+    "source_match": { "flag": "drift", "limit": 0.064, "sign": 1 },
+    "embedding_match": { "flag": "invented", "limit": 0.14, "sign": 1 },
+    "faces": { "flag": "face", "limit": 0.637, "sign": 1 },
+    "lettering": { "flag": "lettering", "limit": 0.5, "sign": -1 },
+    "flicker": { "flag": "flicker", "limit": 0.008, "sign": -1 }
+  }
+}

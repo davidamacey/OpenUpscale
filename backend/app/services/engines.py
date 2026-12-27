@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from app import schemas
 from app.config import Settings
+from app.services import weights
 from app.services.errors import Invalid
 
 _VSR_LICENCE = "NVIDIA Video Effects SDK licence"
@@ -19,20 +20,13 @@ ENGINES = {
 }
 
 
-def _manifest(settings: Settings) -> dict[str, tuple[str, str]]:
-    """Core engines with weights: id to (file, licence)."""
-    lines = (settings.repo_root / "models" / "manifest.tsv").read_text().splitlines()
-    rows = (line.split("\t") for line in lines if line and not line.startswith("#"))
-    return {row[0]: (row[2], row[5]) for row in rows if row[1] == "core"}
-
-
 def listing(settings: Settings) -> list[schemas.Engine]:
-    weights = _manifest(settings)
+    listed = {item.name: item for item in weights.listed(settings, weights.CORE)}
     found = []
     for engine, (name, description) in ENGINES.items():
-        if engine in weights:
-            file, licence = weights[engine]
-            installed = (settings.model_store_dir / file).is_file()
+        if item := listed.get(engine):
+            licence = item.licence
+            installed = weights.installed(settings, item)
         else:
             licence = _VSR_LICENCE if engine.startswith("vsr") else "none needed"
             installed = True

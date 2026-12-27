@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.repositories import state
-from app.services import engines
+from app.services import engines, weights
 from app.worker import process
 from app.worker.context import Context
 
@@ -45,4 +45,9 @@ def smoke(context: Context) -> None:
 
 def download(context: Context) -> None:
     script = context.settings.repo_root / "scripts" / "fetch_models.sh"
-    _run(context, "download", [str(script), "core"], DOWNLOAD_TIMEOUT_S)
+    groups = [weights.CORE]
+    if context.settings.ai_grade:
+        groups.append(weights.GRADING)
+        if context.settings.ai_grade_faces:
+            groups.append(weights.GRADING_FACES)
+    _run(context, "download", [str(script), *groups], DOWNLOAD_TIMEOUT_S)
