@@ -16,8 +16,10 @@ DOCKER_HEAD = r"""#!/usr/bin/env bash
 [[ $1 == image ]] && exit 0
 while (($#)); do
     case $1 in
-        --mount) [[ $2 != *,dst=/work ]] || { work=${2#*\"src=} && work=${work%\",dst=/work}; } ;;
-        --input) in=$work${2#/work} ;;
+        --mount)
+            [[ $2 != *,dst=/work ]] || { work=${2#*\"src=} && work=${work%\",dst=/work}; }
+            [[ $2 != *,dst=/source/* ]] || { in=${2#*\"src=} && in=${in%\",dst=*}; }
+            ;;
         --output) out=$work${2#/work} ;;
         --engine) engine=$2 ;;
         --width) width=$2 ;;

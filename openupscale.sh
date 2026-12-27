@@ -120,8 +120,20 @@ resolve_motion() {
 }
 
 # Adds to mounts. Not -v, which splits a path at every colon; quoted, since --mount splits at commas.
-mount_folder() { # mount_folder <host folder> <container folder> [readonly]
+mount_path() { # mount_path <host file or folder> <container path> [readonly]
     mounts+=(--mount "type=bind,\"src=${1//\"/\"\"}\",dst=$2${3:+,$3}")
+}
+
+# What the runner cannot turn: other angles than a quarter, and pictures that are also mirrored.
+odd_turn() { # odd_turn <file>
+    local r
+    r=$(rotation "$1")
+    ((r != 0)) || return 1
+    ((r % 90 == 0)) || return 0
+    # The matrix that places the picture; its determinant is negative when it mirrors.
+    ffprobe -v error -select_streams v:0 -show_entries stream_side_data=displaymatrix -of default=nw=1:nk=1 "$1" \
+        | awk '/^[0-9]+:/ { row[n++] = $2 " " $3 } END { split(row[0], a); split(row[1], b)
+            exit !(a[1] * b[2] - a[2] * b[1] < 0) }'
 }
 
 # Discs and camcorders join recordings whose clocks each begin again. ffmpeg makes one clock of them; the runner,
@@ -132,25 +144,35 @@ clock_restarts() { # clock_restarts <file>
         | awk -F, '$1 != "" && $1 != "N/A" { if (seen++ && $1 + 0 < last) back = 1; last = $1 + 0 } END { exit !back }'
 }
 
-# run_engine <source> <finished video> <width>: the picture at its final size, encoded once.
+# run_engine <source> <finished video> <width> <mode> <parity>: the picture repaired, at its final size, encoded once.
 run_engine() {
+    local filters turn
+    filters=$(motion_filter "$4" "$5")
+    turn=$(rotation "$1")
     local args=(--engine "$model" --width "$3" --height "$height" --quality "$(quality_number)"
         --codec "$codec" --bits "$bits"
         --matrix "$(source_matrix "$1")" --encoder "${OPENUPSCALE_ENCODER:-auto}"
-        --check "${OPENUPSCALE_CHECK:-8}")
+        --check "${OPENUPSCALE_CHECK:-8}" --decode "${OPENUPSCALE_DECODE:-auto}"
+        --filters "$filters" --yields "$(motion_yield "$4")" --turn "$(((turn % 360 + 360) % 360))")
     # TensorRT engines are built here on first use. Without a folder to write to, the models run in PyTorch.
     mkdir -p "$engine_cache" 2> /dev/null || true
     if [[ $runner_mode == local ]]; then
         python3 "$ROOT/runner/upscale_frames.py" "${args[@]}" \
             --models "$model_store" --engines "$engine_cache" --input "$1" --output "$2"
     else
-        local mounts=()
-        mount_folder "$work" /work
-        [[ ! -d $model_store ]] || mount_folder "$model_store" /models readonly
-        [[ ! -d $engine_cache ]] || mount_folder "$engine_cache" /engines
+        local mounts=() groups=() group source name=${1##*/}
+        # Read where it is. The name is ours, since Docker's options give some characters a meaning.
+        source=/source/source
+        [[ $name != *.* ]] || source+=".${name##*.}"
+        mount_path "$work" /work
+        mount_path "$(realpath -- "$1")" "$source" readonly
+        # The file may be readable only through one of this user's other groups.
+        for group in $(id -G); do groups+=(--group-add "$group"); done
+        [[ ! -d $model_store ]] || mount_path "$model_store" /models readonly
+        [[ ! -d $engine_cache ]] || mount_path "$engine_cache" /engines
         docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video \
-            --network none --user "$(id -u):$(id -g)" "${mounts[@]}" "$runner_image" \
-            "${args[@]}" --input "/work/${1##*/}" --output "/work/${2##*/}"
+            --network none --user "$(id -u):$(id -g)" "${groups[@]}" "${mounts[@]}" \
+            "$runner_image" "${args[@]}" --input "$source" --output "/work/${2##*/}"
     fi
 }
 
@@ -232,7 +254,7 @@ upscale_isolated() {
 
 # upscale_one <input> <output>
 upscale_one() {
-    local in=$1 out=$2 w pre=() found filter
+    local in=$1 out=$2 w cut=() found source
     require_video "$in"
     if ((! force)) && is_big_enough "$in"; then
         echo "skip (${in##*/} has $(display_height "$in") lines already, --force upscales it anyway): $in"
@@ -268,32 +290,28 @@ upscale_one() {
     stop_on_signals
 
     found=$(resolve_motion "$in")
-    filter=$(motion_filter "${found% *}" "${found#* }") || die "unknown motion mode: ${found% *}"
-    [[ -n $filter ]] && pre=(-vf "$filter")
+    motion_filter "${found% *}" "${found#* }" > /dev/null || die "unknown motion mode: ${found% *}"
     echo "motion: ${found% *}"
-    # Turn rotated video upright by re-encoding it, so that every engine sees it the same way.
-    if ((${#pre[@]} == 0)) && { (($(rotation "$in") != 0)) || clock_restarts "$in"; }; then pre=(-vf null); fi
-    ((length > 0)) && pre=(-ss "$start" -t "$length" "${pre[@]}")
-    set_stream_args "$in" between
-    check_space "$in" "$((${#pre[@]} > 0))" "${found% *}"
 
-    # A lossless intermediate is only needed to deinterlace, to turn, to mend the clock or to cut a sample.
-    local source="$work/source.mkv" name=${in##*/}
-    if ((${#pre[@]})); then
-        ffmpeg -nostdin -v error -y -i "$in" -map 0:v:0 -map '0:a?' -map '0:s?' -map '0:t?' "${pre[@]}" \
+    # The runner reads the source itself, repairs motion and turns the picture. ffmpeg first makes a lossless file only
+    # of what the runner cannot time or turn, and of a sample, whose sound must be cut with it.
+    source=$in
+    ((length == 0)) || cut=(-ss "$start" -t "$length")
+    if ((${#cut[@]})) || clock_restarts "$in" || odd_turn "$in"; then
+        source="$work/source.mkv"
+        set_stream_args "$in" between
+        check_space "$in" 1
+        # ffmpeg also turns the picture here, and the file no longer says that it should be turned.
+        ffmpeg -nostdin -v error -y -i "$in" -map 0:v:0 -map '0:a?' -map '0:s?' -map '0:t?' "${cut[@]}" \
             -c:v ffv1 "${stream_args[@]}" -c:t copy "$source"
-    elif [[ $runner_mode == local ]]; then
-        source=$in
     else
-        # The container sees the work folder only.
-        [[ $name != *.* ]] || source="$work/source.${name##*.}"
-        cp -- "$in" "$source"
+        check_space "$in" 0
     fi
 
     echo "upscaling ${in##*/} (${model}, ${w}x${height})"
-    run_engine "$source" "$work/picture.mkv" "$w"
+    run_engine "$source" "$work/picture.mkv" "$w" "${found% *}" "${found#* }"
     add_streams "$work/picture.mkv" "$source" "$work/final.$container" "$( ((blind)) || record "$in")"
-    check_result "$source" "$work/final.$container"
+    check_result "$source" "$work/final.$container" "$(motion_yield "${found% *}")"
     mv -- "$work/final.$container" "$out"
     rm -rf -- "$work"
     exec {lock}>&-

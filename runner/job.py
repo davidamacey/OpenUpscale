@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from fractions import Fraction
     from pathlib import Path
 
 
@@ -20,6 +20,13 @@ class Job:
     height: int
     # Colour matrix of the source. The result is always BT.709.
     matrix: str = "bt601"
+    # Motion repair: a chain of ffmpeg filters, and how many pictures it gives for each one it gets.
+    filters: str = ""
+    yields: Fraction = Fraction(1)
+    # Degrees to turn the picture against the clock: 0, 90, 180 or 270. width and height are those after it.
+    turn: int = 0
+    # Why the CPU must decode; None lets the card do it where it can.
+    cpu_decode: str | None = None
     # hevc, h264 or av1, and bits per value: 8 or 10.
     codec: str = "hevc"
     bits: int = 8

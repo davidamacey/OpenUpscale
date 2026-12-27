@@ -1,6 +1,7 @@
 """The library inventory on generated files. Needs ffmpeg."""
 
 import csv
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -50,6 +51,18 @@ def test_refuses_to_write_into_a_library(tmp_path: Path) -> None:
     result = run(f"tv={tmp_path / 'tv'}", "--csv", tmp_path / "tv" / "files.csv")
     assert result.returncode != 0
     assert "must not be inside" in result.stderr
+
+
+def test_files_that_the_card_would_decode_wrongly_are_marked(tmp_path: Path) -> None:
+    library = tmp_path / "tv"
+    clip(library / "plain.avi", "352x240")
+    shutil.copy(Path(__file__).parent / "fixtures" / "global_motion.avi", library)
+    listing = tmp_path / "files.csv"
+    result = run(f"tv={library}", "--csv", listing, "--summary", tmp_path / "summary.md")
+    assert result.returncode == 0, result.stderr
+    with listing.open(newline="") as handle:
+        found = {row["path"]: row["global_motion"] for row in csv.DictReader(handle)}
+    assert found == {"plain.avi": "none seen", "global_motion.avi": "yes"}
 
 
 def test_upright_and_turned_phone_video_is_classed_by_its_lines(tmp_path: Path) -> None:

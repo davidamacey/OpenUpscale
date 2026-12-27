@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Motion handling: find out how frames were stored, and build the ffmpeg filter that restores them.
+# Motion handling: find out how frames were stored, and build the ffmpeg filter that restores them,
+# which the runner applies.
 # Sourced by openupscale.sh. Modes: progressive, ivtc (film with 3:2 pulldown),
 # match (fields only shifted, e.g. PAL film) and bob (true interlaced, one frame per field).
 
@@ -111,5 +112,14 @@ motion_filter() {
         match) echo "$match" ;;
         bob) echo "bwdif=mode=send_field:parity=$2:deint=all" ;;
         *) return 1 ;;
+    esac
+}
+
+# motion_yield <mode>  ->  how many pictures the filter gives for each one it gets
+motion_yield() {
+    case $1 in
+        ivtc) echo 4/5 ;;
+        bob) echo 2 ;;
+        *) echo 1 ;;
     esac
 }

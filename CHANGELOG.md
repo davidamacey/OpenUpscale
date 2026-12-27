@@ -16,6 +16,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - `scripts/bench.py`: every engine end to end on one video, with speed, stages, card use and a picture check.
 - TensorRT engines for the Real-ESRGAN and SPAN models, built on first use and used only while their pictures match
   the model in full precision; PyTorch takes over otherwise, and the report says why.
+- H.264, HEVC, MPEG-4 and MPEG-1/2 are decoded on the graphics card where that gives the CPU's pictures: files with
+  global motion, which the card decodes wrongly, are found first, and the start of every file is compared. The CPU does
+  the rest, and the report says why. `OPENUPSCALE_DECODE=cpu` keeps decoding off the card.
+- Motion repair and turning phone video happen inside the model runner, and it reads the source where it lies: no copy
+  and no lossless file, except for a sample, joined recordings and mirrored video.
+- `general` runs over a quarter faster: TensorRT does its first stages, PyTorch the rest.
 - The picture stays on the graphics card from colour conversion to NVENC and is encoded once. Colours are 1.2 of 255
   brighter than before, which is the correct value: do not compare with older blind rounds.
 - Removed: the video2x engine and `--no-runner`. `realesr-animevideov3` and `realesrgan-plus` now mean `anime` and

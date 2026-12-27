@@ -23,7 +23,7 @@ VIDEO = {
 FIELDS = [
     "library", "title", "path", "container", "video", "width", "height", "sar", "rotation", "fps",
     "nominal_fps", "field_order", "transfer", "audio", "audio_tracks", "subtitle_tracks", "minutes", "mbps",
-    "size_gb", "class",
+    "size_gb", "class", "global_motion",
 ]  # fmt: skip
 CLASSES = ["low (under 400 lines)", "SD", "720p", "1080p", "4K", "no video", "unreadable"]
 
@@ -55,6 +55,18 @@ def rotation(stream: dict) -> int:
     """Degrees a player turns the picture."""
     turns = (data["rotation"] for data in stream.get("side_data_list", []) if "rotation" in data)
     return next(turns, 0)
+
+
+def global_motion(path: Path, seconds: float) -> str:
+    """Whether MPEG-4 pictures with global motion (S-VOPs), which NVIDIA's decoder shows wrongly, are among a few
+    seconds at eight places. The runner reads the whole file before it decides; this is only a count."""
+    places = ",".join(f"{seconds * part / 8:.0f}%+4" for part in range(8))
+    out = subprocess.run(
+        ["ffprobe", "-v", "quiet", "-select_streams", "v:0", "-read_intervals", places,
+         "-show_entries", "frame=pict_type", "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True, timeout=600, check=False,
+    )  # fmt: skip
+    return "yes" if "S" in out.stdout else "none seen"
 
 
 def probe(library: str, root: Path, path: Path) -> dict[str, object]:
@@ -108,6 +120,8 @@ def probe(library: str, root: Path, path: Path) -> dict[str, object]:
         mbps=round(size * 8 / seconds / 1e6, 2) if seconds else "",
     )
     row["class"] = size_class(video["width"], video["height"])
+    if row["video"] == "mpeg4":
+        row["global_motion"] = global_motion(path, seconds)
     return row
 
 
