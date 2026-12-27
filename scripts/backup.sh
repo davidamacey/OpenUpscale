@@ -29,10 +29,13 @@ db=$(env_value POSTGRES_DB) && db=${db:-openupscale}
 server() { docker compose exec -T postgres "$@"; }
 
 save() {
-    local dump
+    local dump number=1 name
     umask 077
     mkdir -p "$backups"
-    dump=$backups/openupscale-$(date +%Y%m%d-%H%M%S).dump
+    name=$backups/openupscale-$(date +%Y%m%d-%H%M%S)
+    dump=$name.dump
+    # Two in one second: the first may be the one that is being put back.
+    while [[ -e $dump ]]; do dump=$name-$((++number)).dump; done
     # Under another name until it is whole.
     server pg_dump -U "$user" -d "$db" --format=custom > "$dump.part" \
         || { rm -f -- "$dump.part" && die "the database could not be read: ./openupscale.sh status"; }

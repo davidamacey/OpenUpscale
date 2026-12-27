@@ -78,6 +78,19 @@ def test_what_was_saved_is_put_back_and_nothing_else_stays(app: App) -> None:
     assert left == [app.url.database]
 
 
+def test_the_backup_that_is_put_back_is_never_written_over(app: App) -> None:
+    date = app.log.parent / "bin/date"  # a clock that stands still: both backups get the same time
+    date.write_text("#!/bin/sh\necho 20260101-120000\n")
+    date.chmod(0o755)
+    assert app.backup().returncode == 0
+    (dump,) = app.saved()
+    app.sql("DELETE FROM scores")
+    done = app.backup("--restore", str(dump))
+    assert done.returncode == 0, done.stderr
+    assert app.sql("SELECT name FROM scores") == ["span"]
+    assert len(app.saved()) == 2
+
+
 def test_a_file_that_is_no_backup_stops_nothing(app: App, tmp_path: Path) -> None:
     (tmp_path / "notes.txt").write_text("not a dump")
     assert app.backup("--restore", str(tmp_path / "notes.txt")).returncode != 0
