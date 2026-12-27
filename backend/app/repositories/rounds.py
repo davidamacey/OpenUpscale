@@ -9,6 +9,7 @@ from sqlalchemy import Select, case, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Clip, Output, Round
+from app.repositories.lease import Gone
 from app.repositories.text import has, words
 
 # Rounds with videos to look at.
@@ -102,51 +103,44 @@ def unscored_part(session: Session, root: str, path: str, start_s: float, end_s:
     return session.scalar(query.limit(1)) is not None
 
 
-def waiting_ids(session: Session) -> list[UUID]:
-    """Rounds to render that nobody works on. Index: ix_rounds_status_id."""
-    query = (
-        select(Round.public_id)
-        .where(Round.status == "rendering", Round.heartbeat_at.is_(None))
-        .order_by(Round.id)
+def _waiting() -> Select:
+    """Index: ix_rounds_status_id, uq_clips_round_id_position, uq_outputs_clip_id_label."""
+    return (
+        select(Output.public_id)
+        .join(Clip, Output.clip_id == Clip.id)
+        .join(Round, Clip.round_id == Round.id)
+        .where(Round.status == "rendering", Output.status == "queued")
     )
-    return list(session.scalars(query))
+
+
+def waiting_outputs(session: Session) -> list[UUID]:
+    """Versions still to be made, clip by clip. Index: as _waiting."""
+    return list(session.scalars(_waiting().order_by(Round.id, Clip.position, Output.label)))
+
+
+def any_waiting(session: Session) -> bool:
+    """A version still to be made. Index: as _waiting."""
+    return session.scalar(_waiting().limit(1)) is not None
 
 
 def states(session: Session, public_ids: list[UUID]) -> dict[UUID, tuple]:
-    """(status, grade status, heartbeat) of those that exist. Index: uq_rounds_public_id."""
-    query = select(Round.public_id, Round.status, Round.grade_status, Round.heartbeat_at).where(
-        Round.public_id.in_(public_ids)
+    """(status, grade status, heartbeat of the grade, newest one of its outputs) of those that exist. Index:
+    uq_rounds_public_id, then uq_clips_round_id_position and uq_outputs_clip_id_label."""
+    newest = (
+        select(func.max(Output.heartbeat_at))
+        .join(Clip, Output.clip_id == Clip.id)
+        .where(Clip.round_id == Round.id)
+        .scalar_subquery()
     )
+    query = select(
+        Round.public_id, Round.status, Round.grade_status, Round.heartbeat_at, newest
+    ).where(Round.public_id.in_(public_ids))
     return {row[0]: tuple(row[1:]) for row in session.execute(query)}
 
 
 def any_exist(session: Session) -> bool:
     """Index: pk_rounds."""
     return session.scalar(select(Round.id).order_by(Round.id).limit(1)) is not None
-
-
-def claim(session: Session, public_id: UUID, now: datetime) -> bool:
-    """Compare-and-set, so a round is rendered by one task at a time. Index: uq_rounds_public_id."""
-    result = session.execute(
-        update(Round)
-        .where(
-            Round.public_id == public_id,
-            Round.status == "rendering",
-            Round.heartbeat_at.is_(None),
-        )
-        .values(heartbeat_at=now)
-    )
-    return result.rowcount == 1
-
-
-def renew(session: Session, round_key: int, now: datetime) -> bool:
-    """Say that the round is still being rendered. False when it was cancelled. Index: pk_rounds."""
-    result = session.execute(
-        update(Round)
-        .where(Round.id == round_key, Round.status == "rendering", Round.heartbeat_at.is_not(None))
-        .values(heartbeat_at=now)
-    )
-    return result.rowcount == 1
 
 
 def output_for_video(session: Session, public_id: UUID) -> tuple | None:
@@ -178,17 +172,49 @@ def waiting_originals(session: Session) -> list[UUID]:
     return list(session.scalars(query.order_by(Round.id.desc())))
 
 
+def waits_for_original(session: Session, clip_id: int) -> bool:
+    """Index: pk_clips."""
+    return session.scalar(select(Clip.original_status).where(Clip.id == clip_id)) == "queued"
+
+
 def set_original(session: Session, clip_id: int, status: str) -> None:
     """Index: pk_clips."""
     session.execute(update(Clip).where(Clip.id == clip_id).values(original_status=status))
 
 
-def claim_output(session: Session, output_id: int) -> bool:
-    """Compare-and-set, so a task delivered twice renders once. Index: pk_outputs."""
+def claim_output(session: Session, public_id: UUID, worker: str, now: datetime) -> bool:
+    """Compare-and-set, so a task delivered twice renders once. Index: uq_outputs_public_id."""
+    rendering = (
+        select(Clip.id)
+        .join(Round, Clip.round_id == Round.id)
+        .where(Clip.id == Output.clip_id, Round.status == "rendering")
+    )
     result = session.execute(
         update(Output)
-        .where(Output.id == output_id, Output.status == "queued")
-        .values(status="running")
+        .where(Output.public_id == public_id, Output.status == "queued", rendering.exists())
+        .values(status="running", worker=worker, heartbeat_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount == 1
+
+
+def output_place(session: Session, public_id: UUID) -> tuple[Round, Clip, Output]:
+    """An output with what it belongs to. Index: uq_outputs_public_id."""
+    query = (
+        select(Round, Clip, Output)
+        .join(Clip, Clip.round_id == Round.id)
+        .join(Output, Output.clip_id == Clip.id)
+        .where(Output.public_id == public_id)
+    )
+    return tuple(session.execute(query).one())
+
+
+def renew_output(session: Session, output_id: int, now: datetime) -> bool:
+    """Say that it is still being made. False when its round was cancelled. Index: pk_outputs."""
+    result = session.execute(
+        update(Output)
+        .where(Output.id == output_id, Output.status == "running")
+        .values(heartbeat_at=now)
     )
     return result.rowcount == 1
 
@@ -198,12 +224,19 @@ def set_frame_rate(session: Session, clip_id: int, frame_rate: float) -> None:
     session.execute(update(Clip).where(Clip.id == clip_id).values(frame_rate=frame_rate))
 
 
+def lock(session: Session, round_key: int) -> None:
+    """Whoever closes outputs of one round goes one after the other, so the last one sees them all. Index:
+    pk_rounds."""
+    session.execute(select(Round.id).where(Round.id == round_key).with_for_update())
+
+
 def close_output(session: Session, output_id: int, status: str) -> None:
     """A cancelled output stays cancelled. Index: pk_outputs."""
     session.execute(
         update(Output)
         .where(Output.id == output_id, Output.status == "running")
-        .values(status=status)
+        .values(status=status, heartbeat_at=None)
+        .execution_options(synchronize_session=False)
     )
 
 
@@ -214,42 +247,20 @@ def set_error(session: Session, round_key: int, error: str) -> None:
     )
 
 
-def fail(session: Session, round_key: int, error: str) -> None:
-    """Index: pk_rounds."""
-    set_error(session, round_key, error)
-    session.execute(
-        update(Round)
-        .where(Round.id == round_key, Round.status == "rendering")
-        .values(status="failed", heartbeat_at=None)
-    )
-
-
-def requeue_stale(session: Session, stale_before: datetime) -> list[UUID]:
-    """Release the rounds that nobody works on any more, with the outputs left running in them.
-
-    Index: ix_rounds_status_id, then uq_clips_round_id_position and uq_outputs_clip_id_label.
-    """
-    query = (
-        update(Round)
-        .where(Round.status == "rendering", Round.heartbeat_at < stale_before)
-        .values(heartbeat_at=None)
-        .returning(Round.public_id)
-        .execution_options(synchronize_session=False)
-    )
-    released = list(session.scalars(query))
-    # A round without a heartbeat has no running outputs, unless an older version left them.
+def requeue_stale(session: Session, gone: Gone) -> list[UUID]:
+    """Queue again the outputs that nobody works on any more. Index: ix_rounds_status_id, then
+    uq_clips_round_id_position and uq_outputs_clip_id_label."""
     clips = (
-        select(Clip.id)
-        .join(Round, Clip.round_id == Round.id)
-        .where(Round.status == "rendering", Round.heartbeat_at.is_(None))
+        select(Clip.id).join(Round, Clip.round_id == Round.id).where(Round.status == "rendering")
     )
-    session.execute(
+    query = (
         update(Output)
-        .where(Output.clip_id.in_(clips), Output.status == "running")
-        .values(status="queued")
+        .where(Output.clip_id.in_(clips), Output.status == "running", gone.matches(Output))
+        .values(status="queued", heartbeat_at=None)
+        .returning(Output.public_id)
         .execution_options(synchronize_session=False)
     )
-    return released
+    return list(session.scalars(query))
 
 
 def results_query() -> Select:

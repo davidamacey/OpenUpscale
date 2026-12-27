@@ -17,11 +17,10 @@ from sqlalchemy.orm import Session
 from app import schemas
 from app.models import Job, utcnow
 from app.repositories import jobs as repo
-from app.repositories import library, state
+from app.repositories import library
 from app.services import media, queue
 from app.services.errors import ServiceError
-from app.services.options import GPU_WORKER
-from app.worker import heartbeat, process, progress
+from app.worker import process, progress
 from app.worker.context import Context
 from app.worker.excerpts import output_args
 from app.worker.lease import Lease, closed_on_error, stored, tried
@@ -112,7 +111,7 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
         [
             str(settings.openupscale), "upscale", str(source), "-o", str(staging),
             "--height", str(job.height), "--motion", job.motion, "--model", job.engine,
-            *output_args(written),
+            *output_args(written), "--aspect", job.aspect,
         ],
         timeout_s=JOB_TIMEOUT_S,
         env={"MODEL_STORE_DIR": str(settings.model_store_dir)},
@@ -129,17 +128,14 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
 
 
 def _claim(context: Context) -> UUID | None:
-    """The next job, unless something keeps the queue or goes before it."""
+    """The next job for this card, unless something keeps the queue or goes before it."""
 
     def ready(session: Session) -> bool:
-        return not queue.goes_first(session) and queue.hold(session, context.settings) is None
+        return not queue.goes_first(session) and queue.blocked(session, context.settings) is None
 
-    if stored(context, lambda s: state.preferences(s).min_free_gpu_mb):
-        # The last report may still count the job that has just ended.
-        heartbeat.beat(context)
     if not stored(context, ready):
         return None
-    return stored(context, lambda s: repo.claim_next(s, GPU_WORKER, utcnow()))
+    return stored(context, lambda s: repo.claim_next(s, context.worker, context.card, utcnow()))
 
 
 def run_next(context: Context) -> bool:

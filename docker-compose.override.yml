@@ -1,5 +1,5 @@
 # Development: the source is mounted, so changes apply without a build.
-# The API reloads by itself; after changing worker code run: docker compose restart worker downloader
+# The API reloads by itself; after changing worker code run: docker compose restart worker worker-2 worker-3 downloader
 # Use it by setting COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml in .env.
 services:
   migrate:
@@ -12,7 +12,7 @@ services:
     volumes:
       - ./backend:/app/backend:ro
 
-  worker:
+  worker: &worker
     volumes:
       - ./backend:/app/backend:ro
       - ./openupscale.sh:/app/openupscale.sh:ro
@@ -21,6 +21,9 @@ services:
       - ./grader:/app/grader:ro
       - ./third_party/uvq:/app/third_party/uvq:ro
       - ./models:/app/models:ro
+
+  worker-2: *worker
+  worker-3: *worker
 
   downloader:
     volumes:

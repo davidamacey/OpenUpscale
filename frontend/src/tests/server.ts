@@ -14,6 +14,7 @@ import type {
   Queue,
   Round,
   System,
+  Gpu,
 } from '#lib/api/types.js';
 
 interface Request {
@@ -94,6 +95,7 @@ export const OPTIONS: Options = {
     'home-video'
   ),
   motions: choices('auto', 'progressive', 'ivtc', 'match', 'bob'),
+  aspects: choices('source', '4:3', '16:9'),
   heights: choices(1080, 480, 720, 2160),
   codecs: [
     { ...choices('hevc')[0], bit_depths: [8, 10] },
@@ -128,6 +130,7 @@ const preset = (id: string, kind: Preset['source_kind'], uses: string, root?: st
     engine: kind ? null : uses,
     height: 1080,
     motion: 'auto',
+    aspect: 'source',
     output_settings: WRITTEN,
     uses,
     basis: 'suggested',
@@ -238,9 +241,22 @@ const folder = (name: string, empty: boolean) => ({
   free_gb: 100,
   empty,
 });
+export const gpu = (index: number, changed: Partial<Gpu> = {}): Gpu => ({
+  index,
+  uuid: `GPU-${index}`,
+  name: 'Test card',
+  memory_used_mb: 2000,
+  memory_total_mb: 24000,
+  online: true,
+  enabled: true,
+  busy: false,
+  hold: null,
+  ...changed,
+});
+
 export const SYSTEM: System = {
   version: '0.1.0',
-  gpus: [{ index: 0, name: 'Test card', memory_used_mb: 2000, memory_total_mb: 24000 }],
+  gpus: [gpu(0)],
   folders: [folder('tv', false), folder('movies', true)],
   worker_online: true,
   plex: 'off',
@@ -249,7 +265,7 @@ export const SYSTEM: System = {
 const PREFERENCES: Preferences = {
   default_preset: null,
   min_free_disk_gb: 10,
-  min_free_gpu_mb: 0,
+  min_free_gpu_mb: 5120,
 };
 
 export const QUEUE: Queue = {
@@ -272,10 +288,14 @@ export const job = (
   engine: 'span',
   height: 1080,
   motion: 'auto',
+  aspect: 'source',
   status,
   output_settings: WRITTEN,
   progress: null,
   note: null,
+  card: null,
+  runs_on: null,
+  waits_for: null,
   output: null,
   output_bytes: null,
   log: '',

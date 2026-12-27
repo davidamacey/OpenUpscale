@@ -9,8 +9,8 @@ import pytest
 from app.models import Clip, Output, OutputGrade, Round, utcnow
 from app.repositories import rounds as repo
 from app.services import grading, weights
-from app.worker import excerpts, grade, process, recover, render
-from conftest import readings
+from app.worker import excerpts, grade, process, recover
+from conftest import readings, render_round
 from sqlalchemy import func, select
 
 
@@ -47,7 +47,7 @@ def stand_in(monkeypatch, asked: list, **changed):
 
 def test_a_round_is_ready_first_and_graded_after(context, queue, grading_weights, monkeypatch):
     round_id = stored_round(context, ["lanczos", "lanczos"])
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     round_, _ = load(context, round_id)
     assert (round_.status, round_.grade_status) == ("ready", "queued")
     grade.send_waiting(context, queue)
@@ -119,7 +119,7 @@ def test_a_grader_that_fails_leaves_the_round_usable(
 def test_a_real_child_process_is_started_and_its_error_is_kept(context, grading_weights, caplog):
     """The test machine has no torch: the grader itself must fail, and only the grade with it."""
     round_id = stored_round(context, ["lanczos"], status="rendering")
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     grade.grade_round(context, round_id)
     round_, found = load(context, round_id)
     assert (round_.status, round_.grade_status, found) == ("ready", "failed", {})
@@ -136,7 +136,7 @@ def test_an_unexpected_error_does_not_leave_the_round_waiting(context, monkeypat
 
 def test_grading_gives_way_to_a_round_that_waits(context, queue, grading_weights, monkeypatch):
     round_id = stored_round(context, ["lanczos"])
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     waiting = []
 
     def run(_command, *, should_stop, **_):
@@ -154,14 +154,14 @@ def test_grading_gives_way_to_a_round_that_waits(context, queue, grading_weights
         grade.grade_round(context, round_id)
         assert len(waiting) == 1
         assert load(context, round_id)[0].grade_status == "queued"
-    render.render_round(context, waiting[0])
+    render_round(context, waiting[0])
     grade.send_waiting(context, queue)
     assert queue.sent == [("grade_round", round_id), ("grade_round", waiting[0])]
 
 
 def test_without_weights_or_when_switched_off_nothing_is_graded(client, context, queue):
     round_id = stored_round(context, ["lanczos"])
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     assert load(context, round_id)[0].grade_status == "off"
     grade.send_waiting(context, queue)
     grade.grade_round(context, round_id)
@@ -176,7 +176,7 @@ def test_without_weights_or_when_switched_off_nothing_is_graded(client, context,
 def test_a_failed_round_is_not_graded(context, grading_weights):
     round_id = stored_round(context, ["lanczos"])
     (context.settings.media_dir / "tv/Show/one.mkv").unlink()
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     assert load(context, round_id)[0].grade_status == "off"
 
 

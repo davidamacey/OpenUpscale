@@ -1,1 +1,1 @@
-"""Celery workers: one for the GPU, one for downloads."""
+"""Celery workers: one for each graphics card, one for downloads."""

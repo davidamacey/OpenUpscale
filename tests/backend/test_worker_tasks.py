@@ -7,10 +7,12 @@ import re
 import time
 from pathlib import Path
 from queue import Empty
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 from app.models import utcnow
+from app.services.cards import worker_name
 from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, CeleryDispatcher
 from conftest import job_body
 
@@ -24,14 +26,14 @@ def tasks(context, monkeypatch):
     monkeypatch.setenv("CELERY_BROKER_URL", "memory://")
     module = importlib.import_module("app.worker.tasks")
     monkeypatch.setattr(module, "context", lambda: context)
-    monkeypatch.setattr(module.heartbeat, "start", lambda _context: None)
+    monkeypatch.setattr(module.heartbeat, "start", lambda *_: None)
     # The first sweep only, here instead of in a thread that never ends.
     monkeypatch.setattr(
         module.recover,
         "start",
         lambda context, dispatcher, sweep: sweep(context, dispatcher, utcnow()),
     )
-    for queue in (GPU_QUEUE, DOWNLOAD_QUEUE):
+    for queue in (GPU_QUEUE, "gpu0", "gpu2", DOWNLOAD_QUEUE):
         received(module.app, queue, wait_s=0)
     return module
 
@@ -56,11 +58,11 @@ def received(app, queue: str, wait_s: float = WAIT_S) -> list[tuple]:
 
 
 WORK = {
-    "render_round": (GPU_QUEUE, "render", "render_round"),
+    "render_output": (GPU_QUEUE, "render", "render_output"),
     "grade_round": (GPU_QUEUE, "grade", "grade_round"),
     "make_originals": (GPU_QUEUE, "originals", "make_originals"),
     "previews": (GPU_QUEUE, "previews", "run_waiting"),
-    "next_job": (GPU_QUEUE, "upscale", "run_next"),
+    "next_job": ("gpu2", "upscale", "run_next"),
     "smoke": (GPU_QUEUE, "maintenance", "smoke"),
     "model_files": (DOWNLOAD_QUEUE, "model_files", "run_waiting"),
     "index_library": (DOWNLOAD_QUEUE, "library", "index"),
@@ -72,8 +74,8 @@ def test_a_task_reaches_its_queue_and_runs_its_own_work(tasks, context, monkeypa
     queue, module, function = WORK[name]
     ran = []
     monkeypatch.setattr(getattr(tasks, module), function, lambda *args: ran.append(args))
-    ids = [uuid4()] if name.endswith(("round", "originals")) else []
-    getattr(CeleryDispatcher(tasks.app), name)(*ids)
+    ids = [uuid4()] if name.endswith(("round", "output", "originals")) else []
+    getattr(CeleryDispatcher(tasks.app), name)(*([2] if name == "next_job" else ids))
     ((task, *arguments),) = received(tasks.app, queue)
     assert arguments == [str(i) for i in ids]
     tasks.app.tasks[task](*arguments)
@@ -82,12 +84,15 @@ def test_a_task_reaches_its_queue_and_runs_its_own_work(tasks, context, monkeypa
 
 def test_every_queue_that_is_sent_to_has_a_worker():
     """A worker takes from the queues after -Q; anything else would wait for ever."""
-    taken = [
-        queue
+    taken = {
+        file: re.findall(r'"-Q", "([^"]+)"', (ROOT / file).read_text())
         for file in ("docker-compose.yml", "backend/worker.Dockerfile")
-        for queue in re.findall(r'"-Q", "([^"]+)"', (ROOT / file).read_text())
-    ]
-    assert sorted(taken) == sorted([GPU_QUEUE, DOWNLOAD_QUEUE])
+    }
+    own = ("${WORKER_GPU:-0}", "${WORKER_GPU_2:-}", "${WORKER_GPU_3:-}")
+    assert sorted(taken["docker-compose.yml"]) == sorted(
+        [DOWNLOAD_QUEUE, *(f"{GPU_QUEUE},{worker_name(card)}" for card in own)]
+    )
+    assert taken["backend/worker.Dockerfile"] == []
 
 
 def test_a_grade_is_sent_after_a_render_that_failed(tasks, monkeypatch):
@@ -96,10 +101,10 @@ def test_a_grade_is_sent_after_a_render_that_failed(tasks, monkeypatch):
     def crash(*_args):
         raise RuntimeError("out of memory")
 
-    monkeypatch.setattr(tasks.render, "render_round", crash)
+    monkeypatch.setattr(tasks.render, "render_output", crash)
     monkeypatch.setattr(tasks.grade, "send_waiting", lambda *_args: waiting.append(True))
     with pytest.raises(RuntimeError, match="out of memory"):
-        tasks.render_round(str(uuid4()))
+        tasks.render_output(str(uuid4()))
     assert waiting == [True]
 
 
@@ -110,11 +115,11 @@ def test_only_the_gpu_worker_picks_up_jobs_at_start(
     tasks, client, monkeypatch, role, beats, expected
 ):
     started = []
-    monkeypatch.setattr(tasks.heartbeat, "start", started.append)
+    monkeypatch.setattr(tasks.heartbeat, "start", lambda *args: started.append(args))
     monkeypatch.setenv("WORKER_ROLE", role)
     client.post("/api/jobs", json=job_body("Show/one.mkv")).raise_for_status()
-    tasks.on_ready()
-    sent = received(tasks.app, GPU_QUEUE, wait_s=WAIT_S if expected else 0.5)
+    tasks.on_ready(SimpleNamespace(hostname="gpu0@here"))
+    sent = received(tasks.app, "gpu0", wait_s=WAIT_S if expected else 0.5)
     assert [name for name, *_ in sent] == expected
     assert len(started) == beats
 

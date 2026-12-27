@@ -3,6 +3,7 @@
   import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import ConfirmDialog from '../ConfirmDialog.svelte';
+  import ChoiceSelect from '../ui/ChoiceSelect.svelte';
   import Icon from '../ui/Icon.svelte';
   import OutputOptions from '../OutputOptions.svelte';
   import RenderOptions from '../RenderOptions.svelte';
@@ -13,6 +14,7 @@
   import { queuedNote } from '#lib/jobs.js';
   import { rememberPreset, startPreset } from '#lib/lastPreset.js';
   import { optionsStore } from '#lib/stores/options.svelte.js';
+  import { systemStore } from '#lib/stores/system.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import { defaultOf } from '#lib/choices.js';
   import type { Engine, JobRequest, OnExisting, Preset } from '#lib/api/types.js';
@@ -44,6 +46,7 @@
     engine: preset.uses,
     height: preset.height,
     motion: preset.motion,
+    aspect: preset.aspect,
     output_settings: { ...preset.output_settings },
   });
   type Draft = ReturnType<typeof draftOf>;
@@ -52,9 +55,12 @@
   let presetId = $state(first.id);
   let draft = $state<Draft>(draftOf(first));
   let onExisting = $state<OnExisting>(defaultOf(optionsStore.all.on_existing));
+  /** Only this graphics card may take it; null: any. */
+  let card = $state<number | null>(null);
   let busy = $state(false);
   let asking = $state<'' | 'queue' | 'save' | 'delete'>('');
 
+  const cards = $derived(systemStore.data?.gpus ?? []);
   const preset = $derived(presets.find((p) => p.id === presetId) ?? presets[0]);
   const engine = $derived(engines.find((e) => e.id === draft.engine));
   /** Only what differs from the preset. */
@@ -64,6 +70,7 @@
     if (draft.engine !== before.engine) found.engine = draft.engine;
     if (draft.height !== before.height) found.height = draft.height;
     if (draft.motion !== before.motion) found.motion = draft.motion;
+    if (draft.aspect !== before.aspect) found.aspect = draft.aspect;
     if (JSON.stringify(draft.output_settings) !== JSON.stringify(before.output_settings)) {
       found.output_settings = $state.snapshot(draft.output_settings);
     }
@@ -75,6 +82,7 @@
     engine: overrides.engine ?? preset.engine,
     height: draft.height,
     motion: draft.motion,
+    aspect: draft.aspect,
     output_settings: $state.snapshot(draft.output_settings),
   });
 
@@ -112,6 +120,7 @@
           preset_id: preset.id,
           overrides,
           on_existing: onExisting,
+          card,
         })
       )
     );
@@ -204,6 +213,23 @@
       <div class="grid grid-cols-2 gap-2">
         <RenderOptions bind:height={draft.height} bind:motion={draft.motion} />
       </div>
+      <ChoiceSelect
+        label="Picture shape"
+        choices={optionsStore.all.aspects}
+        bind:value={draft.aspect}
+        help
+      />
+      {#if cards.length > 1}
+        <label class="block text-meta text-fg-2">
+          Graphics card
+          <select class="select mt-1 w-full" bind:value={card}>
+            <option value={null}>The first that is free</option>
+            {#each cards as gpu (gpu.index)}
+              <option value={gpu.index}>Card {gpu.index}: {gpu.name}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
       <OutputOptions bind:settings={draft.output_settings} bind:onExisting />
       <div class="flex flex-wrap gap-2">
         <button type="button" class="btn-sm" onclick={() => (asking = 'save')}>

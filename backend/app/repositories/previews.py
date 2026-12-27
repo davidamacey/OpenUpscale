@@ -5,10 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Preview, PreviewOutput
+from app.repositories.lease import Gone
 
 LIVE = ("queued", "running")
 
@@ -43,12 +44,12 @@ def any_live_with(session: Session, engine: str) -> bool:
     return session.scalar(query.limit(1)) is not None
 
 
-def claim(session: Session, public_id: UUID, now: datetime) -> bool:
+def claim(session: Session, public_id: UUID, worker: str, now: datetime) -> bool:
     """Compare-and-set, so it is made once. Index: uq_previews_public_id."""
     result = session.execute(
         update(Preview)
         .where(Preview.public_id == public_id, Preview.status == "queued")
-        .values(status="running", heartbeat_at=now)
+        .values(status="running", worker=worker, heartbeat_at=now)
     )
     return result.rowcount == 1
 
@@ -87,14 +88,11 @@ def set_output(session: Session, key: int, **values: str | float | None) -> None
     )
 
 
-def requeue_stale(session: Session, stale_before: datetime) -> None:
+def requeue_stale(session: Session, gone: Gone) -> None:
     """Index: ix_previews_status_id."""
     session.execute(
         update(Preview)
-        .where(
-            Preview.status == "running",
-            or_(Preview.heartbeat_at.is_(None), Preview.heartbeat_at < stale_before),
-        )
+        .where(Preview.status == "running", gone.matches(Preview))
         .values(status="queued", heartbeat_at=None)
         .execution_options(synchronize_session=False)
     )

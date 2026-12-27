@@ -6,7 +6,7 @@ from fastapi import APIRouter
 
 from app import schemas
 from app.api.deps import Config, Db, Plex, Queue
-from app.services import engines, model_files, options, system
+from app.services import cards, engines, model_files, options, queue, system
 
 router = APIRouter(tags=["system"])
 
@@ -27,6 +27,14 @@ def ready(db: Db) -> dict[str, str]:
 @router.get("/system")
 def system_report(db: Db, settings: Config, plex: Plex) -> schemas.System:
     return system.report(db, settings, plex.status())
+
+
+@router.put("/system/gpus/{index}")
+def switch_gpu(index: int, request: schemas.GpuRequest, db: Db, waiting: Queue) -> schemas.Gpu:
+    card = cards.switch(db, index, request.enabled)
+    if card.enabled:
+        queue.wake(db, waiting)
+    return card
 
 
 @router.get("/system/smoke")

@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import pty
 import shutil
 import subprocess
 from pathlib import Path
@@ -425,6 +426,63 @@ def test_the_saved_web_gpu_is_the_one_checked(machine: Machine) -> None:
     assert "GPU 1 has only 100 MiB" in again.stdout
     assert "GPU 1 has only 100 MiB" in machine.doctor(FAKE_SECOND="100").stdout
     assert "device=0" not in machine.docker_log()
+
+
+def test_several_cards_are_kept_checked_and_changed(machine: Machine) -> None:
+    result = machine.setup("--web", "--yes", "--gpu", "1,0", FAKE_SECOND="20000")
+    assert result.returncode == 0, result.stdout + result.stderr
+    names = ("WORKER_GPU", "WORKER_GPU_2", "WORKER_GPU_3")
+    assert [machine.setting(name) for name in names] == ["1", "0", ""]
+    for card in "01":
+        assert f"device={card} " in machine.docker_log(), "a container is tried with every card"
+    again = machine.setup("--yes", FAKE_SECOND="100")
+    assert "GPU 1 has only 100 MiB" in again.stdout
+    assert [machine.setting(name) for name in names] == ["1", "0", ""]
+    services = "postgres redis api worker downloader frontend"
+    broken = machine.doctor(FAKE_SERVICES=services, FAKE_SECOND="20000")
+    assert "services are not running: worker-2" in broken.stdout
+    fixed = machine.doctor(FAKE_SERVICES=f"{services} worker-2", FAKE_SECOND="20000")
+    assert fixed.returncode == 0, fixed.stdout
+    assert machine.setup("--yes", "--gpu", "0").returncode == 0
+    assert [machine.setting(name) for name in names] == ["0", "", ""]
+
+
+@pytest.mark.parametrize("cards", ["0,0", "0,", "0,1,2,3", "a"])
+def test_a_list_of_cards_that_cannot_work_is_refused(machine: Machine, cards: str) -> None:
+    result = machine.setup("--web", "--yes", "--gpu", cards, FAKE_SECOND="20000")
+    assert result.returncode != 0
+    assert "--gpu" in result.stderr
+    assert not (machine.repo / ".env").exists()
+
+
+def test_a_card_that_is_missing_is_named(machine: Machine) -> None:
+    result = machine.setup("--web", "--yes", "--gpu", "0,5")
+    assert result.returncode != 0
+    assert "there is no GPU 5" in result.stdout
+
+
+def test_the_same_card_twice_in_the_settings_is_found(machine: Machine) -> None:
+    install_web(machine)
+    edit_env(machine, "WORKER_GPU_2", "WORKER_GPU_2=0")
+    assert "more than once" in machine.doctor().stdout
+    started = machine.run("openupscale.sh", "start")
+    assert (started.returncode, "more than once" in started.stderr) == (1, True)
+    assert "up -d" not in machine.docker_log()
+
+
+def test_it_asks_which_cards_when_there_are_several(machine: Machine) -> None:
+    ours, theirs = pty.openpty()
+    os.write(ours, b"0,1\n" + b"\n" * 4)
+    result = subprocess.run(
+        [str(machine.repo / "setup-openupscale.sh"), "--web", "--dry-run"],
+        env={**machine.env, "FAKE_SECOND": "20000"}, capture_output=True, text=True,
+        check=False, stdin=theirs, timeout=60,
+    )  # fmt: skip
+    os.close(ours)
+    os.close(theirs)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Which cards may the web app use" in result.stderr
+    assert "WORKER_GPU = 0,1" in result.stdout
 
 
 def test_temporary_settings_are_ignored_by_git(tmp_path: Path) -> None:

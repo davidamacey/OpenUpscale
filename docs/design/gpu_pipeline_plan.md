@@ -200,6 +200,12 @@ our P6 lies between. Faster models than that are limited by the encoder; the pre
 
 ### Worker changes for three cards
 
+Built 2026-12-27 (package 5), not yet measured on several cards. Different from the list below: the services are
+`worker`, `worker-2` and `worker-3`, chosen by `WORKER_GPU`, `WORKER_GPU_2` and `WORKER_GPU_3`; an abandoned row is
+taken over after 2 minutes; one free-memory setting for all models (5 GB: the largest measured need of 3 GB and 2 GB
+to spare) instead of `min_vram_mb` for each; a full card also stops taking messages, by Celery's
+[queue control](https://docs.celeryq.dev/en/stable/userguide/workers.html#queues).
+
 - `backend/app/worker/recover.py` requeues **every** running job, output and grade when any worker starts. With
   three workers a restart would run the others' work twice. Add `worker` (text, the Celery hostname) to `jobs`,
   `outputs` and `grades`, set by the claim; `recover.gpu` requeues only its own rows. A row whose worker has sent no

@@ -15,6 +15,7 @@ SourceKind = Literal[
     "live-action", "film", "interlaced", "black-and-white", "animation", "home-video"
 ]
 Motion = Literal["auto", "progressive", "ivtc", "match", "bob"]
+Aspect = Literal["source", "4:3", "16:9"]
 Height = Literal[480, 720, 1080, 2160]
 Resolution = Literal["sd", "hd", "uhd"]
 Codec = Literal["hevc", "h264", "av1"]
@@ -101,6 +102,10 @@ class MotionChoice(Choice):
     value: Motion
 
 
+class AspectChoice(Choice):
+    value: Aspect
+
+
 class HeightChoice(Choice):
     value: Height
 
@@ -151,6 +156,7 @@ class Options(BaseModel):
 
     source_kinds: list[SourceKindChoice]
     motions: list[MotionChoice]
+    aspects: list[AspectChoice]
     heights: list[HeightChoice]
     codecs: list[CodecChoice]
     qualities: list[QualityChoice]
@@ -182,10 +188,19 @@ class SignInRequest(BaseModel):
 
 
 class Gpu(BaseModel):
-    index: int
+    index: int = Field(description="its number on the host, as nvidia-smi gives it")
+    uuid: str | None = Field(description="null until it has answered")
     name: str
     memory_used_mb: int
-    memory_total_mb: int
+    memory_total_mb: int = Field(description="0 until it has answered")
+    online: bool = Field(description="its worker runs")
+    enabled: bool = Field(description="off: it finishes its file and takes nothing new")
+    busy: bool
+    hold: str | None = Field(description="why it takes nothing new now")
+
+
+class GpuRequest(BaseModel):
+    enabled: bool
 
 
 class Folder(BaseModel):
@@ -207,7 +222,7 @@ class System(BaseModel):
     version: str
     gpus: list[Gpu]
     folders: list[Folder]
-    worker_online: bool
+    worker_online: bool = Field(description="of any card")
     plex: Literal["off", "connected", "error"]
     grading: Grading
 
@@ -461,6 +476,7 @@ class PresetRequest(BaseModel):
     )
     height: Height = 1080
     motion: Motion = "auto"
+    aspect: Aspect = "source"
     output_settings: OutputSettings = OutputSettings()
 
     @field_validator("name")
@@ -491,6 +507,9 @@ class Overrides(BaseModel):
     engine: str | None = None
     height: Height | None = None
     motion: Motion | None = None
+    aspect: Aspect | None = Field(
+        default=None, description="the shape of the whole picture, for a file that has it wrong"
+    )
     output_settings: OutputSettings | None = None
 
 
@@ -527,6 +546,7 @@ class PreviewOutput(BaseModel):
     note: str | None
     engine: str
     height: Height
+    aspect: Aspect
     output_settings: OutputSettings
     time_s: Range | None = Field(description="for the whole video")
     size_bytes: Range | None = Field(description="of the whole video")
@@ -563,6 +583,7 @@ class JobRequest(BaseModel):
     on_existing: OnExisting = Field(
         default="skip", description="what to do when a finished file has the name already"
     )
+    card: int | None = Field(default=None, ge=0, description="the number of a card; null: any")
 
 
 class JobProgress(BaseModel):
@@ -586,12 +607,16 @@ class JobSummary(BaseModel):
     engine: str
     height: Height
     motion: Motion
+    aspect: Aspect
     status: JobStatus
     output_settings: OutputSettings
     progress: JobProgress | None = Field(description="only while it runs")
     output: str | None
     output_bytes: int | None
     note: str | None = Field(description="why it failed or was skipped, in one line")
+    card: int | None = Field(description="the only card that may take it; null: any")
+    runs_on: int | None = Field(description="the card that works on it")
+    waits_for: str | None = Field(description="what is wrong with the card it waits for")
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
@@ -630,7 +655,9 @@ class Preferences(BaseModel):
         description="what Videos starts with; null: the preset made for the media folder"
     )
     min_free_disk_gb: int = Field(ge=0, le=100_000, description="in the output folder")
-    min_free_gpu_mb: int = Field(ge=0, le=1_000_000, description="0: not looked at")
+    min_free_gpu_mb: int = Field(
+        ge=1024, le=1_000_000, description="a card with less takes no work and is waited for"
+    )
 
 
 class Queue(BaseModel):

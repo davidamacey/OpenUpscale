@@ -13,7 +13,7 @@ SMOKE_TIMEOUT_S = 3600
 
 
 def _run(context: Context, kind: str, command: list[str], timeout_s: float) -> None:
-    if not stored(context, lambda s: state.claim_task(s, kind, utcnow())):
+    if not stored(context, lambda s: state.claim_task(s, kind, context.worker, utcnow())):
         return
 
     def progress(log: str) -> None:
@@ -45,7 +45,7 @@ def _run(context: Context, kind: str, command: list[str], timeout_s: float) -> N
 
 
 def smoke(context: Context) -> None:
-    """Card 0 is the only card the worker container sees."""
+    """Card 0 is the only one that the container of a worker sees, whatever its number outside."""
     offered = stored(context, lambda s: engines.listing(s, context.settings))
     tested = [e.id for e in offered if e.installed and e.id != "lanczos"]
     script = context.settings.repo_root / "scripts" / "gpu_smoke.sh"

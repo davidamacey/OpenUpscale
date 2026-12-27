@@ -1,16 +1,17 @@
-"""The GPU worker records what nvidia-smi says, so the API can show it."""
+"""The worker of a card records what nvidia-smi says of it, so the API can show it."""
 
 from __future__ import annotations
 
 import logging
 import subprocess
 import threading
+from collections.abc import Callable
 
+from kombu.exceptions import KombuError
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.models import utcnow
 from app.repositories import state
-from app.services.options import GPU_WORKER
+from app.services import cards
 from app.worker import process
 from app.worker.context import Context
 from app.worker.lease import stored
@@ -20,35 +21,33 @@ EVERY_S = 15
 TRIAL_TIMEOUT_S = 120
 QUERY = [
     "nvidia-smi",
-    "--query-gpu=index,name,memory.used,memory.total",
+    "--query-gpu=uuid,name,memory.used,memory.total",
     "--format=csv,noheader,nounits",
 ]
 
 
-def parse(report: str) -> list[dict]:
-    gpus = []
-    for line in report.strip().splitlines():
-        index, name, used, total = (part.strip() for part in line.split(","))
-        gpus.append(
-            {
-                "index": int(index),
-                "name": name,
-                "memory_used_mb": int(used),
-                "memory_total_mb": int(total),
-            }
-        )
-    return gpus
+def parse(report: str) -> dict:
+    """Of the first card: a worker's container has only one."""
+    uuid, name, used, total = (part.strip() for part in report.strip().splitlines()[0].split(","))
+    return {
+        "uuid": uuid,
+        "name": name,
+        "memory_used_mb": int(used),
+        "memory_total_mb": int(total),
+    }
 
 
-def beat(context: Context) -> None:
+def beat(context: Context, *, busy: bool = False, starting: bool = False) -> str | None:
+    """Records the card, and gives the reason why it takes nothing now (cards.record)."""
     try:
         done = subprocess.run(QUERY, capture_output=True, text=True, timeout=10, check=True)
-        gpus = parse(done.stdout)
-    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        gpu = parse(done.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError) as error:
         LOG.warning("nvidia-smi: %s", error)
-        gpus = []
-    with context.sessions.begin() as session:
-        state.save_worker(session, GPU_WORKER, gpus, utcnow())
+        gpu = None
+    return stored(
+        context, lambda s: cards.record(s, context.card, gpu, busy=busy, starting=starting)
+    )
 
 
 def try_encoders(context: Context) -> None:
@@ -61,21 +60,22 @@ def try_encoders(context: Context) -> None:
         {"codec": codec, "bits": int(bits), "encoder": encoder, "works": works == "yes"}
         for codec, bits, encoder, works in (line.split() for line in done.log.splitlines())
     ]
-    stored(context, lambda s: state.save_encoders(s, GPU_WORKER, found))
+    stored(context, lambda s: state.save_encoders(s, context.worker, found))
 
 
-def start(context: Context) -> threading.Thread:
+def start(context: Context, look: Callable[[], None]) -> threading.Thread:
+    """Calls look, which beats, for as long as the worker runs."""
     stop = threading.Event()
 
     def loop() -> None:
         tried = False
         while True:
             try:
-                beat(context)
+                look()
                 if not tried:
                     try_encoders(context)
                     tried = True
-            except (SQLAlchemyError, OSError, ValueError):
+            except (SQLAlchemyError, KombuError, OSError, ValueError):
                 LOG.exception("could not record the heartbeat")
             stop.wait(EVERY_S)
 

@@ -95,7 +95,9 @@ The app reads the media folders every hour, and at **Look for new videos**. The 
 
 The page shows what runs now with its speed and time left, what waits in its order, and what is finished. A waiting video can go to the top; a failed or cancelled one can be tried again with the settings it had, and starts from the beginning. Videos queued together can be cancelled together.
 
-**Pause after this video** lets the running file finish and starts no other, also after a restart. Blind rounds and the smoke test do not wait for the queue: they run before the next video. No video starts while less than 10 GB are free in the output folder; **Settings** changes that, and can also make the queue wait until enough card memory is free.
+**Pause after this video** lets the running file finish and starts no other, also after a restart. Blind rounds and the smoke test do not wait for the queue: they run before the next video. No video starts while less than 10 GB are free in the output folder; **Settings** changes that.
+
+**More than one graphics card.** One card is the default. `./setup-openupscale.sh --gpu 0,2`, then `./openupscale.sh start`, gives the web app up to three, and each makes a video of its own at the same time. The numbers are those of `nvidia-smi`, and each card has its own worker with up to `WORKER_MEM_LIMIT` of memory. A card starts something new only while it has 5 GB of memory free (**Settings** changes that), so other programs on it are waited for, not crowded; the page says what a card waits for. **Settings** also switches a card off without a restart: it finishes its work and takes nothing new. A video can be given to one card under "Change settings"; otherwise the first free one takes it.
 
 ### Plex
 

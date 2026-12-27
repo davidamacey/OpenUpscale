@@ -5,11 +5,14 @@ Whoever works on a row renews its heartbeat. When that stops, the sweep (recover
 
 from __future__ import annotations
 
+import fcntl
 import logging
+import os
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from kombu.utils.functional import retry_over_time
 from sqlalchemy.orm import Session
@@ -74,6 +77,21 @@ class Lease:
             self._lost = not tried(self._context, lambda s: self._renew(s, now), otherwise=True)
             self._asked = time.monotonic()
         return self._lost
+
+
+@contextmanager
+def alone_in(folder: Path) -> Iterator[bool]:
+    """Whether no other worker is inside. All of them are on this machine, and the lock ends with its process."""
+    handle = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+        else:
+            yield True
+    finally:
+        os.close(handle)
 
 
 @contextmanager

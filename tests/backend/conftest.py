@@ -17,7 +17,9 @@ from app.config import Settings
 from app.db import make_sessions
 from app.main import create_app
 from app.models import Base, ModelFile, Preferences
-from app.services import grading, weights
+from app.repositories import rounds
+from app.services import cards, grading, weights
+from app.worker import heartbeat, render
 from app.worker.context import Context
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
@@ -28,8 +30,8 @@ class FakeQueue:
         self.sent: list[tuple] = []
         self.empty = True
 
-    def render_round(self, round_id) -> None:
-        self.sent.append(("render_round", round_id))
+    def render_output(self, output_id) -> None:
+        self.sent.append(("render_output", output_id))
 
     def grade_round(self, round_id) -> None:
         self.sent.append(("grade_round", round_id))
@@ -40,8 +42,8 @@ class FakeQueue:
     def previews(self) -> None:
         self.sent.append(("previews",))
 
-    def next_job(self) -> None:
-        self.sent.append(("next_job",))
+    def next_job(self, card: int) -> None:
+        self.sent.append(("next_job", card))
 
     def smoke(self) -> None:
         self.sent.append(("smoke",))
@@ -92,12 +94,50 @@ def install(settings, sessions, *names: str) -> None:
             session.add(ModelFile(name=name, status="ready", size_bytes=size, mtime_ns=time))
 
 
+def gpu(used_mb: int = 100) -> dict:
+    """What a card says of itself."""
+    return {
+        "uuid": "GPU-1", "name": "NVIDIA RTX A6000", "memory_used_mb": used_mb, "memory_total_mb": 49140
+    }  # fmt: skip
+
+
+def on_card(context, card: int) -> Context:
+    """The worker of another card, which has reported once and is idle."""
+    with context.sessions.begin() as session:
+        cards.record(session, card, gpu(), busy=False)
+    return Context(context.settings.model_copy(update={"worker_gpu": card}), context.sessions)
+
+
+def outputs_of(context, round_id) -> list:
+    """The versions of a round, in the order in which they are made."""
+    with context.sessions() as session:
+        clips = rounds.get(session, round_id).clips
+        return [output.public_id for clip in clips for output in clip.outputs]
+
+
+def render_round(context, round_id) -> None:
+    """As one worker does it, one message after the other."""
+    for output_id in outputs_of(context, round_id):
+        render.render_output(context, output_id)
+
+
 def job_body(
-    path: str, *, preset_id: str = "plain-resize", on_existing: str = "skip", **choices
+    path: str,
+    *,
+    preset_id: str = "plain-resize",
+    on_existing: str = "skip",
+    card: int | None = None,
+    **choices,
 ) -> dict:
     """A request for jobs. The choices are what differs from the preset."""
     overrides = choices.pop("overrides", {}) | choices
-    asked = {"root": "tv", "path": path, "preset_id": preset_id, "on_existing": on_existing}
+    asked = {
+        "root": "tv",
+        "path": path,
+        "preset_id": preset_id,
+        "on_existing": on_existing,
+        "card": card,
+    }
     return asked | {"overrides": overrides}
 
 
@@ -156,6 +196,12 @@ def settings(tmp_path, sample) -> Settings:
     )
 
 
+@pytest.fixture(autouse=True)
+def nvidia_smi(monkeypatch) -> None:
+    """The cards of the test machine are not under test."""
+    monkeypatch.setattr(heartbeat, "QUERY", ["echo", ", ".join(map(str, gpu().values()))])
+
+
 @pytest.fixture
 def context(settings) -> Context:
     sessions = make_sessions(settings)
@@ -163,6 +209,7 @@ def context(settings) -> Context:
     with sessions.begin() as session:
         # As the migration does. The disk of the test machine is not under test.
         session.add(Preferences(id=1, min_free_disk_gb=0))
+        cards.record(session, 0, gpu(), busy=False)
     install(settings, sessions, "span")
     yield Context(settings, sessions)
     sessions.kw["bind"].dispose()

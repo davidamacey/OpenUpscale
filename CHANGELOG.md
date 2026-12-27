@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Web app: up to three graphics cards, one worker each (`./setup-openupscale.sh --gpu 0,2`); one card stays the default.
+  A card works only while enough of its memory is free, can be switched off in Settings, and can be chosen for a video.
+  The versions of a blind round are made on every free card. A restarted worker takes back only its own work.
+- Changed: a video, round or preview now waits until 5 GB of the card are free (Settings, at least 1 GB); before, the
+  card's memory was not looked at unless asked.
+- Web app: the shape of the picture (4:3 or 16:9) can be set for files that have it wrong, per video, folder or preset.
 - Safer runs: results are checked for lost time, sound and subtitles; nothing is written into a media folder; two runs on
   one folder share the work; free disk space is checked first; videos of one name are never taken for each other.
 - `--aspect` for files with the wrong shape, `--force` for videos that are big enough already (now skipped), and more

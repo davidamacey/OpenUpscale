@@ -117,7 +117,7 @@ def test_the_same_video_is_not_queued_twice_and_stems_do_not_collide(client, que
     queue.empty = False
     again = client.post("/api/jobs", json=job_body("Show/one.mkv")).json()
     assert (again["batch"], again["already"]) == (None, 1)
-    assert queue.sent == [("next_job",)]
+    assert queue.sent == [("next_job", 0)]
     assert len(queue_videos(client, "Show")) == 2
     every = client.get("/api/jobs").json()["items"]
     with client.app.state.sessions() as session:

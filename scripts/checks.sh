@@ -99,9 +99,27 @@ and restart Docker: $toolkit_url"
     fi
 }
 
-# check_gpu <number>: every card with its free memory; the chosen one must exist.
-check_gpu() {
-    local cards index name free total found=0
+# The web app's workers, one for each card (docker-compose.yml).
+card_settings=(WORKER_GPU WORKER_GPU_2 WORKER_GPU_3)
+
+# app_cards: the cards of the web app as in .env, like 0,2.
+app_cards() {
+    local name number found=()
+    for name in "${card_settings[@]}"; do
+        number=$(env_value "$name")
+        [[ ! $number =~ ^[0-9]+$ ]] || found+=("$number")
+    done
+    local IFS=,
+    echo "${found[*]}"
+}
+
+# card_twice <list>: true when a card is in it more than once. Two workers would crowd it.
+card_twice() { [[ -n $(tr ',' '\n' <<< "$1" | sort | uniq -d) ]]; }
+
+# list_gpus: every card with its free memory, also left in gpu_free by number.
+list_gpus() {
+    local cards index name free total
+    declare -gA gpu_free=()
     if ! command -v nvidia-smi > /dev/null; then
         bad "no NVIDIA driver (nvidia-smi is missing)" "install the NVIDIA driver, then reboot"
         return 0
@@ -113,13 +131,24 @@ check_gpu() {
     fi
     while IFS=, read -r index name free total; do
         index=${index// /} free=${free// /} total=${total// /}
+        gpu_free[$index]=$free
         ok "GPU $index:${name}, $free of $total MiB free"
-        [[ $index == "$1" ]] || continue
-        found=1
-        [[ $free =~ ^[0-9]+$ ]] && ((free < 4000)) \
-            && warn "GPU $index has only $free MiB free" "stop other GPU jobs, or pick a card with --gpu N"
     done <<< "$cards"
-    ((found)) || bad "there is no GPU $1" "pick one of the numbers above with --gpu N or OPENUPSCALE_GPU"
+}
+
+# check_gpus <list>: after list_gpus, the chosen cards like 0,2 must exist.
+check_gpus() {
+    local index chosen
+    ((${#gpu_free[@]})) || return 0
+    ! card_twice "$1" || bad "a GPU is chosen more than once: $1" "name each card once in ${card_settings[*]} in .env"
+    IFS=, read -r -a chosen <<< "$1"
+    for index in "${chosen[@]}"; do
+        if [[ -z ${gpu_free[$index]:-} ]]; then
+            bad "there is no GPU $index" "pick one of the numbers above with --gpu N or OPENUPSCALE_GPU"
+        elif [[ ${gpu_free[$index]} =~ ^[0-9]+$ ]] && ((gpu_free[$index] < 4000)); then
+            warn "GPU $index has only ${gpu_free[$index]} MiB free" "stop other GPU jobs, or pick a card with --gpu N"
+        fi
+    done
 }
 
 # The encoder of the finished file. A listed NVENC that does not work would fail every upscale.

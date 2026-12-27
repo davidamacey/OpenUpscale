@@ -19,7 +19,7 @@ from app.models import Preview, PreviewOutput
 from app.repositories import jobs as jobs_repo
 from app.repositories import previews as repo
 from app.repositories import rounds
-from app.services import engines, jobs, media, options, presets, probe
+from app.services import cards, engines, jobs, media, options, presets, probe
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, Invalid, NotFound, Unavailable
 from app.services.wire import aware
@@ -147,7 +147,12 @@ def of_job(
     preview = _excerpt(settings, job.root, job.path, request.start_s, request.seconds)
     preview.motion = job.motion
     recipe = jobs.Recipe(
-        job.preset or FINISHED, job.engine, job.height, job.motion, job.output_settings
+        job.preset or FINISHED,
+        job.engine,
+        job.height,
+        job.motion,
+        job.aspect,
+        job.output_settings,
     )
     made = _output(1, FINISHED, recipe)
     made.finished = job.target
@@ -207,24 +212,31 @@ def queue(
     engines.require_installed(session, settings, [output.engine])
     options.require_encoder(session, schemas.OutputSettings(**output.output_settings))
     recipe = jobs.Recipe(
-        output.preset, output.engine, output.height, preview.motion, output.output_settings
+        output.preset,
+        output.engine,
+        output.height,
+        preview.motion,
+        output.aspect,
+        output.output_settings,
     )
     place = jobs.Place(preview.root, preview.path, request.on_existing == "keep_both")
     return jobs.queue_videos(session, settings, dispatcher, recipe, place)
 
 
 def _waits_for(session: Session, preview: Preview) -> str | None:
-    """What the card is doing meanwhile. Of a round only that there is one."""
-    if preview.status != "queued":
+    """What the cards are doing meanwhile. Of a round only that there is one."""
+    if preview.status != "queued" or cards.any_idle(session):
         return None
-    if job := jobs_repo.running(session):
-        progress = jobs.progress(job)
-        left = progress.left_s if progress else None
+    if running := jobs_repo.running(session):
+        known = [found.left_s for job in running if (found := jobs.progress(job))]
+        # The first card that is free takes it.
+        left = None if None in known else min(known, default=None)
         about = f", in about {max(1, round(left / 60))} min" if left is not None else ""
         return f"It starts after the video that is being upscaled{about}."
     if rounds.any_rendering(session):
         return "It starts after the blind round that is being rendered."
-    return None
+    held = cards.hold(session)
+    return f"Nothing starts yet: {held}." if held else None
 
 
 def _time(preview: Preview, output: PreviewOutput, share: float) -> schemas.Range | None:
@@ -279,6 +291,7 @@ def to_wire(session: Session, preview: Preview) -> schemas.Preview:
                 note=output.note,
                 engine=output.engine,
                 height=output.height,
+                aspect=output.aspect,
                 output_settings=output.output_settings,
                 time_s=_time(preview, output, share),
                 size_bytes=_size(output, share),

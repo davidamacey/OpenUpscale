@@ -10,7 +10,6 @@ from app import schemas
 from app.repositories import state
 from app.services.errors import Invalid
 
-GPU_WORKER = "gpu"
 CANNOT = "the worker cannot encode it"
 
 # value: (label, help)
@@ -28,6 +27,11 @@ MOTIONS = {
     "ivtc": ("Inverse telecine", "Film that was spread over 30 frames a second."),
     "match": ("Field match", "Whole frames stored as mixed fields."),
     "bob": ("Deinterlace (bob)", "Real interlaced video: one frame for each field."),
+}
+ASPECTS = {
+    "source": ("As the file says", "Right for nearly every video."),
+    "4:3": ("4:3", "For a file that looks too wide: the whole picture becomes 4:3."),
+    "16:9": ("16:9", "For a file that looks squeezed: the whole picture becomes 16:9."),
 }
 CODECS = {
     "hevc": ("HEVC (H.265)", "Small files. Plays on most devices from 2016 on."),
@@ -84,14 +88,14 @@ def _statuses(kind: type[schemas.Choice], values: tuple[str, ...]) -> list:
 
 
 def usable(session: Session) -> dict[str, list[int]] | None:
-    """The bit depths that passed their trial, by codec. None while no worker has said."""
-    worker = state.worker(session, GPU_WORKER)
-    if worker is None or worker.encoders is None:
+    """The bit depths that passed their trial on every card, by codec: any of them may get the job. None while no
+    worker has said."""
+    tried = [row.encoders for row in state.workers(session) if row.encoders is not None]
+    if not tried:
         return None
-    return {
-        codec: [e["bits"] for e in worker.encoders if e["codec"] == codec and e["works"]]
-        for codec in CODECS
-    }
+    works = [{(e["codec"], e["bits"]) for e in found if e["works"]} for found in tried]
+    both = set.intersection(*works)
+    return {codec: [bits for bits in BIT_DEPTHS if (codec, bits) in both] for codec in CODECS}
 
 
 def _codecs(session: Session) -> list[schemas.CodecChoice]:
@@ -116,6 +120,7 @@ def listing(session: Session) -> schemas.Options:
     return schemas.Options(
         source_kinds=_choices(schemas.SourceKindChoice, SOURCE_KINDS),
         motions=_choices(schemas.MotionChoice, MOTIONS, "auto"),
+        aspects=_choices(schemas.AspectChoice, ASPECTS, "source"),
         heights=_choices(
             schemas.HeightChoice,
             {height: (f"{height}p", "") for height in get_args(schemas.Height)},

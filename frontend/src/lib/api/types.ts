@@ -17,6 +17,7 @@ export type Page<T> = Omit<Sent<Schemas['Page_JobSummary_']>, 'items'> & { items
 
 export type Session = Sent<Schemas['Session']>;
 export type System = Sent<Schemas['System']>;
+export type Gpu = System['gpus'][number];
 export type Task = Sent<Schemas['Task']>;
 export type Options = Sent<Schemas['Options']>;
 export type Choice<V> = Omit<Sent<Schemas['MotionChoice']>, 'value'> & { value: V };

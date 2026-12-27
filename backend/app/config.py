@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     # Sessions and sign-in attempts: a database of their own beside the queue.
     session_redis_url: str = "redis://redis:6379/1"
 
+    # The card of this worker, as nvidia-smi numbers it on the host. The api and the downloader have none.
+    worker_gpu: int = Field(default=0, ge=0, le=99)
+
     repo_root: Path = Field(
         default=REPO_ROOT, validation_alias=AliasChoices("repo_root", "openupscale_root")
     )

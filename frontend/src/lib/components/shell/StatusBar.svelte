@@ -30,7 +30,7 @@
     >
       Worker {systemStore.data.worker_online ? 'online' : 'offline'}
     </a>
-    {#each systemStore.data.gpus as gpu (gpu.index)}
+    {#each systemStore.data.gpus.filter((g) => g.online) as gpu (gpu.index)}
       <span class="chip" title={gpu.name}>
         GPU {gpu.index}: {formatMb(gpu.memory_used_mb)} / {formatMb(gpu.memory_total_mb)}
       </span>

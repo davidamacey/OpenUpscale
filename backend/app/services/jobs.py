@@ -18,7 +18,7 @@ from app.config import Settings
 from app.models import Batch, Job, utcnow
 from app.repositories import batches as batches_repo
 from app.repositories import jobs as repo
-from app.services import batches, engines, media, options, presets, queue
+from app.services import batches, cards, engines, media, options, presets, queue
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, NotFound
 from app.services.wire import aware
@@ -38,16 +38,18 @@ class Recipe:
     engine: str
     height: int
     motion: str
+    aspect: str
     output_settings: dict
 
 
 @dataclass(frozen=True)
 class Place:
-    """A video or a folder, and whether to make another file beside one that is finished."""
+    """A video or a folder, whether to make another file beside one that is finished, and the only card that may."""
 
     root: str
     path: str
     keep_both: bool
+    card: int | None = None
 
 
 def recipe(session: Session, settings: Settings, preset_id: str, own: schemas.Overrides) -> Recipe:
@@ -61,6 +63,7 @@ def recipe(session: Session, settings: Settings, preset_id: str, own: schemas.Ov
         engine=engine,
         height=own.height or preset.height,
         motion=own.motion or preset.motion,
+        aspect=own.aspect or preset.aspect,
         output_settings=written.model_dump(),
     )
 
@@ -69,7 +72,7 @@ def _targets(settings: Settings, root: str, recipe: Recipe, found: list[str]) ->
     """Source path to the output file it will become, relative to the output folder and without its
     extension.
 
-    The engine and a chosen motion are in the name, so the result of another choice is never taken for
+    The engine and a chosen motion or shape are in the name, so the result of another choice is never taken for
     this one. Videos that differ only in extension keep it in the name, so they do not overwrite each other.
     """
     base = media.root_dir(settings, root)
@@ -85,7 +88,8 @@ def _targets(settings: Settings, root: str, recipe: Recipe, found: list[str]) ->
         source = PurePosixPath(path)
         stem = source.stem if shared[str(source.parent / source.stem)] < 2 else source.name
         motion = "" if recipe.motion == "auto" else f".{recipe.motion}"
-        name = f"{stem}.{recipe.height}p.{recipe.engine}{motion}"
+        aspect = "" if recipe.aspect == "source" else f".{recipe.aspect.replace(':', 'x')}"
+        name = f"{stem}.{recipe.height}p.{recipe.engine}{motion}{aspect}"
         result[path] = str(PurePosixPath(root, source.parent, name))
     return result
 
@@ -129,7 +133,9 @@ def create(
     session: Session, settings: Settings, dispatcher: Dispatcher, request: schemas.JobRequest
 ) -> schemas.QueuedBatch:
     wanted = recipe(session, settings, request.preset_id, request.overrides)
-    place = Place(request.root, request.path, request.on_existing == "keep_both")
+    if request.card is not None:
+        cards.require(session, request.card)
+    place = Place(request.root, request.path, request.on_existing == "keep_both", request.card)
     return queue_videos(session, settings, dispatcher, wanted, place)
 
 
@@ -151,6 +157,7 @@ def queue_videos(
             batch=batch,
             **asdict(recipe),
             status="queued",
+            card=place.card,
             target=target,
             log="",
         )
@@ -173,13 +180,14 @@ def get(session: Session, job_id: UUID) -> schemas.Job:
     job = repo.get(session, job_id)
     if job is None:
         raise NotFound("no such job")
-    return to_wire(job)
+    return to_wire(session, job)
 
 
 def page(session: Session, asked: schemas.JobQuery) -> schemas.Page[schemas.JobSummary]:
     limit = asked.limit
     rows = repo.page(session, asked.cursor, limit + 1, asked.q, asked.status, asked.view)
-    items = [_summary(job) for job in rows[:limit]]
+    known = cards.listing(session)
+    items = [schemas.JobSummary(**_fields(job, known)) for job in rows[:limit]]
     return schemas.Page[schemas.JobSummary](
         items=items, next_cursor=str(items[-1].id) if len(rows) > limit else None
     )
@@ -200,7 +208,7 @@ def cancel(session: Session, job_id: UUID) -> schemas.Job:
     elif job.status != "cancelled":
         raise Conflict(f"the job is already {job.status}")
     session.commit()
-    return to_wire(job)
+    return to_wire(session, job)
 
 
 def retry(session: Session, dispatcher: Dispatcher, job_id: UUID) -> schemas.Job:
@@ -223,7 +231,7 @@ def retry(session: Session, dispatcher: Dispatcher, job_id: UUID) -> schemas.Job
         session.rollback()
         raise Conflict("another job is making the same file already") from error
     queue.wake(session, dispatcher)
-    return to_wire(job)
+    return to_wire(session, job)
 
 
 def move_to_top(session: Session, job_id: UUID) -> schemas.Job:
@@ -232,7 +240,7 @@ def move_to_top(session: Session, job_id: UUID) -> schemas.Job:
         raise Conflict(f"only a waiting job can be moved: this one is {job.status}")
     job.position = repo.first_position(session) - 1
     session.commit()
-    return to_wire(job)
+    return to_wire(session, job)
 
 
 def progress(job: Job) -> schemas.JobProgress | None:
@@ -251,7 +259,8 @@ def progress(job: Job) -> schemas.JobProgress | None:
     )
 
 
-def _fields(job: Job) -> dict:
+def _fields(job: Job, known: list[schemas.Gpu]) -> dict:
+    tied = job.status == "queued" and job.card is not None
     return {
         "id": job.public_id,
         "source": f"{job.root}/{job.path}",
@@ -262,21 +271,21 @@ def _fields(job: Job) -> dict:
         "engine": job.engine,
         "height": job.height,
         "motion": job.motion,
+        "aspect": job.aspect,
         "status": job.status,
         "output_settings": job.output_settings,
         "progress": progress(job),
         "output": job.target if job.status == "done" else None,
         "output_bytes": job.output_bytes,
         "note": job.note,
+        "card": job.card,
+        "runs_on": cards.card_of(job.worker) if job.status == "running" else None,
+        "waits_for": cards.waits_for(job.card, known) if tied else None,
         "created_at": aware(job.created_at),
         "started_at": aware(job.started_at) if job.started_at else None,
         "finished_at": aware(job.finished_at) if job.finished_at else None,
     }
 
 
-def _summary(job: Job) -> schemas.JobSummary:
-    return schemas.JobSummary(**_fields(job))
-
-
-def to_wire(job: Job) -> schemas.Job:
-    return schemas.Job(**_fields(job), log=job.log)
+def to_wire(session: Session, job: Job) -> schemas.Job:
+    return schemas.Job(**_fields(job, cards.listing(session)), log=job.log)

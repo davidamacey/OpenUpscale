@@ -78,7 +78,13 @@
     {#if job.motion !== 'auto'}
       <span class="chip">{labelOf(options.motions, job.motion)}</span>
     {/if}
+    {#if job.aspect !== 'source'}<span class="chip">{job.aspect}</span>{/if}
     <span class="chip">{labelOf(options.containers, job.output_settings.container)}</span>
+    {#if job.runs_on !== null}
+      <span class="chip">On card {job.runs_on}</span>
+    {:else if job.card !== null}
+      <span class="chip">Only card {job.card}</span>
+    {/if}
     <span class="chip {TONE[job.status]}">{labelOf(options.job_statuses, job.status)}</span>
     <span class="text-meta text-fg-3">{formatDate(job.finished_at ?? job.created_at)}</span>
   </div>
@@ -100,6 +106,9 @@
         ></progress>
       {/if}
     </div>
+  {/if}
+  {#if job.waits_for}
+    <p class="text-body text-warn-text">Waiting: {job.waits_for}.</p>
   {/if}
   {#if job.note}<p class="text-body break-words text-fg-2">{job.note}</p>{/if}
   {#if job.output}

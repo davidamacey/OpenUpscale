@@ -103,7 +103,7 @@ def _clean_rounds(context: Context, now: datetime) -> None:
             if has_rounds and _is_old(folder, now):
                 _delete(folder)
             continue
-        status, grade_status, heartbeat = states[round_id]
+        status, grade_status, *heartbeats = states[round_id]
         # A cancelled round is still being stopped while its heartbeat is fresh.
-        if heartbeat is None or now - aware(heartbeat) > EXPIRES_AFTER:
+        if all(beat is None or now - aware(beat) > EXPIRES_AFTER for beat in heartbeats):
             _clean_round(folder, status, grade_status)

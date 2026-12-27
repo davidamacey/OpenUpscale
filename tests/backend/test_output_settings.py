@@ -92,6 +92,7 @@ def test_the_script_is_told_every_setting_and_an_mp4_is_published(client, fake, 
     assert given == {
         "--height": "1080", "--motion": "auto", "--model": "lanczos", "--codec": "h264",
         "--quality": "best", "--bits": "8", "--container": "mp4", "--audio": "aac",
+        "--aspect": "source",
     }  # fmt: skip
     done = client.get(f"/api/jobs/{job['id']}").json()
     assert (done["status"], done["output"]) == ("done", "tv/Show/one.1080p.lanczos.mp4")
@@ -106,7 +107,6 @@ def test_a_codec_that_failed_its_trial_is_not_offered(client, context, monkeypat
     )
     script.chmod(0o755)
     own = context.settings.model_copy(update={"repo_root": tmp_path})
-    monkeypatch.setattr(heartbeat, "QUERY", ["true"])
     heartbeat.beat(context)
     heartbeat.try_encoders(type(context)(own, context.sessions))
     heartbeat.beat(context)

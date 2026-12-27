@@ -13,7 +13,8 @@ import pytest
 from app.models import Clip, Output, Round
 from app.repositories import rounds as repo
 from app.services.rounds import review_path
-from app.worker import excerpts, render
+from app.worker import excerpts
+from conftest import render_round
 
 
 @pytest.fixture(autouse=True)
@@ -61,7 +62,7 @@ def keyframe_gap(path: Path) -> int:
 @pytest.mark.parametrize(("motion", "frames", "rate"), [("auto", 50, "25/1"), ("bob", 100, "50/1")])
 def test_review_copies_of_a_clip_are_in_step(context, motion, frames, rate):
     round_id = stored_round(context, motion, ["lanczos", "lanczos"])
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     with context.sessions() as session:
         round_ = repo.get(session, round_id)
     assert round_.status == "ready"
@@ -94,7 +95,7 @@ def test_a_failed_engine_fails_the_round_but_not_the_others(context):
 
     excerpts.render_engine = failing
     try:
-        render.render_round(context, round_id)
+        render_round(context, round_id)
     finally:
         excerpts.render_engine = original
     with context.sessions() as session:
@@ -109,6 +110,6 @@ def test_a_failed_engine_fails_the_round_but_not_the_others(context):
 def test_a_missing_source_fails_the_round(context):
     round_id = stored_round(context, "progressive", ["lanczos", "lanczos"])
     (context.settings.media_dir / "tv/Show/one.mkv").unlink()
-    render.render_round(context, round_id)
+    render_round(context, round_id)
     with context.sessions() as session:
         assert repo.get(session, round_id).status == "failed"

@@ -1,20 +1,23 @@
-"""Task entry points: celery -A app.worker.tasks worker -Q gpu|download."""
+"""Task entry points: celery -A app.worker.tasks worker -Q gpu,gpu<card>|download."""
 
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from functools import cache
+from functools import cache, partial, wraps
 from uuid import UUID
 
+from celery import current_task
 from celery.signals import worker_ready
+from celery.worker.consumer import Consumer
 
 from app.config import load_settings
 from app.db import make_sessions
 from app.services import queue
 from app.services.dispatch import CeleryDispatcher
 from app.worker import (
+    admission,
     grade,
     heartbeat,
     library,
@@ -43,6 +46,20 @@ def _wake() -> None:
         queue.wake(session, CeleryDispatcher(app))
 
 
+def _on_card(work: Callable[..., None]) -> Callable[..., None]:
+    """Runs work when the card may take it, and otherwise stops taking messages: another card gets the next."""
+
+    @wraps(work)
+    def run(*args: str) -> None:
+        with admission.admitted(context()) as may:
+            if may:
+                work(*args)
+        if not may and (hostname := current_task.request.hostname):
+            admission.take_messages(app, context(), hostname, wanted=False)
+
+    return run
+
+
 @contextmanager
 def _before_jobs() -> Iterator[None]:
     """For what goes before the jobs: they have stood aside for it, so call them afterwards. Previews are the
@@ -54,34 +71,39 @@ def _before_jobs() -> Iterator[None]:
         _wake()
 
 
-@app.task(name="openupscale.render_round")
-def render_round(round_id: str) -> None:
+@app.task(name="openupscale.render_output")
+@_on_card
+def render_output(output_id: str) -> None:
     with _before_jobs():
         try:
-            render.render_round(context(), UUID(round_id))
+            render.render_output(context(), UUID(output_id))
         finally:
             grade.send_waiting(context(), CeleryDispatcher(app))
 
 
 @app.task(name="openupscale.grade_round")
+@_on_card
 def grade_round(round_id: str) -> None:
     with _before_jobs():
         grade.grade_round(context(), UUID(round_id))
 
 
 @app.task(name="openupscale.make_originals")
+@_on_card
 def make_originals(round_id: str) -> None:
     with _before_jobs():
         originals.make_originals(context(), UUID(round_id))
 
 
 @app.task(name="openupscale.previews")
+@_on_card
 def make_previews() -> None:
     with _before_jobs():
         """Nothing else to do."""
 
 
 @app.task(name="openupscale.next_job")
+@_on_card
 def next_job() -> None:
     # One that is held back does not wake itself again: the sweep asks every half minute.
     if upscale.run_next(context()):
@@ -89,6 +111,7 @@ def next_job() -> None:
 
 
 @app.task(name="openupscale.smoke")
+@_on_card
 def smoke() -> None:
     with _before_jobs():
         maintenance.smoke(context())
@@ -105,10 +128,10 @@ def index_library() -> None:
 
 
 @worker_ready.connect
-def on_ready(**_: object) -> None:
+def on_ready(sender: Consumer, **_: object) -> None:
     # Celery only logs an error raised here, so whatever can fail runs in a thread that tries again.
     if os.environ.get("WORKER_ROLE") == "download":
         recover.start(context(), CeleryDispatcher(app), recover.downloader)
         return
-    heartbeat.start(context())
+    heartbeat.start(context(), partial(admission.look, app, context(), sender.hostname))
     recover.start(context(), CeleryDispatcher(app), recover.gpu)

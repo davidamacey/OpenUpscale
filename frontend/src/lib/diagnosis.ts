@@ -21,7 +21,8 @@ export function diagnosis(
     `Worker: ${system.worker_online ? 'online' : 'offline'}`,
     ...system.gpus.map(
       (gpu) =>
-        `Card ${gpu.index}: ${gpu.name}, ${gpu.memory_used_mb} of ${gpu.memory_total_mb} MB in use`
+        `Card ${gpu.index}: ${gpu.name}, ${gpu.memory_used_mb} of ${gpu.memory_total_mb} MB in use` +
+        (gpu.online ? (gpu.hold ? `, ${gpu.hold}` : '') : ', not running')
     ),
     `Encoders: ${codecs.join(', ')}`,
     `Models ready: ${names(true)}`,
