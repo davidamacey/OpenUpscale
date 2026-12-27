@@ -12,11 +12,12 @@
   import ScoreSheet from './ScoreSheet.svelte';
   import { api } from '#lib/api/index.js';
   import { ApiError, errorText } from '#lib/api/client.js';
-  import { SOURCE_KINDS } from '#lib/api/options.js';
+  import { labelOf } from '#lib/choices.js';
   import { formatTime } from '#lib/format.js';
   import { gradeNote, isPending, progress } from '#lib/grade.js';
   import { poll } from '#lib/poll.js';
   import { dropDraft, loadDraft, saveDraft, toScores, unranked, type Draft } from '#lib/scoring.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import type { Engine, Round } from '#lib/api/types.js';
 
@@ -113,9 +114,10 @@
 {#if round}
   <PageHeader
     title={round.name}
-    description="{SOURCE_KINDS[round.source_kind]}, {round.height}p{round.held_out
-      ? ', held-out clips'
-      : ''}"
+    description="{labelOf(
+      optionsStore.all.source_kinds,
+      round.source_kind
+    )}, {round.height}p{round.held_out ? ', held-out clips' : ''}"
   >
     {#snippet actions()}
       <a href={resolve('/judge')} class="btn">All rounds and results</a>

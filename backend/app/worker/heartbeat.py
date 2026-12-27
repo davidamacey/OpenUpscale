@@ -10,11 +10,14 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.models import utcnow
 from app.repositories import state
-from app.services.system import GPU_WORKER
+from app.services.options import GPU_WORKER
+from app.worker import process
 from app.worker.context import Context
+from app.worker.lease import stored
 
 LOG = logging.getLogger("openupscale.heartbeat")
 EVERY_S = 15
+TRIAL_TIMEOUT_S = 120
 QUERY = [
     "nvidia-smi",
     "--query-gpu=index,name,memory.used,memory.total",
@@ -48,14 +51,31 @@ def beat(context: Context) -> None:
         state.save_worker(session, GPU_WORKER, gpus, utcnow())
 
 
+def try_encoders(context: Context) -> None:
+    """What the card and its driver can really encode, found out by doing it."""
+    done = process.run([str(context.settings.openupscale), "encoders"], timeout_s=TRIAL_TIMEOUT_S)
+    if not done.ok:
+        LOG.warning("the encoders could not be tried: %s", done.log)
+        return
+    found = [
+        {"codec": codec, "bits": int(bits), "encoder": encoder, "works": works == "yes"}
+        for codec, bits, encoder, works in (line.split() for line in done.log.splitlines())
+    ]
+    stored(context, lambda s: state.save_encoders(s, GPU_WORKER, found))
+
+
 def start(context: Context) -> threading.Thread:
     stop = threading.Event()
 
     def loop() -> None:
+        tried = False
         while True:
             try:
                 beat(context)
-            except SQLAlchemyError:
+                if not tried:
+                    try_encoders(context)
+                    tried = True
+            except (SQLAlchemyError, OSError, ValueError):
                 LOG.exception("could not record the heartbeat")
             stop.wait(EVERY_S)
 

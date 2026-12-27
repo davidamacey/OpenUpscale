@@ -234,6 +234,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Option List */
+        get: operations["option_list_api_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/outputs/{output_id}/video": {
         parameters: {
             query?: never;
@@ -526,6 +543,60 @@ export interface components {
              */
             wrongly_flagged: number;
         };
+        /** AudioChoice */
+        AudioChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "copy" | "aac";
+        };
+        /** BitDepthChoice */
+        BitDepthChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {integer}
+             */
+            value: 8 | 10;
+        };
         /** Clip */
         Clip: {
             /**
@@ -561,6 +632,65 @@ export interface components {
             seconds: number;
             /** Start S */
             start_s: number;
+        };
+        /** CodecChoice */
+        CodecChoice: {
+            /**
+             * Bit Depths
+             * @default []
+             */
+            bit_depths: (8 | 10)[];
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "hevc" | "h264" | "av1";
+        };
+        /** ContainerChoice */
+        ContainerChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "mkv" | "mp4";
         };
         /** Engine */
         Engine: {
@@ -655,6 +785,33 @@ export interface components {
              */
             status: "off" | "not-installed" | "ready";
         };
+        /** HeightChoice */
+        HeightChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {integer}
+             */
+            value: 480 | 720 | 1080 | 2160;
+        };
         /** Job */
         Job: {
             /**
@@ -684,8 +841,14 @@ export interface components {
              * @enum {string}
              */
             motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
+            /**
+             * Note
+             * @description why it failed or was skipped, in one line
+             */
+            note?: string | null;
             /** Output */
             output?: string | null;
+            output_settings: components["schemas"]["OutputSettings"];
             /** Source */
             source: string;
             /**
@@ -714,6 +877,23 @@ export interface components {
              */
             motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
             /**
+             * On Existing
+             * @description what to do when a finished file has the name already
+             * @default skip
+             * @enum {string}
+             */
+            on_existing: "skip" | "keep_both";
+            /**
+             * @default {
+             *       "audio": "copy",
+             *       "bit_depth": 8,
+             *       "codec": "hevc",
+             *       "container": "mkv",
+             *       "quality": "balanced"
+             *     }
+             */
+            output_settings: components["schemas"]["OutputSettings"];
+            /**
              * Path
              * @description a video file, or a folder to queue every video in it
              */
@@ -722,6 +902,33 @@ export interface components {
             root: string;
             /** Source Kind */
             source_kind?: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | null;
+        };
+        /** JobStatusChoice */
+        JobStatusChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "queued" | "running" | "done" | "failed" | "cancelled";
         };
         /** MediaEntry */
         MediaEntry: {
@@ -815,6 +1022,90 @@ export interface components {
             /** Width */
             width: number;
         };
+        /** MotionChoice */
+        MotionChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "auto" | "progressive" | "ivtc" | "match" | "bob";
+        };
+        /** OnExistingChoice */
+        OnExistingChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "skip" | "keep_both";
+        };
+        /**
+         * Options
+         * @description Every fixed choice, in the order to show it.
+         */
+        Options: {
+            /** Audio */
+            audio: components["schemas"]["AudioChoice"][];
+            /** Bit Depths */
+            bit_depths: components["schemas"]["BitDepthChoice"][];
+            /** Codecs */
+            codecs: components["schemas"]["CodecChoice"][];
+            /** Containers */
+            containers: components["schemas"]["ContainerChoice"][];
+            /** Heights */
+            heights: components["schemas"]["HeightChoice"][];
+            /** Job Statuses */
+            job_statuses: components["schemas"]["JobStatusChoice"][];
+            /** Motions */
+            motions: components["schemas"]["MotionChoice"][];
+            /** On Existing */
+            on_existing: components["schemas"]["OnExistingChoice"][];
+            /** Qualities */
+            qualities: components["schemas"]["QualityChoice"][];
+            /** Resolutions */
+            resolutions: components["schemas"]["ResolutionChoice"][];
+            /** Round Statuses */
+            round_statuses: components["schemas"]["RoundStatusChoice"][];
+            /** Source Kinds */
+            source_kinds: components["schemas"]["SourceKindChoice"][];
+        };
         /**
          * Original
          * @description The excerpt before any upscaling, to compare with. Not an entry: it has no label and no score.
@@ -856,6 +1147,42 @@ export interface components {
             status: "queued" | "running" | "done" | "failed" | "cancelled";
             /** Video Url */
             video_url?: string | null;
+        };
+        /**
+         * OutputSettings
+         * @description How the finished file is written. The same rules are in scripts/output.sh, for the command line.
+         */
+        OutputSettings: {
+            /**
+             * Audio
+             * @default copy
+             * @enum {string}
+             */
+            audio: "copy" | "aac";
+            /**
+             * Bit Depth
+             * @default 8
+             * @enum {integer}
+             */
+            bit_depth: 8 | 10;
+            /**
+             * Codec
+             * @default hevc
+             * @enum {string}
+             */
+            codec: "hevc" | "h264" | "av1";
+            /**
+             * Container
+             * @default mkv
+             * @enum {string}
+             */
+            container: "mkv" | "mp4";
+            /**
+             * Quality
+             * @default balanced
+             * @enum {string}
+             */
+            quality: "smaller" | "balanced" | "best";
         };
         /** Page[Job] */
         Page_Job_: {
@@ -904,11 +1231,43 @@ export interface components {
             /** Round Id */
             round_id?: string | null;
         };
+        /** QualityChoice */
+        QualityChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "smaller" | "balanced" | "best";
+        };
         /**
          * QueuedJobs
          * @description One job per video. A video that was already queued or running has its earlier job here.
          */
         QueuedJobs: {
+            /**
+             * Finished
+             * @description videos left out because their finished file is there
+             */
+            finished: number;
             /** Jobs */
             jobs: components["schemas"]["Job"][];
             /**
@@ -916,6 +1275,33 @@ export interface components {
              * @description videos left out because their name is not valid UTF-8
              */
             skipped: number;
+        };
+        /** ResolutionChoice */
+        ResolutionChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "sd" | "hd" | "uhd";
         };
         /**
          * Result
@@ -1031,6 +1417,33 @@ export interface components {
              */
             source_kind: "live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video";
         };
+        /** RoundStatusChoice */
+        RoundStatusChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "rendering" | "ready" | "scored" | "failed" | "cancelled";
+        };
         /** RoundSummary */
         RoundSummary: {
             /**
@@ -1111,6 +1524,33 @@ export interface components {
              * Format: password
              */
             passphrase: string;
+        };
+        /** SourceKindChoice */
+        SourceKindChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video";
         };
         /** System */
         System: {
@@ -2324,6 +2764,80 @@ export interface operations {
                 content: {
                     "image/jpeg": unknown;
                     "image/png": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    option_list_api_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Options"];
                 };
             };
             /** @description Bad Request */

@@ -16,10 +16,10 @@ from app.repositories import state
 from app.services import weights
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, Unavailable
+from app.services.options import GPU_WORKER
 from app.services.plex import Status
 from app.services.wire import aware
 
-GPU_WORKER = "gpu"
 ONLINE_WITHIN = timedelta(seconds=60)
 
 

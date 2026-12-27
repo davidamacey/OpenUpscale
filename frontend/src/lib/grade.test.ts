@@ -58,7 +58,7 @@ describe('AI grade', () => {
       'Experimental: agreed with you on 61 percent of 140 pairs (likely between 52 and 70 percent).'
     );
     expect(trustLine({ ...found, trusted: true })).toContain('well enough to pre-screen');
-    expect(trustLine({ ...found, source_kind: 'film', agreement: null })).toBe(
+    expect(trustLine({ ...found, source_kind: 'film', agreement: null }, 'Film')).toBe(
       'Film: Experimental: no graded held-out clips yet.'
     );
   });

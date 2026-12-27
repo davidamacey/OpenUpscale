@@ -1,7 +1,16 @@
 /** A stand-in for the API, under the app's own HTTP client. An address nobody set up answers 404. */
 import { AxiosError, type AxiosResponse } from 'axios';
 import { http } from '#lib/api/client.js';
-import type { Engine, Job, Output, Page, Round } from '#lib/api/types.js';
+import type {
+  Choice,
+  Engine,
+  Job,
+  Options,
+  Output,
+  OutputSettings,
+  Page,
+  Round,
+} from '#lib/api/types.js';
 
 interface Request {
   body: unknown;
@@ -41,6 +50,51 @@ export const ENGINES: Engine[] = ['lanczos', 'span', 'vsr'].map((id) => ({
   installed: id !== 'vsr',
 }));
 
+const choices = <V extends string | number>(...values: V[]): Choice<V>[] =>
+  values.map((value, i) => {
+    const words = String(value).replaceAll('-', ' ');
+    return {
+      value,
+      label: words.charAt(0).toUpperCase() + words.slice(1),
+      help: '',
+      default: i === 0,
+      supported: true,
+      reason: null,
+    };
+  });
+export const OPTIONS: Options = {
+  source_kinds: choices(
+    'live-action',
+    'film',
+    'interlaced',
+    'black-and-white',
+    'animation',
+    'home-video'
+  ),
+  motions: choices('auto', 'progressive', 'ivtc', 'match', 'bob'),
+  heights: choices(1080, 480, 720, 2160),
+  codecs: [
+    { ...choices('hevc')[0], bit_depths: [8, 10] },
+    { ...choices('h264')[0], bit_depths: [8] },
+    { ...choices('av1')[0], bit_depths: [], supported: false, reason: 'no encoder' },
+  ],
+  qualities: choices('balanced', 'smaller', 'best'),
+  bit_depths: choices(8, 10),
+  containers: choices('mkv', 'mp4'),
+  audio: choices('copy', 'aac'),
+  on_existing: choices('skip', 'keep_both'),
+  resolutions: choices('sd', 'hd', 'uhd'),
+  round_statuses: choices('rendering', 'ready', 'scored', 'failed', 'cancelled'),
+  job_statuses: choices('queued', 'running', 'done', 'failed', 'cancelled'),
+};
+export const WRITTEN: OutputSettings = {
+  codec: 'hevc',
+  quality: 'balanced',
+  bit_depth: 8,
+  container: 'mkv',
+  audio: 'copy',
+};
+
 export function resetServer(): void {
   changes = [];
   answers = {
@@ -52,6 +106,7 @@ export function resetServer(): void {
       plex: 'off',
       grading: { status: 'off', faces: 'off' },
     }),
+    'GET /options': () => OPTIONS,
     'GET /engines': () => ENGINES,
     'GET /profiles': () => [],
     'GET /results': () => [],
@@ -136,6 +191,8 @@ export const job = (id: string, status: Job['status'] = 'done'): Job => ({
   height: 1080,
   motion: 'auto',
   status,
+  output_settings: WRITTEN,
+  note: null,
   output: null,
   log: '',
   created_at: '2026-12-26T10:00:00Z',

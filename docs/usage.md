@@ -38,6 +38,22 @@ Docker, the NVIDIA driver, the [NVIDIA Container Toolkit](https://docs.nvidia.co
 - It is not quick: a 30 s 640x480 sample took about 3 minutes on an RTX A6000 that other jobs were also using.
 - Motion detection is automatic but not infallible. Check `info` and a preview; override with `--motion`.
 
+## The finished file
+
+The default is HEVC, 8-bit, balanced quality, in MKV with the original sound and subtitles. To change it:
+
+| Option | Values | Good to know |
+| --- | --- | --- |
+| `--codec` | `hevc`, `h264`, `av1` | H.264 plays anywhere; AV1 is the smallest and slow, on the processor |
+| `--quality` | `smaller`, `balanced`, `best`, or a number | the number is the encoder's own, lower is better, and differs per codec |
+| `--bits` | `8`, `10` | 10 can reduce banding, not add detail; not with H.264 |
+| `--container` | `mkv`, `mp4` | MP4 turns text subtitles into its own kind and cannot hold those of DVD and Blu-ray |
+| `--audio` | `copy`, `aac` | copied sound is converted only when the file type cannot hold it |
+
+`./openupscale.sh encoders` tries what this machine can encode. HDR video is refused for now: its colours would come out wrong.
+
+The three quality words are starting values, not yet compared by eye for H.264 and AV1.
+
 ## Web app
 
 ```bash

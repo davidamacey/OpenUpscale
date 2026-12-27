@@ -2,13 +2,23 @@
 <script lang="ts">
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import Icon from '../ui/Icon.svelte';
+  import OutputOptions from '../OutputOptions.svelte';
   import RenderOptions from '../RenderOptions.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
   import { queuedNote } from '#lib/jobs.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
-  import { SOURCE_KINDS, sourceKinds } from '#lib/api/options.js';
-  import type { Engine, Height, Motion, Profile, SourceKind } from '#lib/api/types.js';
+  import { defaultOf, labelOf } from '#lib/choices.js';
+  import type {
+    Engine,
+    Height,
+    Motion,
+    OnExisting,
+    OutputSettings,
+    Profile,
+    SourceKind,
+  } from '#lib/api/types.js';
 
   let {
     root,
@@ -29,13 +39,22 @@
   let engine = $state('');
   let height = $state<Height>(1080);
   let motion = $state<Motion>('auto');
+  const options = optionsStore.all;
+  let written = $state<OutputSettings>({
+    codec: defaultOf(options.codecs),
+    quality: defaultOf(options.qualities),
+    bit_depth: defaultOf(options.bit_depths),
+    container: defaultOf(options.containers),
+    audio: defaultOf(options.audio),
+  });
+  let onExisting = $state<OnExisting>(defaultOf(options.on_existing));
   let busy = $state(false);
   let confirming = $state(false);
 
   /** Fills in the model saved on Judge for this kind of source. */
   function fill() {
     if (!kind) return;
-    const label = SOURCE_KINDS[kind].toLowerCase();
+    const label = labelOf(options.source_kinds, kind).toLowerCase();
     const saved = profiles.find((p) => p.source_kind === kind)?.engine;
     if (!saved) {
       note = `No model is saved for ${label} yet.`;
@@ -57,7 +76,19 @@
     confirming = false;
     busy = true;
     try {
-      toast.success(queuedNote(await api.createJobs({ root, path, engine, height, motion })));
+      toast.success(
+        queuedNote(
+          await api.createJobs({
+            root,
+            path,
+            engine,
+            height,
+            motion,
+            output_settings: $state.snapshot(written),
+            on_existing: onExisting,
+          })
+        )
+      );
     } catch (err) {
       toast.error(errorText(err));
     } finally {
@@ -74,8 +105,8 @@
     Kind of source
     <select class="select mt-1 w-full" bind:value={kind} onchange={fill}>
       <option value="" disabled>Choose (optional)</option>
-      {#each sourceKinds as value (value)}
-        <option {value}>{SOURCE_KINDS[value]}</option>
+      {#each options.source_kinds as { value, label } (value)}
+        <option {value}>{label}</option>
       {/each}
     </select>
   </label>
@@ -92,6 +123,7 @@
   <div class="grid grid-cols-2 gap-2">
     <RenderOptions bind:height bind:motion />
   </div>
+  <OutputOptions bind:settings={written} bind:onExisting />
   <button type="submit" class="btn" disabled={!engine || busy}>
     <Icon name="list" /> Queue
   </button>

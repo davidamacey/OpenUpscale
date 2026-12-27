@@ -12,6 +12,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app import schemas
 from app.models import Job, utcnow
 from app.repositories import jobs as repo
 from app.repositories import library
@@ -22,7 +23,15 @@ from app.worker.context import Context
 from app.worker.lease import Lease, closed_on_error, stored, tried
 
 JOB_TIMEOUT_S = 48 * 3600
+SKIPPED = "skipped: this file was already there"
 UNEXPECTED = "stopped by an unexpected error, the reason is in the worker's log"
+
+
+def _reason(log: str) -> str:
+    """The script's first complaint; the ones after it only count failures."""
+    lines = [line.strip() for line in log.splitlines() if line.strip()]
+    said = (line.removeprefix("error: ") for line in lines if line.startswith("error: "))
+    return next(said, lines[-1] if lines else "no reason was given")
 
 
 def _close(
@@ -32,6 +41,7 @@ def _close(
     log: str,
     made: Path | None = None,
     final: Path | None = None,
+    note: str | None = None,
 ) -> None:
     """Finish a job that is still running, and move the file it made to its place.
 
@@ -45,9 +55,14 @@ def _close(
         row = repo.get(session, job.public_id, lock=True)
         row.log = log
         if row.status == "running":
+            row.note = note or (_reason(log) if status == "failed" else None)
             if made and final and not published:
-                made.replace(final)
-                published = True
+                # Never over a file that is there.
+                if final.exists():
+                    row.note = SKIPPED
+                else:
+                    made.replace(final)
+                    published = True
             row.status, row.heartbeat_at = status, None
             if status == "done":
                 library.was_upscaled(session, row.root, row.path)
@@ -61,16 +76,19 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
     settings = context.settings
     final = settings.output_dir / job.target
     if final.exists():
-        _close(context, job, "done", f"skip (already done): {job.target}")
+        _close(context, job, "done", "", note=SKIPPED)
         return
     source = media.resolve_video(settings, job.root, job.path)
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
+    written = schemas.OutputSettings(**job.output_settings)
     lease = Lease(context, lambda s, now: repo.renew(s, job.public_id, now))
     done = process.run(
         [
             str(settings.openupscale), "upscale", str(source), "-o", str(staging),
             "--height", str(job.height), "--motion", job.motion, "--model", job.engine,
+            "--codec", written.codec, "--quality", written.quality, "--bits", str(written.bit_depth),
+            "--container", written.container, "--audio", written.audio,
         ],
         timeout_s=JOB_TIMEOUT_S,
         env={"MODEL_STORE_DIR": str(settings.model_store_dir)},
@@ -79,7 +97,7 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
             context, lambda s: repo.set_log(s, job.public_id, log), otherwise=None
         ),
     )  # fmt: skip
-    made = staging / f"{Path(source).stem}.{job.height}p.mkv"
+    made = staging / f"{Path(source).stem}.{job.height}p.{written.container}"
     if done.ok and made.is_file():
         final.parent.mkdir(parents=True, exist_ok=True)
         _close(context, job, "done", done.log, made, final)

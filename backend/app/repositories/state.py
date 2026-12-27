@@ -107,3 +107,8 @@ def save_worker(session: Session, name: str, gpus: list, seen_at: datetime) -> N
         session.add(row)
     row.gpus = gpus
     row.seen_at = seen_at
+
+
+def save_encoders(session: Session, name: str, encoders: list) -> None:
+    """Index: uq_worker_state_name."""
+    session.execute(update(WorkerState).where(WorkerState.name == name).values(encoders=encoders))

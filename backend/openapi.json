@@ -106,6 +106,104 @@
         "title": "Agreement",
         "type": "object"
       },
+      "AudioChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "copy",
+              "aac"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "AudioChoice",
+        "type": "object"
+      },
+      "BitDepthChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              8,
+              10
+            ],
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "BitDepthChoice",
+        "type": "object"
+      },
       "Clip": {
         "properties": {
           "frame_rate": {
@@ -182,6 +280,117 @@
           "start_s"
         ],
         "title": "ClipRequest",
+        "type": "object"
+      },
+      "CodecChoice": {
+        "properties": {
+          "bit_depths": {
+            "default": [],
+            "items": {
+              "enum": [
+                8,
+                10
+              ],
+              "type": "integer"
+            },
+            "title": "Bit Depths",
+            "type": "array"
+          },
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "hevc",
+              "h264",
+              "av1"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "CodecChoice",
+        "type": "object"
+      },
+      "ContainerChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "mkv",
+              "mp4"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "ContainerChoice",
         "type": "object"
       },
       "Engine": {
@@ -426,6 +635,57 @@
         "title": "Grading",
         "type": "object"
       },
+      "HeightChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              480,
+              720,
+              1080,
+              2160
+            ],
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "HeightChoice",
+        "type": "object"
+      },
       "Job": {
         "properties": {
           "created_at": {
@@ -468,6 +728,18 @@
             "title": "Motion",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it failed or was skipped, in one line",
+            "title": "Note"
+          },
           "output": {
             "anyOf": [
               {
@@ -478,6 +750,9 @@
               }
             ],
             "title": "Output"
+          },
+          "output_settings": {
+            "$ref": "#/components/schemas/OutputSettings"
           },
           "source": {
             "title": "Source",
@@ -502,6 +777,7 @@
           "height",
           "motion",
           "status",
+          "output_settings",
           "created_at"
         ],
         "title": "Job",
@@ -544,6 +820,26 @@
             "title": "Motion",
             "type": "string"
           },
+          "on_existing": {
+            "default": "skip",
+            "description": "what to do when a finished file has the name already",
+            "enum": [
+              "skip",
+              "keep_both"
+            ],
+            "title": "On Existing",
+            "type": "string"
+          },
+          "output_settings": {
+            "$ref": "#/components/schemas/OutputSettings",
+            "default": {
+              "audio": "copy",
+              "bit_depth": 8,
+              "codec": "hevc",
+              "container": "mkv",
+              "quality": "balanced"
+            }
+          },
           "path": {
             "description": "a video file, or a folder to queue every video in it",
             "title": "Path",
@@ -578,6 +874,58 @@
           "path"
         ],
         "title": "JobRequest",
+        "type": "object"
+      },
+      "JobStatusChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "JobStatusChoice",
         "type": "object"
       },
       "MediaEntry": {
@@ -826,6 +1174,212 @@
         "title": "MediaInfo",
         "type": "object"
       },
+      "MotionChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "auto",
+              "progressive",
+              "ivtc",
+              "match",
+              "bob"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "MotionChoice",
+        "type": "object"
+      },
+      "OnExistingChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "skip",
+              "keep_both"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "OnExistingChoice",
+        "type": "object"
+      },
+      "Options": {
+        "description": "Every fixed choice, in the order to show it.",
+        "properties": {
+          "audio": {
+            "items": {
+              "$ref": "#/components/schemas/AudioChoice"
+            },
+            "title": "Audio",
+            "type": "array"
+          },
+          "bit_depths": {
+            "items": {
+              "$ref": "#/components/schemas/BitDepthChoice"
+            },
+            "title": "Bit Depths",
+            "type": "array"
+          },
+          "codecs": {
+            "items": {
+              "$ref": "#/components/schemas/CodecChoice"
+            },
+            "title": "Codecs",
+            "type": "array"
+          },
+          "containers": {
+            "items": {
+              "$ref": "#/components/schemas/ContainerChoice"
+            },
+            "title": "Containers",
+            "type": "array"
+          },
+          "heights": {
+            "items": {
+              "$ref": "#/components/schemas/HeightChoice"
+            },
+            "title": "Heights",
+            "type": "array"
+          },
+          "job_statuses": {
+            "items": {
+              "$ref": "#/components/schemas/JobStatusChoice"
+            },
+            "title": "Job Statuses",
+            "type": "array"
+          },
+          "motions": {
+            "items": {
+              "$ref": "#/components/schemas/MotionChoice"
+            },
+            "title": "Motions",
+            "type": "array"
+          },
+          "on_existing": {
+            "items": {
+              "$ref": "#/components/schemas/OnExistingChoice"
+            },
+            "title": "On Existing",
+            "type": "array"
+          },
+          "qualities": {
+            "items": {
+              "$ref": "#/components/schemas/QualityChoice"
+            },
+            "title": "Qualities",
+            "type": "array"
+          },
+          "resolutions": {
+            "items": {
+              "$ref": "#/components/schemas/ResolutionChoice"
+            },
+            "title": "Resolutions",
+            "type": "array"
+          },
+          "round_statuses": {
+            "items": {
+              "$ref": "#/components/schemas/RoundStatusChoice"
+            },
+            "title": "Round Statuses",
+            "type": "array"
+          },
+          "source_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/SourceKindChoice"
+            },
+            "title": "Source Kinds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source_kinds",
+          "motions",
+          "heights",
+          "codecs",
+          "qualities",
+          "bit_depths",
+          "containers",
+          "audio",
+          "on_existing",
+          "resolutions",
+          "round_statuses",
+          "job_statuses"
+        ],
+        "title": "Options",
+        "type": "object"
+      },
       "Original": {
         "description": "The excerpt before any upscaling, to compare with. Not an entry: it has no label and no score.",
         "properties": {
@@ -951,6 +1505,60 @@
           "status"
         ],
         "title": "Output",
+        "type": "object"
+      },
+      "OutputSettings": {
+        "description": "How the finished file is written. The same rules are in scripts/output.sh, for the command line.",
+        "properties": {
+          "audio": {
+            "default": "copy",
+            "enum": [
+              "copy",
+              "aac"
+            ],
+            "title": "Audio",
+            "type": "string"
+          },
+          "bit_depth": {
+            "default": 8,
+            "enum": [
+              8,
+              10
+            ],
+            "title": "Bit Depth",
+            "type": "integer"
+          },
+          "codec": {
+            "default": "hevc",
+            "enum": [
+              "hevc",
+              "h264",
+              "av1"
+            ],
+            "title": "Codec",
+            "type": "string"
+          },
+          "container": {
+            "default": "mkv",
+            "enum": [
+              "mkv",
+              "mp4"
+            ],
+            "title": "Container",
+            "type": "string"
+          },
+          "quality": {
+            "default": "balanced",
+            "enum": [
+              "smaller",
+              "balanced",
+              "best"
+            ],
+            "title": "Quality",
+            "type": "string"
+          }
+        },
+        "title": "OutputSettings",
         "type": "object"
       },
       "Page_Job_": {
@@ -1124,9 +1732,64 @@
         "title": "ProfileRequest",
         "type": "object"
       },
+      "QualityChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "smaller",
+              "balanced",
+              "best"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "QualityChoice",
+        "type": "object"
+      },
       "QueuedJobs": {
         "description": "One job per video. A video that was already queued or running has its earlier job here.",
         "properties": {
+          "finished": {
+            "description": "videos left out because their finished file is there",
+            "title": "Finished",
+            "type": "integer"
+          },
           "jobs": {
             "items": {
               "$ref": "#/components/schemas/Job"
@@ -1142,9 +1805,60 @@
         },
         "required": [
           "jobs",
+          "finished",
           "skipped"
         ],
         "title": "QueuedJobs",
+        "type": "object"
+      },
+      "ResolutionChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "sd",
+              "hd",
+              "uhd"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "ResolutionChoice",
         "type": "object"
       },
       "Result": {
@@ -1420,6 +2134,58 @@
         "title": "RoundRequest",
         "type": "object"
       },
+      "RoundStatusChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "rendering",
+              "ready",
+              "scored",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "RoundStatusChoice",
+        "type": "object"
+      },
       "RoundSummary": {
         "properties": {
           "created_at": {
@@ -1574,6 +2340,59 @@
           "passphrase"
         ],
         "title": "SignInRequest",
+        "type": "object"
+      },
+      "SourceKindChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "live-action",
+              "film",
+              "interlaced",
+              "black-and-white",
+              "animation",
+              "home-video"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "SourceKindChoice",
         "type": "object"
       },
       "System": {
@@ -3255,6 +4074,87 @@
         "summary": "Thumb",
         "tags": [
           "media"
+        ]
+      }
+    },
+    "/api/options": {
+      "get": {
+        "operationId": "option_list_api_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Options"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Option List",
+        "tags": [
+          "system"
         ]
       }
     },

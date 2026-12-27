@@ -35,6 +35,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Security: the API image is Alpine based, and the worker image drops its C headers, `pip` and `uv` and updates its packages.
 - Fixed: rotated video, MP4 subtitles, DVD LPCM audio, SD to HD colour, and short output being published.
 - Fixed: a failed or interrupted run no longer publishes a cut-off file; `gpu_smoke.sh` can now pass.
+- Choose how the finished file is written: HEVC, H.264 or AV1, three qualities, 8 or 10-bit, MKV or MP4, original or
+  AAC sound; on the Videos page and as `--codec`, `--quality`, `--bits`, `--container` and `--audio`. The worker tries
+  its encoders and only offers what works. HDR sources, and picture subtitles in MP4, are refused before the model
+  runs. A finished file is skipped or kept beside the new one, never replaced.
+- Fixed: a queued job uses the model chosen for its kind of source when none is named.
 - Read-only library inventory, media profile and model list.
 - Blind engine comparison, plain-resize control engine and a GPU smoke test.
 - Earlier attempts imported with their history under `legacy/`.

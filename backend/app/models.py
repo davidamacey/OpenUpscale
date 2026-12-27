@@ -29,6 +29,10 @@ NAMING = {
     "fk": "fk_%(table_name)s_%(column_0_N_name)s",
     "pk": "pk_%(table_name)s",
 }
+# For the rows from before the settings were stored.
+OUTPUT_DEFAULTS = (
+    '{"codec": "hevc", "quality": "balanced", "bit_depth": 8, "container": "mkv", "audio": "copy"}'
+)
 # SQLite (tests) only auto-numbers a column declared INTEGER.
 BigKey = BigInteger().with_variant(Integer, "sqlite")
 
@@ -175,7 +179,11 @@ class Job(Public, Timed, Leased, Base):
     motion: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16), default="queued")
     target: Mapped[str] = mapped_column(Text)
+    # schemas.OutputSettings, as they were when the job was queued.
+    output_settings: Mapped[dict] = mapped_column(JSON, server_default=OUTPUT_DEFAULTS)
     log: Mapped[str] = mapped_column(Text, default="")
+    # One line for people: why it failed or was skipped.
+    note: Mapped[str | None] = mapped_column(Text)
 
 
 class MediaFile(Public, Base):
@@ -240,4 +248,6 @@ class WorkerState(Keyed, Base):
 
     name: Mapped[str] = mapped_column(String(32), unique=True)
     gpus: Mapped[list] = mapped_column(JSON)
+    # NULL until they have been tried.
+    encoders: Mapped[list | None] = mapped_column(JSON(none_as_null=True))
     seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

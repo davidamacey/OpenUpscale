@@ -16,9 +16,10 @@
   import SearchBox from '#lib/components/ui/SearchBox.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
-  import { RESOLUTIONS } from '#lib/api/options.js';
+  import { labels } from '#lib/choices.js';
   import { loadView, saveView, type MediaView } from '#lib/gallery.js';
   import { basket } from '#lib/stores/basket.svelte.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
   import { UrlFilters } from '#lib/urlFilters.svelte.js';
   import type { Engine, MediaEntry, MediaHit, Profile } from '#lib/api/types.js';
 
@@ -35,12 +36,13 @@
   /** Tailwind's `lg`: the details fit beside the list. */
   const wide = new MediaQuery('min-width: 64rem', true);
 
+  const resolutions = labels(optionsStore.all.resolutions);
   const UPSCALED = { true: 'Has an upscale', false: 'Has none' };
   const filters = $derived(
     new UrlFilters('/videos', {
       q: null,
       root: roots ?? [],
-      resolution: Object.keys(RESOLUTIONS),
+      resolution: Object.keys(resolutions),
       upscaled: Object.keys(UPSCALED),
     })
   );
@@ -130,7 +132,7 @@
           <FilterSelect
             label="Resolution"
             all="Any resolution"
-            options={RESOLUTIONS}
+            options={resolutions}
             value={filters.values.resolution}
             onchange={(value) => filters.set('resolution', value)}
           />

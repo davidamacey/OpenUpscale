@@ -17,6 +17,12 @@ SourceKind = Literal[
 Motion = Literal["auto", "progressive", "ivtc", "match", "bob"]
 Height = Literal[480, 720, 1080, 2160]
 Resolution = Literal["sd", "hd", "uhd"]
+Codec = Literal["hevc", "h264", "av1"]
+Quality = Literal["smaller", "balanced", "best"]
+BitDepth = Literal[8, 10]
+Container = Literal["mkv", "mp4"]
+Audio = Literal["copy", "aac"]
+OnExisting = Literal["skip", "keep_both"]
 TaskStatus = Literal["idle", "queued", "running", "done", "failed"]
 RoundStatus = Literal["rendering", "ready", "scored", "failed", "cancelled"]
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
@@ -44,6 +50,99 @@ def _without_nul(value: str) -> str:
 
 # Text that is stored: PostgreSQL cannot hold a NUL character.
 StoredText = Annotated[str, AfterValidator(_without_nul)]
+
+
+class OutputSettings(BaseModel):
+    """How the finished file is written. The same rules are in scripts/output.sh, for the command line."""
+
+    codec: Codec = "hevc"
+    quality: Quality = "balanced"
+    bit_depth: BitDepth = 8
+    container: Container = "mkv"
+    audio: Audio = "copy"
+
+    @model_validator(mode="after")
+    def _can_be_played(self) -> Self:
+        if self.codec == "h264" and self.bit_depth == 10:
+            raise ValueError("H.264 has no 10-bit that common players can show: use HEVC")
+        return self
+
+
+class Choice(BaseModel):
+    """One choice of a form, in words."""
+
+    value: str
+    label: str
+    help: str
+    default: bool = False
+    supported: bool = True
+    reason: str | None = Field(default=None, description="why it cannot be chosen")
+
+
+class SourceKindChoice(Choice):
+    value: SourceKind
+
+
+class MotionChoice(Choice):
+    value: Motion
+
+
+class HeightChoice(Choice):
+    value: Height
+
+
+class CodecChoice(Choice):
+    value: Codec
+    bit_depths: list[BitDepth] = []
+
+
+class QualityChoice(Choice):
+    value: Quality
+
+
+class BitDepthChoice(Choice):
+    value: BitDepth
+
+
+class ContainerChoice(Choice):
+    value: Container
+
+
+class AudioChoice(Choice):
+    value: Audio
+
+
+class OnExistingChoice(Choice):
+    value: OnExisting
+
+
+class ResolutionChoice(Choice):
+    value: Resolution
+
+
+class RoundStatusChoice(Choice):
+    value: RoundStatus
+
+
+class JobStatusChoice(Choice):
+    value: JobStatus
+
+
+class Options(BaseModel):
+    """Every fixed choice, in the order to show it."""
+
+    source_kinds: list[SourceKindChoice]
+    motions: list[MotionChoice]
+    heights: list[HeightChoice]
+    codecs: list[CodecChoice]
+    qualities: list[QualityChoice]
+    bit_depths: list[BitDepthChoice]
+    containers: list[ContainerChoice]
+    audio: list[AudioChoice]
+    on_existing: list[OnExistingChoice]
+    resolutions: list[ResolutionChoice]
+    round_statuses: list[RoundStatusChoice]
+    job_statuses: list[JobStatusChoice]
 
 
 class Page[T](BaseModel):
@@ -321,6 +420,10 @@ class JobRequest(BaseModel):
     )
     height: Height = 1080
     motion: Motion = "auto"
+    output_settings: OutputSettings = OutputSettings()
+    on_existing: OnExisting = Field(
+        default="skip", description="what to do when a finished file has the name already"
+    )
 
     @model_validator(mode="after")
     def _names_a_model(self) -> Self:
@@ -336,7 +439,9 @@ class Job(BaseModel):
     height: Height
     motion: Motion
     status: JobStatus
+    output_settings: OutputSettings
     output: str | None = None
+    note: str | None = Field(default=None, description="why it failed or was skipped, in one line")
     log: str = ""
     created_at: datetime
 
@@ -345,4 +450,5 @@ class QueuedJobs(BaseModel):
     """One job per video. A video that was already queued or running has its earlier job here."""
 
     jobs: list[Job]
+    finished: int = Field(description="videos left out because their finished file is there")
     skipped: int = Field(description="videos left out because their name is not valid UTF-8")

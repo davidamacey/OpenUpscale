@@ -12,15 +12,17 @@
   import Skeleton from '#lib/components/ui/Skeleton.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
-  import { JOB_STATUSES } from '#lib/api/options.js';
+  import { labels } from '#lib/choices.js';
   import { isActive } from '#lib/jobs.js';
   import { PagedList } from '#lib/pagedList.svelte.js';
   import { poll } from '#lib/poll.js';
+  import { optionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import { UrlFilters } from '#lib/urlFilters.svelte.js';
   import type { Engine, Job } from '#lib/api/types.js';
 
-  const filters = new UrlFilters('/queue', { q: null, status: Object.keys(JOB_STATUSES) });
+  const statuses = labels(optionsStore.all.job_statuses);
+  const filters = new UrlFilters('/queue', { q: null, status: Object.keys(statuses) });
   const list = new PagedList(
     (cursor) => api.jobs(cursor, filters.values),
     (job) => job.id,
@@ -87,7 +89,7 @@
       <FilterSelect
         label="Status"
         all="Any status"
-        options={JOB_STATUSES}
+        options={statuses}
         value={filters.values.status}
         onchange={(value) => filters.set('status', value)}
       />

@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { createRawSnippet } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '#lib/api/index.js';
+import { optionsStore } from '#lib/stores/options.svelte.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
 import Layout from '../routes/+layout.svelte';
-import { answer, refuse } from './server';
+import { answer, OPTIONS, refuse } from './server';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/judge') } }));
 
@@ -14,6 +15,7 @@ const children = createRawSnippet(() => ({ render: () => '<p>Unsaved scores</p>'
 beforeEach(() => {
   sessionStore.data = null;
   sessionStore.settled = false;
+  optionsStore.data = null;
 });
 
 describe('the page shell', () => {
@@ -32,6 +34,16 @@ describe('the page shell', () => {
     await userEvent.type(screen.getByLabelText('Household passphrase'), 'a phrase');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(content).toBeVisible());
+  });
+
+  it('opens once the choices are there, and says when they cannot be had', async () => {
+    answer('GET /options', () => refuse(503, 'the database does not answer, try again'));
+    render(Layout, { children });
+    expect(await screen.findByText('the database does not answer, try again')).toBeVisible();
+    expect(screen.queryByText('Unsaved scores')).toBeNull();
+    answer('GET /options', () => OPTIONS);
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Unsaved scores')).toBeVisible();
   });
 
   it('opens the shortcut list once, and not on the sign-in page', async () => {

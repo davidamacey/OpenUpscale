@@ -11,6 +11,7 @@ export const api = {
   session: () => get<T.Session>('/session'),
   signIn: (passphrase: string) => post<void>('/session', { passphrase }),
   signOut: () => http.delete<void>('/session'),
+  options: () => get<T.Options>('/options'),
   system: () => get<T.System>('/system'),
   smoke: () => get<T.Task>('/system/smoke'),
   startSmoke: () => post<T.Task>('/system/smoke'),

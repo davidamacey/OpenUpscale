@@ -156,6 +156,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         state.fail_stale_task: ("smoke", old, "x"),
         state.worker: ("gpu",),
         state.save_worker: ("gpu", [], now),
+        state.save_encoders: ("gpu", []),
     }
 
 

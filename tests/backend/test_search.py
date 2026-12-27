@@ -137,6 +137,17 @@ def test_an_upscale_is_known_from_the_output_folder_and_from_the_queue(shows, fa
     ]
 
 
+@pytest.mark.parametrize(
+    "name", ["one.1080p.span.mkv", "one.1080p.span.mp4", "one.1080p.span.bob (2).mkv", "one.mkv.480p.vsr.mp4"]
+)  # fmt: skip
+def test_every_name_a_job_gives_counts_as_an_upscale(client, context, name):
+    made = context.settings.output_dir / "tv/Show" / name
+    made.parent.mkdir(parents=True)
+    made.write_bytes(b"x")
+    index(client, context)
+    assert found(client, upscaled=True) == ["tv/Show/one.mkv"]
+
+
 def test_a_second_run_reads_only_what_changed(client, context, settings, sample, monkeypatch):
     index(client, context)
     read = []
