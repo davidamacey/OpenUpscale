@@ -102,6 +102,18 @@ describe('Transport', () => {
     expect(times(media)[1]).toBeCloseTo(499.5 / 25);
   });
 
+  it('loops when a follower ends first, which Firefox reports as nothing left to play', () => {
+    const { media, transport } = setup();
+    transport.play();
+    media[0].currentTime = 19.95;
+    Object.assign(media[1], { currentTime: 20, ended: true, paused: true, readyState: 2 });
+    transport.tick();
+    expect(times(media)).toEqual([0, 0, 0]);
+    Object.assign(media[1], { ended: false, readyState: 4 });
+    transport.tick();
+    expect(media.every((m) => !m.paused)).toBe(true);
+  });
+
   it('starts over when played from the end', () => {
     const { media, transport } = setup();
     media.forEach((m) => (m.currentTime = 19.98));
