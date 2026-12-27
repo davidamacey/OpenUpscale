@@ -24,6 +24,7 @@ start=300
 length=0
 dry_run=0
 isolated_status=0 # set by upscale_isolated
+gpu_given=""      # doctor checks the web app's card unless --gpu names one
 
 # shellcheck source=scripts/motion.sh
 source "$ROOT/scripts/motion.sh"
@@ -342,10 +343,13 @@ main() {
         if (($#)); then command_help "$1"; else usage; fi
         return
     fi
-    if [[ " $* " == *" --help "* || " $* " == *" -h "* ]]; then
-        command_help "$command"
-        return
-    fi
+    local arg
+    for arg in "$@"; do
+        if [[ $arg == --help || $arg == -h ]]; then
+            command_help "$command"
+            return
+        fi
+    done
     if [[ $command =~ ^(start|stop|status|logs)$ ]]; then
         cmd_stack "$command" "$@"
         return
@@ -357,7 +361,7 @@ main() {
                 case $1 in
                     -o) out_dir=$2 ;;
                     --height) height=$2 ;;
-                    --gpu) gpu=$2 ;;
+                    --gpu) gpu=$2 gpu_given=1 ;;
                     --model) model=$2 ;;
                     --models) models=$2 ;;
                     --motion) motion=$2 ;;

@@ -19,11 +19,16 @@ case "$1 $2" in
     "image inspect") grep -qxF "$3" "$FAKE/images" 2> /dev/null ;;
     "pull "*) echo "$2" >> "$FAKE/images" ;;
     "build --build-context") echo openupscale-runner:local >> "$FAKE/images" ;;
-    "compose build") printf 'openupscale-%s:local\\n' api worker frontend >> "$FAKE/images" ;;
+    "compose --env-file" | "compose build")
+        [[ -z ${FAKE_BUILD_FAIL-} ]] || exit 1
+        printf 'openupscale-%s:local\\n' api worker frontend >> "$FAKE/images" ;;
     "compose ps") printf '%s\\n' ${FAKE_SERVICES-} ;;
 esac
 """
-NVIDIA_SMI = '#!/bin/sh\necho "0, Test GPU, ${FAKE_FREE:-20000}, 24000"\n'
+NVIDIA_SMI = """#!/bin/sh
+echo "0, Test GPU, ${FAKE_FREE:-20000}, 24000"
+[ -z "$FAKE_SECOND" ] || echo "1, Other GPU, $FAKE_SECOND, 24000"
+"""
 # The download of the weights: writes what the test manifest expects.
 CURL = """#!/usr/bin/env bash
 while (($#)); do
@@ -41,7 +46,7 @@ esac
 
 class Machine:
     def __init__(self, tmp: Path) -> None:
-        self.repo = tmp / "repo"
+        self.repo = tmp / "my repo"
         self.fake = tmp / "fake"
         self.home = tmp / "home"
         for folder in (self.fake / "bin", self.home, self.repo / "models", self.repo / "runner"):
@@ -83,6 +88,25 @@ class Machine:
     def setting(self, name: str) -> str:
         lines = (self.repo / ".env").read_text().splitlines()
         return next(line.split("=", 1)[1] for line in lines if line.startswith(f"{name}="))
+
+
+def builds(machine: Machine) -> tuple[int, int]:
+    """How often the runner image and the web app images were built."""
+    log = machine.docker_log().splitlines()
+    runner = sum(line.startswith("build ") for line in log)
+    web = sum(line.startswith("compose ") and line.endswith(" build") for line in log)
+    return runner, web
+
+
+def install_web(machine: Machine, *args: str) -> None:
+    result = machine.setup("--web", "--yes", *args)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def edit_env(machine: Machine, name: str, line: str) -> None:
+    env_file = machine.repo / ".env"
+    lines = env_file.read_text().splitlines()
+    env_file.write_text("".join(f"{line if x.startswith(name + '=') else x}\n" for x in lines))
 
 
 @pytest.fixture
@@ -146,7 +170,7 @@ def test_web_install_needs_no_editing_and_keeps_settings(machine: Machine) -> No
     assert again.returncode == 0, again.stderr
     assert machine.setting("POSTGRES_PASSWORD") == password
     assert machine.setting("MEDIA_MOVIES") == str(films)
-    assert machine.docker_log().count("compose build") == 2
+    assert builds(machine) == (1, 1)
 
 
 def test_setup_refuses_output_inside_a_media_folder(machine: Machine) -> None:
@@ -243,3 +267,147 @@ def test_a_damaged_video_is_named(tmp_path: Path) -> None:
     )
     assert result.returncode != 0
     assert "cannot read a video stream" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("args", "env"),
+    [(("--tv", "{repo}", "--port", "6001"), {}), (("--port", "6001"), {"FAKE_BUILD_FAIL": "1"})],
+)  # fmt: skip
+def test_a_failed_run_leaves_settings_unchanged(
+    machine: Machine, args: tuple[str, ...], env: dict[str, str]
+) -> None:
+    install_web(machine)
+    before = (machine.repo / ".env").read_bytes()
+    (machine.fake / "images").write_text("")  # so that there is something to build
+    result = machine.setup("--yes", *(a.format(repo=machine.repo) for a in args), **env)
+    assert result.returncode != 0
+    assert (machine.repo / ".env").read_bytes() == before
+    assert not list(machine.repo.glob(".env.new*"))
+
+
+def test_a_refused_first_install_writes_no_settings(machine: Machine) -> None:
+    assert machine.setup("--web", "--yes", "--tv", str(machine.repo)).returncode != 0
+    assert not (machine.repo / ".env").exists()
+    assert not (machine.repo / "output").exists()
+
+
+def test_media_option_keeps_folders_it_does_not_find(machine: Machine) -> None:
+    films = machine.home / "films"
+    films.mkdir()
+    install_web(machine, "--movies", str(films))
+    other = machine.home / "other"
+    (other / "tv").mkdir(parents=True)
+    result = machine.setup("--yes", "--media", str(other))
+    assert result.returncode == 0, result.stderr
+    assert machine.setting("MEDIA_TV") == str(other / "tv")
+    assert machine.setting("MEDIA_MOVIES") == str(films)
+
+
+def test_files_without_a_final_newline_are_not_glued(machine: Machine) -> None:
+    install_web(machine)
+    env_file = machine.repo / ".env"
+    kept = [
+        x
+        for x in env_file.read_text().splitlines()
+        if not x.startswith(("WORKER_GPU=", "PLEX_TOKEN="))
+    ]
+    env_file.write_text("\n".join([*kept, "PLEX_TOKEN=abc123"]))
+    (machine.repo / "config.local").write_text("OTHER=1")
+    store = machine.home / "store"
+    result = machine.setup("--yes", "--gpu", "0", "--models-dir", str(store))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert machine.setting("PLEX_TOKEN") == "abc123"
+    assert machine.setting("WORKER_GPU") == "0"
+    assert (machine.repo / "config.local").read_text().splitlines()[0] == "OTHER=1"
+
+
+def test_the_model_store_may_not_be_in_a_media_folder(machine: Machine) -> None:
+    (machine.home / "tv").mkdir()
+    result = machine.setup("--cli", "--yes", "--models-dir", str(machine.home / "tv/weights"))
+    assert result.returncode != 0
+    assert "inside a media folder" in result.stderr
+    assert not (machine.home / "tv/weights").exists()
+    assert not (machine.repo / "config.local").exists()
+
+
+def test_a_rerun_builds_only_when_asked(machine: Machine) -> None:
+    install_web(machine)
+    again = machine.setup()
+    assert again.returncode == 0, again.stderr
+    assert builds(machine) == (1, 1)
+    assert machine.setup("--rebuild").returncode != 0
+    assert builds(machine) == (1, 1)
+    assert machine.setup("--rebuild", "--yes").returncode == 0
+    assert builds(machine) == (2, 2)
+
+
+def test_no_download_onto_a_full_disk(machine: Machine) -> None:
+    df = machine.fake / "bin/df"
+    df.write_text("#!/bin/sh\necho header\necho 'd 1 1 0 100% /'\n")
+    df.chmod(0o755)
+    result = machine.setup("--yes")
+    assert result.returncode != 0
+    assert "0 GB free" in result.stdout
+    assert "pull" not in machine.docker_log()
+
+
+def test_quoted_settings_are_read_as_compose_reads_them(machine: Machine) -> None:
+    shows = machine.home / "My TV"
+    shows.mkdir()
+    install_web(machine)
+    edit_env(machine, "MEDIA_TV", f'MEDIA_TV="{shows}"')
+    edit_env(machine, "MEDIA_HOME", f"MEDIA_HOME='{shows}'  # camera")
+    result = machine.setup("--yes")
+    assert result.returncode == 0, result.stderr
+    assert "folder does not exist" not in machine.doctor().stdout
+
+
+def test_a_missing_folder_names_the_option(machine: Machine) -> None:
+    install_web(machine)
+    edit_env(machine, "MEDIA_TV", "MEDIA_TV=/nonexistent")
+    assert "--tv)" in machine.setup("--yes").stderr.replace(",", ")")
+
+
+@pytest.mark.parametrize("port", ["0", "99999"])
+def test_a_port_out_of_range_is_refused(machine: Machine, port: str) -> None:
+    result = machine.setup("--web", "--yes", "--port", port)
+    assert result.returncode != 0
+    assert "--port" in result.stderr
+
+
+def test_the_saved_web_gpu_is_the_one_checked(machine: Machine) -> None:
+    result = machine.setup("--web", "--yes", "--gpu", "1", FAKE_SECOND="20000")
+    assert result.returncode == 0, result.stderr
+    again = machine.setup("--yes", FAKE_SECOND="100")
+    assert "GPU 1 has only 100 MiB" in again.stdout
+    assert "GPU 1 has only 100 MiB" in machine.doctor(FAKE_SECOND="100").stdout
+    assert "device=0" not in machine.docker_log()
+
+
+def test_temporary_settings_are_ignored_by_git() -> None:
+    result = subprocess.run(
+        ["git", "-C", str(ROOT), "check-ignore", "-q", ".env.new.x1"], check=False
+    )
+    assert result.returncode == 0
+
+
+def test_a_file_name_that_looks_like_an_option(tmp_path: Path) -> None:
+    clip = tmp_path / "in" / "a -h b.avi"
+    clip.parent.mkdir()
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:duration=0.2",
+         "-c:v", "mpeg4", str(clip)],
+        check=True,
+    )  # fmt: skip
+    result = subprocess.run(
+        [str(ROOT / "openupscale.sh"), "upscale", str(clip), "-o", str(tmp_path / "out"), "--dry-run"],
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert "plan:" in result.stdout, result.stdout[:200]
+
+
+def test_readme_clone_command_runs() -> None:
+    assert (
+        "git clone https://github.com/davidamacey/OpenUpscale.git"
+        in (ROOT / "README.md").read_text()
+    )

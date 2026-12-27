@@ -2,7 +2,7 @@
 
 ## Install
 
-`./setup-openupscale.sh` checks the machine, says what it will download and how big it is, then installs only what is missing. Run it again at any time.
+`./setup-openupscale.sh` checks the machine, says what it will download and how big it is, then installs only what is missing. Run it again at any time. After updating OpenUpscale, add `--rebuild` to build the images again. Settings are saved only when the whole run succeeds.
 
 | Installed | Download | On disk |
 | --- | --- | --- |

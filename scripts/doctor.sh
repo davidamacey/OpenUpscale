@@ -46,7 +46,11 @@ cmd_doctor() {
     check_tools
     check_nvenc
     check_docker "$([[ -f $ROOT/.env ]] && echo web)"
-    check_gpu "${gpu:?}"
+    # The web app has its own card, saved in .env; check that one unless another was asked for.
+    local card=${gpu:?} saved=""
+    [[ ! -f $ROOT/.env ]] || saved=$(env_value WORKER_GPU)
+    [[ -n ${gpu_given:-} || -n ${OPENUPSCALE_GPU:-} || ! $saved =~ ^[0-9]+$ ]] || card=$saved
+    check_gpu "$card"
     check_images
     check_weights
     check_disk "the output folder" "${out_dir:?}"

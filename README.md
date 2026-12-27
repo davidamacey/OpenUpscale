@@ -14,11 +14,11 @@ Linux, an NVIDIA GPU with its driver, Docker with the
 ## Install
 
 ```bash
-git clone <repository URL> OpenUpscale && cd OpenUpscale
+git clone https://github.com/davidamacey/OpenUpscale.git && cd OpenUpscale
 ./setup-openupscale.sh          # add --web for the web app, --yes to ask nothing
 ```
 
-It says what it will download before it does, and is safe to run again.
+The repository is not published yet: until it is, use your own copy. Setup says what it will download before it does, and is safe to run again.
 
 ## First upscale
 

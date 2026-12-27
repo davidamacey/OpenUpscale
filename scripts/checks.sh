@@ -28,9 +28,21 @@ bad() {
     problems=$((problems + 1))
 }
 
-# env_value <name>: read one setting of the web app without running the file. Never ask for a secret.
+# env_value <name> [file]: read one setting of the web app without running the file, unquoting it as
+# Compose does. Never ask for a secret.
 env_value() {
-    sed -n "s/^$1=//p" "$ROOT/.env" | tail -n 1
+    local value
+    value=$(sed -n "s/^$1=//p" "${2:-$ROOT/.env}" | tail -n 1)
+    value=${value%$'\r'}
+    case $value in
+        \"*) value=${value#\"} && value=${value%%\"*} ;;
+        \'*) value=${value#\'} && value=${value%%\'*} ;;
+        *)
+            value=${value%%[[:space:]]#*}
+            value=${value%"${value##*[![:space:]]}"}
+            ;;
+    esac
+    printf '%s\n' "$value"
 }
 
 has_image() { docker image inspect "$1" > /dev/null 2>&1; }

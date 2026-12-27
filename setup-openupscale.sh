@@ -18,6 +18,7 @@ downloaded. It asks when run in a terminal, and never needs a file edited by han
   --cli              command line only
   --no-runner        video2x engine only: no span, x2plus, anime, general or vsr (saves about 4.8 GB)
   -y, --yes          never ask; needed to download from a script
+  --rebuild          build the images again, after updating OpenUpscale
   --dry-run          show what would be downloaded and written, change nothing
   --gpu N            GPU to check, and the one the web app uses (default 0, or OPENUPSCALE_GPU)
   --models-dir DIR   where model weights are kept (default: ./weights)
@@ -37,7 +38,7 @@ die() {
     exit 1
 }
 
-web="" runner=1 yes=0 dry_run=0 gpu="" media_root="" models_dir="" port=""
+web="" runner=1 yes=0 dry_run=0 rebuild=0 gpu="" media_root="" models_dir="" port=""
 declare -A given=()
 
 while (($#)); do
@@ -47,6 +48,7 @@ while (($#)); do
         --no-runner) runner=0 ;;
         -y | --yes) yes=1 ;;
         --dry-run) dry_run=1 ;;
+        --rebuild) rebuild=1 ;;
         -h | --help) usage && exit 0 ;;
         --gpu | --models-dir | --media | --tv | --movies | --home | --pictures | --port)
             (($# >= 2)) || die "$1 needs a value"
@@ -67,7 +69,8 @@ while (($#)); do
     shift
 done
 [[ -z $gpu || $gpu =~ ^[0-9]+$ ]] || die "--gpu must be a GPU number"
-[[ -z $port || $port =~ ^[0-9]+$ ]] || die "--port must be a number"
+[[ -z $port ]] || { [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && ((port <= 65535)); } \
+    || die "--port must be a number from 1 to 65535"
 [[ -z $media_root || -d $media_root ]] || die "--media is not a folder: $media_root"
 
 interactive=0
@@ -86,10 +89,17 @@ if [[ -z $web ]]; then
 fi
 ((! web || runner)) || die "the web app needs the model runner: drop --no-runner"
 
+# The card asked for, else the one the web app already uses.
+gpu_flag=$gpu
+if [[ -z $gpu ]]; then
+    ((! web)) || [[ ! -f $ROOT/.env ]] || gpu=$(env_value WORKER_GPU)
+    [[ $gpu =~ ^[0-9]+$ ]] || gpu=${OPENUPSCALE_GPU:-0}
+fi
+
 echo "Checking this machine"
 check_tools
 check_docker "$( ((web)) && echo web)"
-check_gpu "${gpu:-${OPENUPSCALE_GPU:-0}}"
+check_gpu "$gpu"
 check_nvenc
 ((problems == 0)) || die "fix the FAIL lines above, then run this again"
 
@@ -104,8 +114,8 @@ declare -A names=(
 )
 declare -A media=()
 
-# find_media <kind>: the first usual folder of that kind, or nothing.
-find_media() {
+# usual_folders <kind>: every usual folder of that kind, or those under --media.
+usual_folders() {
     local roots root name
     if [[ -n $media_root ]]; then
         roots=$media_root
@@ -115,10 +125,7 @@ find_media() {
     local IFS=:
     for root in $roots; do
         for name in $(tr ' ' ':' <<< "${names[$1]}"); do
-            if [[ -d $root/$name ]]; then
-                realpath -- "$root/$name"
-                return 0
-            fi
+            [[ ! -d $root/$name ]] || realpath -- "$root/$name"
         done
     done
 }
@@ -131,15 +138,17 @@ unset_value() {
 }
 
 choose_media() {
-    local kind name found answer
+    local kind name found answer configured
     for kind in "${kinds[@]}"; do
         name=MEDIA_${kind^^}
+        configured=""
+        [[ ! -f $ROOT/.env ]] || unset_value "$name" || configured=$(env_value "$name")
         if [[ -n ${given[$kind]:-} ]]; then
             media[$kind]=${given[$kind]}
-        elif [[ -f $ROOT/.env ]] && [[ -z $media_root ]] && ! unset_value "$name"; then
-            continue
         else
-            found=$(find_media "$kind")
+            found=$(usual_folders "$kind" | sed -n 1p)
+            # A configured folder stays unless --media finds one of its kind.
+            [[ -z $configured || (-n $media_root && -n $found) ]] || continue
             if ((interactive)); then
                 read -r -p "Folder for $kind [${found:-none}]: " answer
                 answer=${answer/#\~/$HOME}
@@ -155,6 +164,11 @@ choose_media() {
     done
 }
 
+# end_line <file>: add the final newline it may lack, so that what is appended stays on its own line.
+end_line() {
+    [[ -z $(tail -c 1 "$1") ]] || echo >> "$1"
+}
+
 set_env() { # set_env <file> <name> <value>
     local escaped=${3//\\/\\\\}
     escaped=${escaped//&/\\&}
@@ -162,57 +176,87 @@ set_env() { # set_env <file> <name> <value>
     if grep -q "^$2=" "$1"; then
         sed -i "s|^$2=.*|$2=$escaped|" "$1"
     else
+        end_line "$1"
         printf '%s=%s\n' "$2" "$3" >> "$1"
     fi
 }
 
-write_env() {
-    local file=$ROOT/.env kind
-    if [[ ! -f $file ]]; then
-        # Written aside first, so an interrupted run leaves no half-made settings.
-        file=$ROOT/.env.new
-        (umask 077 && cp "$ROOT/.env.example" "$file")
-        set_env "$file" PUID "$(id -u)"
-        set_env "$file" PGID "$(id -g)"
-        set_env "$file" POSTGRES_PASSWORD "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
-        set_env "$file" MODEL_STORE_DIR "$model_store"
-        set_env "$file" WORKER_GPU "${gpu:-${OPENUPSCALE_GPU:-0}}"
+# The settings as they will be, written aside: .env changes only when everything has worked.
+draft_env() {
+    local kind
+    draft=$(mktemp "$ROOT/.env.new.XXXXXX") # mode 600
+    if [[ -f $ROOT/.env ]]; then
+        cat "$ROOT/.env" > "$draft"
+        [[ -z $gpu_flag ]] || set_env "$draft" WORKER_GPU "$gpu_flag"
+        [[ -z $models_dir ]] || set_env "$draft" MODEL_STORE_DIR "$models_dir"
     else
-        [[ -z $gpu ]] || set_env "$file" WORKER_GPU "$gpu"
-        [[ -z $models_dir ]] || set_env "$file" MODEL_STORE_DIR "$models_dir"
+        cat "$ROOT/.env.example" > "$draft"
+        set_env "$draft" PUID "$(id -u)"
+        set_env "$draft" PGID "$(id -g)"
+        set_env "$draft" POSTGRES_PASSWORD "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+        set_env "$draft" MODEL_STORE_DIR "$model_store"
+        set_env "$draft" WORKER_GPU "$gpu"
     fi
     for kind in "${!media[@]}"; do
-        [[ ${media[$kind]} != "$ROOT/results/no-media" ]] || mkdir -p "${media[$kind]}"
-        set_env "$file" "MEDIA_${kind^^}" "${media[$kind]}"
+        set_env "$draft" "MEDIA_${kind^^}" "${media[$kind]}"
     done
-    [[ -z $port ]] || set_env "$file" APP_PORT "$port"
-    [[ $file == "$ROOT/.env" ]] || mv -- "$file" "$ROOT/.env"
+    [[ -z $port ]] || set_env "$draft" APP_PORT "$port"
 }
 
-# The web app's folders: all present, writable ones never inside a media folder.
+# inside <path> <folder>
+inside() {
+    [[ $(realpath -m -- "$1")/ == "$(realpath -m -- "$2")"/* ]]
+}
+
+# The draft's folders: media present, writable ones outside them. Changes nothing.
 check_folders() {
-    local name folder real media_name source_dir store
+    local name folder media_name source_dir parent store
     cd "$ROOT"
     for media_name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES; do
-        folder=$(env_value "$media_name")
-        [[ $folder != "$ROOT/results/no-media" ]] || mkdir -p "$folder"
-        [[ -d $folder ]] \
-            || die "$media_name is not a folder: $folder (give it with --${media_name#MEDIA_}, in lower case)"
+        folder=$(env_value "$media_name" "$draft")
+        name=${media_name#MEDIA_}
+        [[ -d $folder || $folder == "$ROOT/results/no-media" ]] \
+            || die "$media_name is not a folder: $folder (give it with --${name,,})"
     done
-    store=$(env_value MODEL_STORE_DIR)
+    store=$(env_value MODEL_STORE_DIR "$draft")
     [[ -n $store ]] || die "MODEL_STORE_DIR is not set in .env: give --models-dir DIR"
     [[ $(realpath -m -- "$store") == $(realpath -m -- "$model_store") ]] \
         || die "config.local and .env name different model stores: give --models-dir DIR to set both"
     for name in OUTPUT_DIR WORK_DIR MODEL_STORE_DIR; do
-        folder=$(env_value "$name")
+        folder=$(env_value "$name" "$draft")
         [[ -n $folder ]] || die "$name is not set in .env"
-        real=$(realpath -m -- "$folder")
         for media_name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES; do
-            source_dir=$(realpath -- "$(env_value "$media_name")")
-            [[ $real/ != "$source_dir"/* ]] || die "$name must not be inside $media_name"
+            source_dir=$(env_value "$media_name" "$draft")
+            ! inside "$folder" "$source_dir" || die "$name must not be inside $media_name"
         done
-        mkdir -p "$folder"
-        [[ -w $folder ]] || die "$name is not writable: $folder"
+        parent=$(realpath -m -- "$folder")
+        while [[ ! -e $parent ]]; do parent=$(dirname "$parent"); done
+        [[ -d $parent && -w $parent ]] || die "$name is not writable: $folder"
+    done
+}
+
+make_folders() {
+    local name
+    cd "$ROOT"
+    for name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES; do
+        [[ $(env_value "$name" "$draft") != "$ROOT/results/no-media" ]] || mkdir -p "$ROOT/results/no-media"
+    done
+    for name in OUTPUT_DIR WORK_DIR MODEL_STORE_DIR; do
+        mkdir -p "$(env_value "$name" "$draft")"
+    done
+}
+
+# The model store is never written inside a media folder, whether or not the web app is installed.
+check_store() {
+    local kind folder root name folders=()
+    for kind in "${kinds[@]}"; do
+        folders+=("${given[$kind]:-}")
+        [[ ! -f $ROOT/.env ]] || folders+=("$(env_value "MEDIA_${kind^^}")")
+        while read -r folder; do folders+=("$folder"); done < <(usual_folders "$kind")
+    done
+    for folder in "${folders[@]}"; do
+        [[ -n $folder && -d $folder ]] || continue
+        ! inside "$model_store" "$folder" || die "the model store is inside a media folder: $folder"
     done
 }
 
@@ -226,24 +270,51 @@ elif [[ -z ${MODEL_STORE_DIR:-} && -f $ROOT/.env ]]; then
         [[ $model_store == "$ROOT/weights" ]] || models_dir=$model_store
     fi
 fi
+# The web app's check names the setting; the command line has no draft to check.
+((web)) || check_store
+
+draft="" config_before="" config_changed=0
+# A run that stops part way puts config.local back and leaves .env as it was.
+undo() {
+    [[ -z $draft ]] || rm -f -- "$draft"
+    if ((config_changed)); then
+        if [[ -n $config_before ]]; then
+            mv -- "$config_before" "$ROOT/config.local"
+        else
+            rm -f -- "$ROOT/config.local"
+        fi
+    fi
+}
+trap undo EXIT
 
 if ((web)); then
     echo "Media folders (read-only)"
     choose_media
+    draft_env
+    check_folders
 fi
 
 # --- what has to be downloaded -----------------------------------------------------------------
 
+build_runner=0 build_web=0
 downloads=()
 has_image "$IMAGE" || downloads+=("video2x engine: 1.9 GB download, 3 GB on disk")
 if ((runner)); then
-    has_image "$runner_image" || downloads+=("model runner image: 4.8 GB download, 8.5 GB on disk")
+    if ! has_image "$runner_image"; then
+        build_runner=1
+        downloads+=("model runner image: 4.8 GB download, 8.5 GB on disk")
+    fi
     find_missing_weights
     ((${#missing_weights[@]} == 0)) || downloads+=("model weights: 85 MB")
 fi
 if ((web)) && ! { has_image openupscale-api:local && has_image openupscale-worker:local \
     && has_image openupscale-frontend:local; }; then
+    build_web=1
     downloads+=("web app images: about 1 GB download, 2 GB on disk")
+fi
+if ((rebuild)); then
+    build_runner=$runner build_web=$web
+    downloads+=("rebuild of the images: downloads what changed")
 fi
 
 if ((${#downloads[@]})); then
@@ -252,6 +323,7 @@ if ((${#downloads[@]})); then
     docker_root=$(docker info --format '{{.DockerRootDir}}' 2> /dev/null) || docker_root=""
     [[ ! -d $docker_root ]] || check_disk "Docker's storage" "$docker_root"
     check_disk "the model store" "$model_store"
+    ((problems == 0)) || die "fix the FAIL lines above, then run this again"
 else
     echo "Nothing to download."
 fi
@@ -268,27 +340,37 @@ fi
 
 # --- install -----------------------------------------------------------------------------------
 
+# Written first: the scripts below read the model store from it.
 if [[ -n $models_dir ]]; then
+    if [[ -f $ROOT/config.local ]]; then
+        config_before=$(mktemp)
+        cp -p -- "$ROOT/config.local" "$config_before"
+    fi
+    config_changed=1
     touch "$ROOT/config.local"
     sed -i '/^MODEL_STORE_DIR=/d' "$ROOT/config.local"
+    end_line "$ROOT/config.local"
     printf 'MODEL_STORE_DIR=%q\n' "$models_dir" >> "$ROOT/config.local"
 fi
-if ((web)); then
-    write_env
-    check_folders
-fi
+((! web)) || make_folders
 
 has_image "$IMAGE" || docker pull "$IMAGE"
-docker run --rm --gpus "device=${gpu:-${OPENUPSCALE_GPU:-0}}" -e NVIDIA_DRIVER_CAPABILITIES=all "$IMAGE" \
+docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=all "$IMAGE" \
     --list-devices || die "a container cannot use the GPU: check the NVIDIA Container Toolkit ($toolkit_url)"
 
 if ((runner)); then
     MODEL_STORE_DIR="$model_store" "$ROOT/scripts/fetch_models.sh" core
-    MODEL_STORE_DIR="$model_store" "$ROOT/scripts/build_runner.sh"
+    ((! build_runner)) || MODEL_STORE_DIR="$model_store" "$ROOT/scripts/build_runner.sh"
 fi
+((! build_web)) || (cd "$ROOT" && docker compose --env-file "$draft" build)
+
+# Everything worked: keep the settings.
 if ((web)); then
-    (cd "$ROOT" && docker compose build)
+    mv -- "$draft" "$ROOT/.env"
+    draft=""
 fi
+config_changed=0
+[[ -z $config_before ]] || rm -f -- "$config_before"
 
 echo
 echo "Ready."
