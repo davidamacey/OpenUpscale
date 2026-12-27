@@ -82,7 +82,7 @@ def spandrel_engine(name: str, options: EngineOptions, width: int, height: int) 
     # Full precision has to mean that: by default cuDNN shortens its inputs to 10 bits on these cards.
     torch.backends.cudnn.allow_tf32 = False
     weights = options.models / SPANDREL_WEIGHTS[name]
-    full = FULL_STAGES.get(name, {"torch": 0, "tensorrt": 0})
+    full = FULL_STAGES[name]
 
     def lowered(runtime: str) -> Any:
         return lower_precision(load_model(weights), full[runtime]).to("cuda")
@@ -104,7 +104,7 @@ def spandrel_engine(name: str, options: EngineOptions, width: int, height: int) 
     choices: list[tuple[str, Callable[[], Engine]]] = [
         ("torch", lambda: Torch(lowered("torch"), precision("torch"))),
     ]
-    if options.tensorrt:
+    if options.tensorrt and "tensorrt" in full:
         choices.insert(0, ("tensorrt", tensorrt))
     return Checked(choices, lambda: Torch(load_model(weights), "fp32"), options.check)
 

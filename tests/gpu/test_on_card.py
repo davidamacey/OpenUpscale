@@ -132,7 +132,7 @@ def test_an_engine_is_built_once_and_a_damaged_one_again(tmp_path: Path) -> None
 
     def engine() -> tuple[Path, int]:
         report = run(Job(source, tmp_path / "out.mkv", "anime", width=640, height=480), options)
-        assert report["route"]["model"] == "tensorrt-fp16", report["model_fell_back"]
+        assert report["route"]["model"] == "tensorrt-fp16-first2in32", report["model_fell_back"]
         assert report["check"]["passed"]
         (built,) = options.engines.glob("*/*.plan")
         return built, built.stat().st_mtime_ns
@@ -165,7 +165,7 @@ def test_the_models_also_run_without_tensorrt(tmp_path: Path) -> None:
         Job(clip(tmp_path / "in.mkv"), tmp_path / "out.mkv", "anime", width=640, height=480),
         EngineOptions(Path("/models"), tmp_path / "file" / "none", tensorrt=False),
     )
-    assert report["route"]["model"] == "torch-fp16"
+    assert report["route"]["model"] == "torch-fp16-first2in32"
 
 
 @pytest.mark.parametrize("name", ["anime", "x2plus"])
