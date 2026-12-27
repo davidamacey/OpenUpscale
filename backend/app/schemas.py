@@ -174,6 +174,13 @@ class Output(BaseModel):
     grade: Grade | None = None
 
 
+class Original(BaseModel):
+    """The excerpt before any upscaling, to compare with. Not an entry: it has no label and no score."""
+
+    status: Literal["queued", "done", "failed"]
+    video_url: str | None = None
+
+
 class Clip(BaseModel):
     id: UUID
     source: str
@@ -182,6 +189,7 @@ class Clip(BaseModel):
     frame_rate: float = Field(
         description="frames per second of the review copies; 0 until the clip has been cut"
     )
+    original: Original
     outputs: list[Output]
 
 

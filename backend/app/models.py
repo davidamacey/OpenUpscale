@@ -81,7 +81,16 @@ class Round(Public, Timed, Leased, Base):
 
 class Clip(Public, Base):
     __tablename__ = "clips"
-    __table_args__ = (UniqueConstraint("round_id", "position"),)
+    __table_args__ = (
+        UniqueConstraint("round_id", "position"),
+        # The worker's sweep looks for originals still to be made.
+        Index(
+            "ix_clips_original_queued",
+            "round_id",
+            postgresql_where=text("original_status = 'queued'"),
+            sqlite_where=text("original_status = 'queued'"),
+        ),
+    )
 
     round_id: Mapped[int] = mapped_column(BigKey, ForeignKey("rounds.id"))
     position: Mapped[int]
@@ -91,6 +100,10 @@ class Clip(Public, Base):
     seconds: Mapped[int]
     # Of the review copies; 0 until the excerpt is cut.
     frame_rate: Mapped[float] = mapped_column(default=0.0)
+    # The unscaled excerpt shown beside the outputs: queued, done or failed.
+    original_status: Mapped[str] = mapped_column(
+        String(16), default="queued", server_default="queued"
+    )
     outputs: Mapped[list[Output]] = relationship(
         order_by="Output.label", cascade="all, delete-orphan"
     )

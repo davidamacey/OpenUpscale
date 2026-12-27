@@ -39,14 +39,19 @@ def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> Non
         found_rounds = rounds.requeue_stale(session, stale_before)
         found_grades = grades.requeue_stale(session, stale_before)
         state.fail_stale_task(session, "smoke", stale_before, INTERRUPTED)
+    found_originals = []
     smoke = False
     if dispatcher.is_empty(GPU_QUEUE):
         # Whatever is still marked as queued was never sent, or its message was lost.
         with context.sessions() as session:
+            found_originals = rounds.waiting_originals(session)
             found_rounds = rounds.waiting_ids(session)
             found_jobs = jobs.queued_ids(session)
             found_grades = grades.waiting_ids(session)
             smoke = _is_queued(session, "smoke")
+    # First: quick, and somebody may be judging.
+    for round_id in found_originals:
+        dispatcher.make_originals(round_id)
     for round_id in found_rounds:
         dispatcher.render_round(round_id)
     for job_id in found_jobs:

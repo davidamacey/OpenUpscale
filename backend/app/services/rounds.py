@@ -28,6 +28,11 @@ def review_path(settings: Settings, round_id: UUID, output_id: UUID) -> Path:
     return settings.work_dir / "rounds" / str(round_id) / f"{output_id}.mp4"
 
 
+def original_path(settings: Settings, round_id: UUID, clip_id: UUID) -> Path:
+    """The browser's MP4 of the unscaled excerpt."""
+    return settings.work_dir / "rounds" / str(round_id) / f"{clip_id}.mp4"
+
+
 def create(
     session: Session, settings: Settings, dispatcher: Dispatcher, request: schemas.RoundRequest
 ) -> schemas.Round:
@@ -149,6 +154,40 @@ def video_file(session: Session, settings: Settings, output_id: UUID) -> Path:
     raise NotFound("no video for this output")
 
 
+def original_file(session: Session, settings: Settings, clip_id: UUID) -> Path:
+    row = repo.clip_for_original(session, clip_id)
+    if row:
+        round_id, round_status, original_status = row
+        path = original_path(settings, round_id, clip_id)
+        if round_status in repo.JUDGED and original_status == "done" and path.is_file():
+            return path
+    raise NotFound("no original for this clip")
+
+
+def retry_originals(session: Session, dispatcher: Dispatcher, round_id: UUID) -> schemas.Round:
+    """Make the originals that failed again. The sweep sends them later if the queue is away now."""
+    round_ = repo.get(session, round_id)
+    if round_ is None:
+        raise NotFound("no such round")
+    failed = [clip for clip in round_.clips if clip.original_status == "failed"]
+    if round_.status in repo.JUDGED and failed:
+        for clip in failed:
+            clip.original_status = "queued"
+        session.commit()
+        dispatcher.make_originals(round_.public_id)
+    return _shown(session, round_)
+
+
+def _original(round_: Round, clip: Clip) -> schemas.Original:
+    if round_.status not in repo.JUDGED:
+        return schemas.Original(status="queued")
+    done = clip.original_status == "done"
+    return schemas.Original(
+        status=clip.original_status,
+        video_url=f"/api/clips/{clip.public_id}/original" if done else None,
+    )
+
+
 def _shown_status(round_: Round) -> str:
     """One status for every output: which finished or failed first would hint at the engine."""
     if round_.status in ("ready", "scored"):
@@ -181,6 +220,7 @@ def to_wire(round_: Round, grades: dict[int, OutputGrade] | None = None) -> sche
             start_s=clip.start_s,
             seconds=clip.seconds,
             frame_rate=clip.frame_rate,
+            original=_original(round_, clip),
             outputs=[
                 schemas.Output(
                     id=output.public_id,

@@ -29,8 +29,9 @@ SELECT gen_random_uuid(), 'r', 'film', n % 2 = 0, 480, 'auto',
        CASE WHEN n % 500 = 0 THEN 'rendering' ELSE 'scored' END,
        CASE WHEN n % 500 = 1 THEN 'queued' WHEN n % 500 = 2 THEN 'running' ELSE 'done' END
 FROM generate_series(1, 2000) n;
-INSERT INTO clips (public_id, round_id, position, root, path, start_s, seconds, frame_rate)
-SELECT gen_random_uuid(), r.id, p, 'tv', 'Show/' || r.id || '.mkv', 0, 10, 25
+INSERT INTO clips (public_id, round_id, position, root, path, start_s, seconds, frame_rate, original_status)
+SELECT gen_random_uuid(), r.id, p, 'tv', 'Show/' || r.id || '.mkv', 0, 10, 25,
+       CASE WHEN r.id % 500 = 3 THEN 'queued' ELSE 'done' END
 FROM rounds r, generate_series(0, 7) p;
 INSERT INTO outputs (public_id, clip_id, label, engine, status, rank, severe)
 SELECT gen_random_uuid(), c.id, chr(65 + e), 'e' || e, 'done', e + 1, false
@@ -80,6 +81,9 @@ def calls(session: Session) -> dict[Callable, tuple]:
         rounds.claim: (stranger, now),
         rounds.renew: (-1, now),
         rounds.output_for_video: (output.public_id,),
+        rounds.clip_for_original: (rounds.get(session, round_.public_id).clips[0].public_id,),
+        rounds.waiting_originals: (),
+        rounds.set_original: (-1, "done"),
         rounds.claim_output: (-1,),
         rounds.set_frame_rate: (-1, 25.0),
         rounds.close_output: (-1, "done"),

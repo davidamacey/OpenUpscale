@@ -1,43 +1,61 @@
 <!--
   Every output of one clip, played from one transport. The videos stay mounted when the layout or the
-  shown output changes, so nothing restarts. Outputs are known here by label only.
+  shown output changes, so nothing restarts. Outputs are known here by label only. The original is beside
+  them to compare with; it is no output and is not scored.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import Icon from '../ui/Icon.svelte';
   import VideoPane from './VideoPane.svelte';
   import ViewerControls from './ViewerControls.svelte';
+  import { rangeFill } from '#lib/actions/rangeFill.js';
   import { dialogOpen } from '#lib/dialogs.js';
   import { DEFAULT_FPS } from '#lib/viewer/frames.js';
   import { commandFor, type Command } from '#lib/viewer/keys.js';
   import { Transport } from '#lib/viewer/transport.js';
   import { FIT, panBy, zoomAt, zoomTransform } from '#lib/viewer/zoom.js';
-  import type { Output } from '#lib/api/types.js';
+  import type { Clip } from '#lib/api/types.js';
 
   let {
-    outputs,
-    frameRate,
+    clip,
     broken = $bindable(),
   }: {
-    outputs: Output[];
-    frameRate: number;
-    /** By output ID: the video could not be played. */
+    clip: Clip;
+    /** By output ID, and by clip ID for the original: the video could not be played. */
     broken: Record<string, boolean>;
   } = $props();
 
+  type Layout = 'one' | 'side' | 'wipe';
+  const LAYOUTS = [
+    ['one', 'One at a time', 'square'],
+    ['side', 'Side by side', 'columns-2'],
+    ['wipe', 'Wipe', 'square-split-horizontal'],
+  ] as const;
+
+  const outputs = $derived(clip.outputs);
+  const original = $derived(clip.original.video_url);
   const videos: Record<string, HTMLVideoElement> = {};
   let ratio = $state(16 / 9);
   let shown = $state(0);
-  let sideBySide = $state(false);
+  let layout = $state<Layout>('one');
+  /** With one at a time: the original instead of the output. */
+  let onOriginal = $state(false);
+  /** Where a wipe changes from the original, on the left, to the output. */
+  let split = $state(0.5);
+  let truePixels = $state(false);
   let zoom = $state(FIT);
   let now = $state({ time: 0, duration: 0, playing: false });
   let loop = $state(true);
   let muted = $state(false);
 
+  // The original last: the first one is heard and sets the time.
   const playable = () =>
-    outputs.filter((o) => videos[o.id] && !broken[o.id]).map((o) => videos[o.id]);
+    [...outputs.map((o) => o.id), clip.id]
+      .filter((id) => videos[id] && !broken[id])
+      .map((id) => videos[id]);
   const transport = new Transport(playable);
-  const fps = $derived(frameRate || DEFAULT_FPS);
+  const alone = $derived(layout === 'one' && onOriginal && !!original);
+  const fps = $derived(clip.frame_rate || DEFAULT_FPS);
 
   function refresh() {
     transport.fps = fps;
@@ -55,8 +73,7 @@
     return () => cancelAnimationFrame(frame);
   });
 
-  function loaded(size: number | null) {
-    if (size) ratio = size;
+  function loaded() {
     // One that was loaded again joins the others where they are.
     if (!transport.playing && transport.time) transport.seek(transport.time);
   }
@@ -83,10 +100,17 @@
         loop = !loop;
         break;
       case 'layout':
-        sideBySide = !sideBySide;
+        layout = layout === command.layout ? 'one' : command.layout;
+        break;
+      case 'original':
+        if (original) onOriginal = !onOriginal;
+        break;
+      case 'true-pixels':
+        truePixels = !truePixels;
         break;
       case 'show':
         shown = command.index;
+        onOriginal = false;
         break;
       case 'step':
         transport.step(command.frames);
@@ -101,6 +125,14 @@
         zoom = FIT;
     }
     refresh();
+  }
+
+  function wipe(e: PointerEvent) {
+    const handle = e.currentTarget as HTMLElement;
+    if (e.type === 'pointerdown') handle.setPointerCapture(e.pointerId);
+    if (!handle.hasPointerCapture(e.pointerId)) return;
+    const box = handle.parentElement!.getBoundingClientRect();
+    split = Math.min(Math.max((e.clientX - box.left) / box.width, 0), 1);
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -130,53 +162,132 @@
       {#each outputs as output, i (output.id)}
         <button
           type="button"
-          class="btn-sm {i === shown ? 'btn-primary' : ''}"
-          aria-pressed={i === shown}
+          class="btn-sm {i === shown && !alone ? 'btn-primary' : ''}"
+          aria-pressed={i === shown && !alone}
           onclick={() => run({ do: 'show', index: i })}
         >
           <kbd>{i + 1}</kbd>
           {output.label}
         </button>
       {/each}
+      {#if original}
+        <button
+          type="button"
+          class="btn-sm {alone ? 'btn-primary' : ''}"
+          aria-pressed={alone}
+          disabled={layout !== 'one'}
+          onclick={() => run({ do: 'original' })}
+        >
+          <kbd>o</kbd>
+          Original
+        </button>
+      {/if}
     </div>
-    <button
-      type="button"
-      class="btn-sm ml-auto"
-      aria-pressed={sideBySide}
-      onclick={() => run({ do: 'layout' })}
-    >
-      <Icon name="columns-2" size={14} />
-      {sideBySide ? 'One at a time' : 'Side by side'}
-    </button>
+    {#if original}
+      <label class="flex items-center gap-2 text-body">
+        <input type="checkbox" bind:checked={truePixels} />
+        Original in its own size
+      </label>
+    {/if}
+    <div role="group" aria-label="Layout" class="ml-auto flex flex-wrap gap-1">
+      {#each LAYOUTS as [name, label, icon] (name)}
+        {#if name !== 'wipe' || original}
+          <button
+            type="button"
+            class="btn-sm {layout === name ? 'btn-primary' : ''}"
+            aria-pressed={layout === name}
+            onclick={() => (layout = name)}
+          >
+            <Icon name={icon} size={14} />
+            {label}
+          </button>
+        {/if}
+      {/each}
+    </div>
   </div>
 
   <!-- One grid cell for all in flip mode, so switching is only a change of opacity. -->
   <div
-    class="mx-auto grid gap-2 {sideBySide
-      ? outputs.length > 2
+    class="mx-auto grid gap-2 {layout === 'side'
+      ? outputs.length + (original ? 1 : 0) > 2
         ? 'lg:grid-cols-2 2xl:grid-cols-3'
         : 'lg:grid-cols-2'
       : ''}"
-    style:max-width={sideBySide ? undefined : `calc(70dvh * ${ratio})`}
+    style:max-width={layout === 'side' ? undefined : `calc(70dvh * ${ratio})`}
   >
+    {#if original}
+      <VideoPane
+        label="Original"
+        url={original}
+        {ratio}
+        stacked={layout !== 'side'}
+        active={layout === 'wipe' || alone}
+        clip={layout === 'wipe' ? { from: 0, to: split } : undefined}
+        {truePixels}
+        showSize
+        transform={zoomTransform(zoom)}
+        zoomed={zoom.scale > 1}
+        failed={broken[clip.id] ?? false}
+        onvideo={(video) => (videos[clip.id] = video)}
+        onloaded={loaded}
+        onerror={() => (broken[clip.id] = true)}
+        onretry={() => (broken[clip.id] = false)}
+        onzoom={(factor, x, y) => (zoom = zoomAt(zoom, factor, x, y))}
+        onpan={(dx, dy) => (zoom = panBy(zoom, dx, dy))}
+      />
+    {/if}
     {#each outputs as output, i (output.id)}
       <VideoPane
-        {output}
+        label={output.label}
+        url={output.video_url}
         {ratio}
-        stacked={!sideBySide}
-        active={i === shown}
+        stacked={layout !== 'side'}
+        active={i === shown && !alone}
+        clip={layout === 'wipe' ? { from: split, to: 1 } : undefined}
         transform={zoomTransform(zoom)}
         zoomed={zoom.scale > 1}
         failed={broken[output.id] ?? false}
         onvideo={(video) => (videos[output.id] = video)}
-        onloaded={loaded}
+        onloaded={(shape) => {
+          if (shape) ratio = shape;
+          loaded();
+        }}
         onerror={() => (broken[output.id] = true)}
         onretry={() => (broken[output.id] = false)}
         onzoom={(factor, x, y) => (zoom = zoomAt(zoom, factor, x, y))}
         onpan={(dx, dy) => (zoom = panBy(zoom, dx, dy))}
       />
     {/each}
+    {#if layout === 'wipe'}
+      <div class="pointer-events-none relative z-10 col-start-1 row-start-1">
+        <div
+          role="presentation"
+          class="pointer-events-auto absolute inset-y-0 flex w-8 -translate-x-1/2 cursor-ew-resize touch-none justify-center"
+          style:left="{split * 100}%"
+          onpointerdown={wipe}
+          onpointermove={wipe}
+        >
+          <span class="h-full w-0.5 bg-accent"></span>
+        </div>
+      </div>
+    {/if}
   </div>
+  {#if layout === 'wipe'}
+    <label class="flex items-center gap-3 text-body text-fg-2">
+      Original
+      <input
+        type="range"
+        class="range"
+        aria-label="Wipe position"
+        min="0"
+        max="1"
+        step="0.01"
+        bind:value={split}
+        {@attach rangeFill(split)}
+      />
+      {outputs[shown].label}
+    </label>
+  {/if}
 
   <ViewerControls
     {...now}

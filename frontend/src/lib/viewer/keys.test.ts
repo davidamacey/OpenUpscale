@@ -12,7 +12,10 @@ describe('keys', () => {
   it.each([
     [' ', { do: 'toggle' }],
     ['l', { do: 'loop' }],
-    ['s', { do: 'layout' }],
+    ['s', { do: 'layout', layout: 'side' }],
+    ['w', { do: 'layout', layout: 'wipe' }],
+    ['o', { do: 'original' }],
+    ['t', { do: 'true-pixels' }],
     ['0', { do: 'fit' }],
     [',', { do: 'step', frames: -1 }],
     ['.', { do: 'step', frames: 1 }],

@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models import Clip, Output, Round
 
+# Rounds with videos to look at.
+JUDGED = ("ready", "scored")
 _TREE = selectinload(Round.clips).selectinload(Clip.outputs)
 
 
@@ -116,6 +118,28 @@ def output_for_video(session: Session, public_id: UUID) -> tuple | None:
         .where(Output.public_id == public_id)
     ).first()
     return tuple(row) if row else None
+
+
+def clip_for_original(session: Session, public_id: UUID) -> tuple | None:
+    """(round public id, round status, original's status). Index: uq_clips_public_id."""
+    row = session.execute(
+        select(Round.public_id, Round.status, Clip.original_status)
+        .join(Clip, Clip.round_id == Round.id)
+        .where(Clip.public_id == public_id)
+    ).first()
+    return tuple(row) if row else None
+
+
+def waiting_originals(session: Session) -> list[UUID]:
+    """Rounds to judge with an original still to be made. Index: ix_clips_original_queued."""
+    waiting = select(Clip.round_id).where(Clip.original_status == "queued")
+    query = select(Round.public_id).where(Round.id.in_(waiting), Round.status.in_(JUDGED))
+    return list(session.scalars(query.order_by(Round.id.desc())))
+
+
+def set_original(session: Session, clip_id: int, status: str) -> None:
+    """Index: pk_clips."""
+    session.execute(update(Clip).where(Clip.id == clip_id).values(original_status=status))
 
 
 def claim_output(session: Session, output_id: int) -> bool:

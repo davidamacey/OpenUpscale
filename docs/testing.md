@@ -9,6 +9,14 @@
    create the round.
 3. When it is ready, watch and rank A, B, C and so on. Names show after you save.
 
+**Original** is the excerpt before upscaling, in step with the versions: press `o` for it alone, `s` for side by
+side, `w` to wipe between it and a version. It is not ranked. Use it to see which defects were already in the source.
+It fills the same space as the versions, which the browser does with a plain resize; `t` shows it in its own size
+instead, pixel for pixel. It is the source's own pixels (H.264, CRF 8, colours written as BT.709 like the versions)
+with only the motion repair every engine gets first: interlaced sources are deinterlaced to one frame per field,
+telecined film goes back to its film frames, progressive video is untouched. A round rendered before 2026-12-27 gets
+its originals by itself, cut again from the source, once the worker has nothing queued.
+
 A 10 s clip with six engines at 1080p took about six minutes on an A6000 with the server heavily loaded
 (2026-12-26). `anime` is for animation. SeedVR2 weights are stored but have no runner yet.
 

@@ -13,6 +13,7 @@ from app.api.deps import Config, Db, Queue
 from app.services import agreement, results, rounds
 
 router = APIRouter(tags=["judge"])
+VIDEO = {200: {"content": {"video/mp4": {}}}, 206: {"content": {"video/mp4": {}}}}
 Limit = Annotated[int, Query(ge=1, le=25)]
 
 
@@ -45,11 +46,18 @@ def put_scores(round_id: UUID, scores: schemas.Scores, db: Db) -> schemas.Round:
     return rounds.score(db, round_id, scores)
 
 
-@router.get(
-    "/outputs/{output_id}/video",
-    response_class=FileResponse,
-    responses={200: {"content": {"video/mp4": {}}}, 206: {"content": {"video/mp4": {}}}},
-)
+@router.post("/rounds/{round_id}/originals")
+def retry_originals(round_id: UUID, db: Db, queue: Queue) -> schemas.Round:
+    return rounds.retry_originals(db, queue, round_id)
+
+
+@router.get("/clips/{clip_id}/original", response_class=FileResponse, responses=VIDEO)
+def original_video(clip_id: UUID, db: Db, settings: Config) -> FileResponse:
+    path = rounds.original_file(db, settings, clip_id)
+    return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "private"})
+
+
+@router.get("/outputs/{output_id}/video", response_class=FileResponse, responses=VIDEO)
 def output_video(output_id: UUID, db: Db, settings: Config) -> FileResponse:
     path = rounds.video_file(db, settings, output_id)
     return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "private"})

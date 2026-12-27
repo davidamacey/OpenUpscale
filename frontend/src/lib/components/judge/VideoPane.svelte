@@ -1,15 +1,18 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { Output } from '#lib/api/types.js';
 
   let {
-    output,
+    label,
+    url,
     ratio,
     stacked,
     active,
     transform,
     zoomed,
     failed,
+    clip,
+    truePixels = false,
+    showSize = false,
     onvideo,
     onloaded,
     onerror,
@@ -17,13 +20,19 @@
     onzoom,
     onpan,
   }: {
-    output: Output;
+    label: string;
+    url: string | null;
     ratio: number;
     stacked: boolean;
     active: boolean;
     transform: string;
     zoomed: boolean;
     failed: boolean;
+    /** The part of the pane, as fractions of its width, that a wipe leaves to this one. */
+    clip?: { from: number; to: number };
+    /** One pixel of the video on one of the screen, instead of filling the pane. */
+    truePixels?: boolean;
+    showSize?: boolean;
     onvideo: (video: HTMLVideoElement) => void;
     /** With the picture's width over its height, when it has a picture. */
     onloaded: (ratio: number | null) => void;
@@ -32,6 +41,12 @@
     onzoom: (factor: number, x: number, y: number) => void;
     onpan: (dx: number, dy: number) => void;
   } = $props();
+
+  let size = $state<{ width: number; height: number } | null>(null);
+  let screenScale = $state(1);
+  const own = $derived(truePixels && size ? size : null);
+  // On the right, a wipe would hide it on the left.
+  const labelled = $derived(clip && clip.from > 0 ? 'right-2' : 'left-2');
 
   let last: { x: number; y: number } | null = null;
 
@@ -65,11 +80,14 @@
   }
 </script>
 
+<svelte:window bind:devicePixelRatio={screenScale} />
+
 <figure
   class="m-0 min-w-0 {stacked ? 'col-start-1 row-start-1' : ''} {stacked && !active
     ? 'pointer-events-none opacity-0'
     : ''}"
   aria-hidden={stacked && !active}
+  style:clip-path={clip ? `inset(0 ${(1 - clip.to) * 100}% 0 ${clip.from * 100}%)` : undefined}
 >
   <div
     {@attach gestures}
@@ -89,23 +107,30 @@
     onpointerup={() => (last = null)}
     onpointercancel={() => (last = null)}
   >
-    {#if output.video_url && !failed}
-      <!-- Starts muted; the transport unmutes the first one. -->
-      <video
-        {@attach register}
-        src={output.video_url}
-        preload="auto"
-        muted
-        playsinline
-        disablepictureinpicture
-        class="pointer-events-none absolute inset-0 size-full origin-top-left object-contain"
+    {#if url && !failed}
+      <div
+        class="pointer-events-none absolute inset-0 flex origin-top-left items-center justify-center"
         style:transform
-        onloadedmetadata={(e) => {
-          const { videoWidth, videoHeight } = e.currentTarget;
-          onloaded(videoWidth && videoHeight ? videoWidth / videoHeight : null);
-        }}
-        {onerror}
-      ></video>
+      >
+        <!-- Starts muted; the transport unmutes the first one. -->
+        <video
+          {@attach register}
+          src={url}
+          preload="auto"
+          muted
+          playsinline
+          disablepictureinpicture
+          class={own ? 'max-w-none shrink-0' : 'size-full object-contain'}
+          style:width={own ? `${own.width / screenScale}px` : undefined}
+          style:height={own ? `${own.height / screenScale}px` : undefined}
+          onloadedmetadata={(e) => {
+            const { videoWidth: width, videoHeight: height } = e.currentTarget;
+            size = width && height ? { width, height } : null;
+            onloaded(size && width / height);
+          }}
+          {onerror}
+        ></video>
+      </div>
     {:else}
       <div
         class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-body text-fg-2"
@@ -118,11 +143,13 @@
             onpointerdown={(e) => e.stopPropagation()}
             onclick={onretry}
           >
-            Load {output.label} again
+            Load {label} again
           </button>
         {/if}
       </div>
     {/if}
-    <span class="chip absolute top-2 left-2 bg-surface-3">{output.label}</span>
+    <span class="chip absolute top-2 {labelled} bg-surface-3">
+      {label}{showSize && size ? ` ${size.width} x ${size.height}` : ''}
+    </span>
   </div>
 </figure>

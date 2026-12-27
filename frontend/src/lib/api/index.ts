@@ -25,6 +25,7 @@ export const api = {
   rounds: (cursor: string | null) => get<T.Page<T.RoundSummary>>('/rounds', { cursor, limit: 25 }),
   round: (roundId: string) => get<T.Round>(`/rounds/${id(roundId)}`),
   cancelRound: (roundId: string) => post<T.Round>(`/rounds/${id(roundId)}/cancel`),
+  retryOriginals: (roundId: string) => post<T.Round>(`/rounds/${id(roundId)}/originals`),
   saveScores: (roundId: string, body: T.Scores) =>
     put<T.Round>(`/rounds/${id(roundId)}/scores`, body),
   results: () => get<T.Result[]>('/results'),

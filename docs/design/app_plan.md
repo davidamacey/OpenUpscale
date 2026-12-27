@@ -69,6 +69,8 @@ Compose services, the mounts above, Settings, Models and Videos pages. The later
 
 - Pick clips and engines, queue the renders, judge when ready.
 - Same excerpt per engine, in sync: flip in place, side by side, zoom, pause, frame step. Audio from the source.
+- The original excerpt beside them, unscored (2026-12-27): made by the worker with only the motion repair, kept with
+  the review copies, and made again from the source for rounds that lack it (`backend/app/worker/originals.py`).
 - Names and timings stay on the server until the scores for the round are saved, then are revealed.
 - Review copies the browser can play (H.264 MP4) at high quality; keep the lossless outputs for checking.
 - Results per kind of source, with the roadmap's acceptance rule applied (six of eight held-out clips, no severe

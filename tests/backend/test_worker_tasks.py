@@ -54,6 +54,7 @@ def received(app, queue: str, wait_s: float = WAIT_S) -> list[tuple]:
 WORK = {
     "render_round": (GPU_QUEUE, "render", "render_round"),
     "grade_round": (GPU_QUEUE, "grade", "grade_round"),
+    "make_originals": (GPU_QUEUE, "originals", "make_originals"),
     "upscale_job": (GPU_QUEUE, "upscale", "run_job"),
     "smoke": (GPU_QUEUE, "maintenance", "smoke"),
     "download": (DOWNLOAD_QUEUE, "maintenance", "download"),
@@ -65,7 +66,7 @@ def test_a_task_reaches_its_queue_and_runs_its_own_work(tasks, context, monkeypa
     queue, module, function = WORK[name]
     ran = []
     monkeypatch.setattr(getattr(tasks, module), function, lambda *args: ran.append(args))
-    ids = [uuid4()] if name.endswith(("round", "job")) else []
+    ids = [uuid4()] if name.endswith(("round", "originals", "job")) else []
     getattr(CeleryDispatcher(tasks.app), name)(*ids)
     ((task, *arguments),) = received(tasks.app, queue)
     assert arguments == [str(i) for i in ids]

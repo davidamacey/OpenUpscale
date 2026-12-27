@@ -113,6 +113,7 @@ export const readyRound = (changed: Partial<Round> = {}): Round => ({
       start_s: 30,
       seconds: 20,
       frame_rate: 25,
+      original: { status: 'done', video_url: '/api/clips/c1/original' },
       outputs: [output('out-a', 'A'), output('out-b', 'B')],
     },
   ],

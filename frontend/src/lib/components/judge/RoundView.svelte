@@ -14,7 +14,7 @@
   import { ApiError, errorText } from '#lib/api/client.js';
   import { SOURCE_KINDS } from '#lib/api/options.js';
   import { formatTime } from '#lib/format.js';
-  import { gradeNote, isPending } from '#lib/grade.js';
+  import { gradeNote, isPending, progress } from '#lib/grade.js';
   import { poll } from '#lib/poll.js';
   import { dropDraft, loadDraft, saveDraft, toScores, unranked, type Draft } from '#lib/scoring.js';
   import { toast } from '#lib/stores/toast.svelte.js';
@@ -41,16 +41,27 @@
     ) ?? []
   );
 
+  async function retryOriginals() {
+    try {
+      round = await api.retryOriginals(id);
+      watch();
+    } catch (err) {
+      toast.error(errorText(err));
+    }
+  }
+
   function watch() {
     stop();
     // Only a round being rendered or graded changes by itself; stopping there leaves a playing viewer alone.
     stop = poll(async () => {
       try {
         const next = await api.round(id);
-        if (next.status === 'ready') draft = loadDraft(localStorage, next);
+        if (next.status === 'ready' && round?.status !== 'ready') {
+          draft = loadDraft(localStorage, next);
+        }
         if (next.status === 'scored') dropDraft(localStorage, id);
-        // While a grade is worked out nothing else changes: the viewer is not handed a new round each time.
-        if (next.status !== round?.status || next.grade_status !== round.grade_status) round = next;
+        // Otherwise nothing changed: the viewer is not handed a new round each time.
+        if (!round || progress(next) !== progress(round)) round = next;
         error = '';
         return isPending(next);
       } catch (err) {
@@ -133,8 +144,22 @@
         {clip.source}, from {formatTime(clip.start_s)} for {clip.seconds} s
       </p>
       {#key clip.id}
-        <BlindViewer outputs={clip.outputs} frameRate={clip.frame_rate} bind:broken />
+        <BlindViewer {clip} bind:broken />
       {/key}
+      {#if clip.original.status === 'queued'}
+        <p class="text-body text-fg-2" role="status">
+          The original is being made. It appears in the viewer by itself.
+        </p>
+      {:else if clip.original.status === 'failed'}
+        <div class="flex flex-wrap items-center gap-3">
+          <p class="text-body text-fg-2" role="status">
+            The original could not be made, so there is nothing to compare with.
+          </p>
+          <button type="button" class="btn-sm" onclick={retryOriginals}>
+            Make the original again
+          </button>
+        </div>
+      {/if}
       <ScoreSheet
         {clip}
         bind:draft
