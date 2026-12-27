@@ -28,7 +28,6 @@ from job import EngineOptions, Job, Source
 from measure import Progress, Stopwatch
 from on_cpu import OnCpu
 from overlap import run_overlapped
-
 from weights import OWN, SEEDVR_WEIGHTS
 
 if TYPE_CHECKING:
