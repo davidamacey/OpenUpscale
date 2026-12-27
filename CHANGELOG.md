@@ -11,6 +11,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Web app: media browser, blind model judging, upscale queue; status address and network for OpenSuite.
 - Gallery view of videos with a grid or list switch: pictures and titles from Plex (optional), a file beside the
   video, or a still frame.
+- AI grade of every version in a blind round, measured against a plain resize. It is hidden until the scores are
+  saved, never decides a winner and is marked experimental until it is shown to agree with the owner. `AI_GRADE`
+  turns it off; `AI_GRADE_FACES` adds a face check (off by default).
 - Model runner for SPAN, Real-ESRGAN and NVIDIA VSR, a checksummed model manifest and an image build script.
 - Fixed: rotated video, MP4 subtitles, DVD LPCM audio, SD to HD colour, and short output being published.
 - Fixed: a failed or interrupted run no longer publishes a cut-off file; `gpu_smoke.sh` can now pass.
