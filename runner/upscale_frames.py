@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Protocol
 
 import av
 import numpy as np
+from av.video.reformatter import VideoReformatter
 from measure import WARM_UP, Stopwatch
 
 if TYPE_CHECKING:
@@ -181,6 +182,8 @@ def upscale(job: Job) -> dict:
     watch = Stopwatch()
     count = 0
     engine: Engine | None = None
+    # One converter each way for the whole run: frame.reformat() sets up a new one, with threads, per frame.
+    to_rgb, to_yuv = VideoReformatter(), VideoReformatter()
     with av.open(str(job.source)) as reader, av.open(str(job.target), "w") as writer:
         video = reader.streams.video[0]
         rate = video.average_rate or Fraction(30000, 1001)
@@ -192,7 +195,7 @@ def upscale(job: Job) -> dict:
         stream.codec_context.colorspace = 1 if job.matrix == "bt709" else 6
         for frame, pts in in_order(reader.decode(video)):
             watch.lap("decode")
-            rgb = frame.reformat(format="rgb24", src_colorspace=colorspace).to_ndarray()
+            rgb = to_rgb.reformat(frame, format="rgb24", src_colorspace=colorspace).to_ndarray()
             watch.lap("colour_in")
             if engine is None:
                 engine = make_engine(job, frame.width, frame.height)
@@ -202,9 +205,8 @@ def upscale(job: Job) -> dict:
             watch.lap("check")
             if count == 0:
                 stream.codec_context.height, stream.codec_context.width = result.shape[:2]
-            output = av.VideoFrame.from_ndarray(result, format="rgb24").reformat(
-                format="yuv420p", dst_colorspace=colorspace
-            )
+            picture = av.VideoFrame.from_numpy_buffer(result, format="rgb24")
+            output = to_yuv.reformat(picture, format="yuv420p", dst_colorspace=colorspace)
             output.pts, output.time_base = pts, frame.time_base
             watch.lap("colour_out")
             writer.mux(stream.encode(output))
