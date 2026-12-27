@@ -12,7 +12,7 @@ from app.models import Job, Round, utcnow
 from app.repositories import jobs, state
 from app.repositories import rounds as rounds_repo
 from app.services.dispatch import GPU_QUEUE, CeleryDispatcher
-from app.worker import grade, maintenance, process, recover, render, upscale
+from app.worker import excerpts, grade, maintenance, process, recover, render, upscale
 from app.worker.celery_app import make_celery
 from sqlalchemy import select, update
 from test_worker_jobs import published, submit
@@ -104,9 +104,9 @@ def test_a_round_survives_an_outage_while_an_engine_runs(shaky, monkeypatch):
     def engine(*_):
         asked.append(1)
         shaky.sessions.for_seconds(1.5)
-        raise render.RenderError("boom")
+        raise excerpts.RenderError("boom")
 
-    monkeypatch.setattr(render, "render_engine", engine)
+    monkeypatch.setattr(excerpts, "render_engine", engine)
     render.render_round(shaky, round_id)
     assert len(asked) == 2
     assert round_of(shaky, round_id).status == "failed"
@@ -128,7 +128,7 @@ def test_a_background_action_survives_an_outage(client, shaky, monkeypatch):
 
 def test_a_defect_fails_the_round_once_instead_of_for_ever(context, monkeypatch):
     round_id = stored_round(context, "progressive", ["lanczos", "lanczos"])
-    monkeypatch.setattr(render, "render_engine", lambda *_: [].pop())
+    monkeypatch.setattr(excerpts, "render_engine", lambda *_: [].pop())
     with pytest.raises(IndexError):
         render.render_round(context, round_id)
     assert round_of(context, round_id).status == "failed"
