@@ -92,6 +92,7 @@ def test_the_script_is_told_every_setting_and_an_mp4_is_published(client, fake, 
     assert given == {
         "--height": "1080", "--motion": "auto", "--model": "lanczos", "--codec": "h264",
         "--quality": "best", "--bits": "8", "--container": "mp4", "--audio": "aac",
+        "--aspect": "source",
     }  # fmt: skip
     done = client.get(f"/api/jobs/{job['id']}").json()
     assert (done["status"], done["output"]) == ("done", "tv/Show/one.1080p.lanczos.mp4")

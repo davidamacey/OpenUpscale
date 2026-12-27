@@ -38,6 +38,7 @@
   <div class="flex flex-wrap gap-1">
     <span class="chip">{engine}</span>
     <span class="chip">{output.height}p</span>
+    {#if output.aspect !== 'source'}<span class="chip">{output.aspect}</span>{/if}
     <span class="chip">{labelOf(options.codecs, written.codec)}</span>
     <span class="chip">{labelOf(options.qualities, written.quality)}</span>
   </div>

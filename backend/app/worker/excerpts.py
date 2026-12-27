@@ -167,6 +167,7 @@ def render_engine(
     height: int,
     folder: Path,
     written: schemas.OutputSettings | None = None,
+    aspect: str = "source",
 ) -> Made:
     """openupscale.sh upscale on the excerpt, in the script's own format or in a job's."""
     master = folder / f"{excerpt.file.stem}.{height}p.{written.container if written else 'mkv'}"
@@ -177,6 +178,7 @@ def render_engine(
         [
             str(context.settings.openupscale), "upscale", str(excerpt.file), "-o", str(folder),
             "--height", str(height), "--motion", excerpt.motion, "--parity", excerpt.parity,
+            "--aspect", aspect,
             # It was asked for, whatever the size of the clip.
             "--model", engine, "--force", *(output_args(written) if written else ()),
         ],

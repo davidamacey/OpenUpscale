@@ -73,6 +73,16 @@ describe('queueing', () => {
     ]);
   });
 
+  it('corrects the shape of a file that has it wrong', async () => {
+    answer('POST /jobs', () => queued(1));
+    form(false);
+    await userEvent.click(screen.getByText('Change settings'));
+    await userEvent.selectOptions(screen.getByLabelText('Picture shape'), '4:3');
+    await queue();
+    const overrides = { aspect: '4:3' };
+    expect(changes).toEqual([['POST /jobs', { ...asked, preset_id: 'live-action', overrides }]]);
+  });
+
   it('warns of a missing model and of a small picture', async () => {
     form(false, PRESETS, 'home');
     expect(screen.getByText(/Engine vsr is not downloaded/)).toBeVisible();
@@ -101,6 +111,7 @@ describe('queueing', () => {
       engine: null,
       height: 720,
       motion: 'auto',
+      aspect: 'source',
       output_settings: WRITTEN,
     };
     expect(changes).toEqual([['POST /presets', body]]);
@@ -161,7 +172,7 @@ describe('the Queue page', () => {
     const progress = { stage: 'upscaling' as const, frames_done: 250, frames_total: 1000, fps: 25 };
     answer('GET /batches', () => page([batch(2, { done: 3, failed: 1 })]));
     views(
-      [job('runs', 'running', { progress: { ...progress, left_s: 30 } })],
+      [job('runs', 'running', { aspect: '16:9', progress: { ...progress, left_s: 30 } })],
       [job('w1', 'queued', together), job('w2', 'queued', together)],
       [
         job('ok', 'done', { output: 'tv/ok.mkv', output_bytes: 2e9 }),
@@ -172,6 +183,7 @@ describe('the Queue page', () => {
       'Upscaling, frame 250 of 1000 at 25.0 fps, 0:30 left'
     );
     expect(screen.getByRole('progressbar', { name: 'Progress of runs.mkv' })).toBeVisible();
+    expect(screen.getByText('16:9')).toBeVisible();
     expect(screen.getByText('Waiting: 2, about 2 h 10 min')).toBeVisible();
     expect(names()).toEqual([
       'runs.mkv',

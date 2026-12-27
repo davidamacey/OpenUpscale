@@ -106,6 +106,56 @@
         "title": "Agreement",
         "type": "object"
       },
+      "AspectChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "source",
+              "4:3",
+              "16:9"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "AspectChoice",
+        "type": "object"
+      },
       "AudioChoice": {
         "properties": {
           "default": {
@@ -873,6 +923,15 @@
       },
       "Job": {
         "properties": {
+          "aspect": {
+            "enum": [
+              "source",
+              "4:3",
+              "16:9"
+            ],
+            "title": "Aspect",
+            "type": "string"
+          },
           "batch": {
             "anyOf": [
               {
@@ -1031,6 +1090,7 @@
           "engine",
           "height",
           "motion",
+          "aspect",
           "status",
           "output_settings",
           "progress",
@@ -1283,6 +1343,15 @@
       },
       "JobSummary": {
         "properties": {
+          "aspect": {
+            "enum": [
+              "source",
+              "4:3",
+              "16:9"
+            ],
+            "title": "Aspect",
+            "type": "string"
+          },
           "batch": {
             "anyOf": [
               {
@@ -1437,6 +1506,7 @@
           "engine",
           "height",
           "motion",
+          "aspect",
           "status",
           "output_settings",
           "progress",
@@ -1814,6 +1884,13 @@
       "Options": {
         "description": "Every fixed choice, in the order to show it.",
         "properties": {
+          "aspects": {
+            "items": {
+              "$ref": "#/components/schemas/AspectChoice"
+            },
+            "title": "Aspects",
+            "type": "array"
+          },
           "audio": {
             "items": {
               "$ref": "#/components/schemas/AudioChoice"
@@ -1909,6 +1986,7 @@
         "required": [
           "source_kinds",
           "motions",
+          "aspects",
           "heights",
           "codecs",
           "qualities",
@@ -2108,6 +2186,23 @@
       "Overrides": {
         "description": "What to do differently from the preset, for these videos only.",
         "properties": {
+          "aspect": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source",
+                  "4:3",
+                  "16:9"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the shape of the whole picture, for a file that has it wrong",
+            "title": "Aspect"
+          },
           "engine": {
             "anyOf": [
               {
@@ -2343,6 +2438,16 @@
       "Preset": {
         "description": "Everything a job needs, for one kind of source.",
         "properties": {
+          "aspect": {
+            "default": "source",
+            "enum": [
+              "source",
+              "4:3",
+              "16:9"
+            ],
+            "title": "Aspect",
+            "type": "string"
+          },
           "basis": {
             "enum": [
               "judged",
@@ -2476,6 +2581,16 @@
       },
       "PresetRequest": {
         "properties": {
+          "aspect": {
+            "default": "source",
+            "enum": [
+              "source",
+              "4:3",
+              "16:9"
+            ],
+            "title": "Aspect",
+            "type": "string"
+          },
           "engine": {
             "anyOf": [
               {
@@ -2657,6 +2772,15 @@
       "PreviewOutput": {
         "description": "What some settings make of the excerpt. Not a blind result: it names its model.",
         "properties": {
+          "aspect": {
+            "enum": [
+              "source",
+              "4:3",
+              "16:9"
+            ],
+            "title": "Aspect",
+            "type": "string"
+          },
           "can_queue": {
             "title": "Can Queue",
             "type": "boolean"
@@ -2751,6 +2875,7 @@
           "note",
           "engine",
           "height",
+          "aspect",
           "output_settings",
           "time_s",
           "size_bytes",

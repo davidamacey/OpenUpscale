@@ -40,6 +40,7 @@ class BuiltIn(BaseModel):
     engine: str
     height: schemas.Height
     motion: schemas.Motion = "auto"
+    aspect: schemas.Aspect = "source"
     output_settings: schemas.OutputSettings = schemas.OutputSettings()
     roots: tuple[str, ...] = ()
 
@@ -75,6 +76,7 @@ def _wire(
     name = offered[engine].name
     codec = options.CODECS[written.codec][0]
     container = options.CONTAINERS[written.container][0]
+    shape = "" if row.aspect == "source" else f" in {row.aspect}"
     return schemas.Preset(
         id=str(row.public_id) if own else row.id,
         built_in=not own,
@@ -83,12 +85,13 @@ def _wire(
         engine=fixed,
         height=row.height,
         motion=row.motion,
+        aspect=row.aspect,
         output_settings=written,
         uses=engine,
         basis=basis,
         basis_label=BASIS[basis],
         installed=offered[engine].installed,
-        summary=f"{name} to {row.height}p, {codec} in {container}",
+        summary=f"{name} to {row.height}p{shape}, {codec} in {container}",
         roots=[] if own else list(row.roots),
     )
 

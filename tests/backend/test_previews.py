@@ -41,7 +41,7 @@ def with_motion(motion: str, **overrides) -> dict:
 def quick(monkeypatch):
     """Engines and copies that only write a file."""
 
-    def engine(_context, excerpt, engine, _height, folder, _written=None):
+    def engine(_context, excerpt, engine, _height, folder, _written=None, _aspect="source"):
         folder.mkdir(parents=True)
         (folder / "made").write_bytes(b"x" * 1000)
         return excerpts.Made(

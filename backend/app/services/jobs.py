@@ -38,6 +38,7 @@ class Recipe:
     engine: str
     height: int
     motion: str
+    aspect: str
     output_settings: dict
 
 
@@ -61,6 +62,7 @@ def recipe(session: Session, settings: Settings, preset_id: str, own: schemas.Ov
         engine=engine,
         height=own.height or preset.height,
         motion=own.motion or preset.motion,
+        aspect=own.aspect or preset.aspect,
         output_settings=written.model_dump(),
     )
 
@@ -69,7 +71,7 @@ def _targets(settings: Settings, root: str, recipe: Recipe, found: list[str]) ->
     """Source path to the output file it will become, relative to the output folder and without its
     extension.
 
-    The engine and a chosen motion are in the name, so the result of another choice is never taken for
+    The engine and a chosen motion or shape are in the name, so the result of another choice is never taken for
     this one. Videos that differ only in extension keep it in the name, so they do not overwrite each other.
     """
     base = media.root_dir(settings, root)
@@ -85,7 +87,8 @@ def _targets(settings: Settings, root: str, recipe: Recipe, found: list[str]) ->
         source = PurePosixPath(path)
         stem = source.stem if shared[str(source.parent / source.stem)] < 2 else source.name
         motion = "" if recipe.motion == "auto" else f".{recipe.motion}"
-        name = f"{stem}.{recipe.height}p.{recipe.engine}{motion}"
+        aspect = "" if recipe.aspect == "source" else f".{recipe.aspect.replace(':', 'x')}"
+        name = f"{stem}.{recipe.height}p.{recipe.engine}{motion}{aspect}"
         result[path] = str(PurePosixPath(root, source.parent, name))
     return result
 
@@ -262,6 +265,7 @@ def _fields(job: Job) -> dict:
         "engine": job.engine,
         "height": job.height,
         "motion": job.motion,
+        "aspect": job.aspect,
         "status": job.status,
         "output_settings": job.output_settings,
         "progress": progress(job),

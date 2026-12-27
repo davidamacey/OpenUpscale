@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Web app: the shape of the picture (4:3 or 16:9) can be set for files that have it wrong, per video, folder or preset.
 - Safer runs: results are checked for lost time, sound and subtitles; nothing is written into a media folder; two runs on
   one folder share the work; free disk space is checked first; videos of one name are never taken for each other.
 - `--aspect` for files with the wrong shape, `--force` for videos that are big enough already (now skipped), and more

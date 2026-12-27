@@ -78,6 +78,7 @@
     {#if job.motion !== 'auto'}
       <span class="chip">{labelOf(options.motions, job.motion)}</span>
     {/if}
+    {#if job.aspect !== 'source'}<span class="chip">{job.aspect}</span>{/if}
     <span class="chip">{labelOf(options.containers, job.output_settings.container)}</span>
     <span class="chip {TONE[job.status]}">{labelOf(options.job_statuses, job.status)}</span>
     <span class="text-meta text-fg-3">{formatDate(job.finished_at ?? job.created_at)}</span>

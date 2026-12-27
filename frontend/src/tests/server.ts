@@ -94,6 +94,7 @@ export const OPTIONS: Options = {
     'home-video'
   ),
   motions: choices('auto', 'progressive', 'ivtc', 'match', 'bob'),
+  aspects: choices('source', '4:3', '16:9'),
   heights: choices(1080, 480, 720, 2160),
   codecs: [
     { ...choices('hevc')[0], bit_depths: [8, 10] },
@@ -128,6 +129,7 @@ const preset = (id: string, kind: Preset['source_kind'], uses: string, root?: st
     engine: kind ? null : uses,
     height: 1080,
     motion: 'auto',
+    aspect: 'source',
     output_settings: WRITTEN,
     uses,
     basis: 'suggested',
@@ -272,6 +274,7 @@ export const job = (
   engine: 'span',
   height: 1080,
   motion: 'auto',
+  aspect: 'source',
   status,
   output_settings: WRITTEN,
   progress: null,

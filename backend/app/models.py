@@ -210,6 +210,8 @@ class Job(Public, Timed, Leased, Base):
     engine: Mapped[str] = mapped_column(String(32))
     height: Mapped[int]
     motion: Mapped[str] = mapped_column(String(16))
+    # The shape of the whole picture, for a file that has it wrong: source, 4:3 or 16:9.
+    aspect: Mapped[str] = mapped_column(String(8), default="source", server_default="source")
     status: Mapped[str] = mapped_column(String(16), default="queued")
     target: Mapped[str] = mapped_column(Text)
     # schemas.OutputSettings, as they were when the job was queued.
@@ -267,6 +269,7 @@ class PreviewOutput(Public, Base):
     preset: Mapped[str] = mapped_column(String(120))
     engine: Mapped[str] = mapped_column(String(32))
     height: Mapped[int]
+    aspect: Mapped[str] = mapped_column(String(8), default="source", server_default="source")
     output_settings: Mapped[dict] = mapped_column(JSON)
     # The finished file of a job, below the output folder: it is shown instead of rendering anything.
     finished: Mapped[str | None] = mapped_column(Text)
@@ -334,6 +337,7 @@ class Preset(Public, Base):
     engine: Mapped[str | None] = mapped_column(String(32))
     height: Mapped[int]
     motion: Mapped[str] = mapped_column(String(16))
+    aspect: Mapped[str] = mapped_column(String(8), default="source", server_default="source")
     output_settings: Mapped[dict] = mapped_column(JSON)
 
 

@@ -29,6 +29,11 @@ MOTIONS = {
     "match": ("Field match", "Whole frames stored as mixed fields."),
     "bob": ("Deinterlace (bob)", "Real interlaced video: one frame for each field."),
 }
+ASPECTS = {
+    "source": ("As the file says", "Right for nearly every video."),
+    "4:3": ("4:3", "For a file that looks too wide: the whole picture becomes 4:3."),
+    "16:9": ("16:9", "For a file that looks squeezed: the whole picture becomes 16:9."),
+}
 CODECS = {
     "hevc": ("HEVC (H.265)", "Small files. Plays on most devices from 2016 on."),
     "h264": ("H.264", "Plays everywhere. Larger files."),
@@ -116,6 +121,7 @@ def listing(session: Session) -> schemas.Options:
     return schemas.Options(
         source_kinds=_choices(schemas.SourceKindChoice, SOURCE_KINDS),
         motions=_choices(schemas.MotionChoice, MOTIONS, "auto"),
+        aspects=_choices(schemas.AspectChoice, ASPECTS, "source"),
         heights=_choices(
             schemas.HeightChoice,
             {height: (f"{height}p", "") for height in get_args(schemas.Height)},

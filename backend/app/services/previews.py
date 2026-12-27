@@ -147,7 +147,12 @@ def of_job(
     preview = _excerpt(settings, job.root, job.path, request.start_s, request.seconds)
     preview.motion = job.motion
     recipe = jobs.Recipe(
-        job.preset or FINISHED, job.engine, job.height, job.motion, job.output_settings
+        job.preset or FINISHED,
+        job.engine,
+        job.height,
+        job.motion,
+        job.aspect,
+        job.output_settings,
     )
     made = _output(1, FINISHED, recipe)
     made.finished = job.target
@@ -207,7 +212,12 @@ def queue(
     engines.require_installed(session, settings, [output.engine])
     options.require_encoder(session, schemas.OutputSettings(**output.output_settings))
     recipe = jobs.Recipe(
-        output.preset, output.engine, output.height, preview.motion, output.output_settings
+        output.preset,
+        output.engine,
+        output.height,
+        preview.motion,
+        output.aspect,
+        output.output_settings,
     )
     place = jobs.Place(preview.root, preview.path, request.on_existing == "keep_both")
     return jobs.queue_videos(session, settings, dispatcher, recipe, place)
@@ -279,6 +289,7 @@ def to_wire(session: Session, preview: Preview) -> schemas.Preview:
                 note=output.note,
                 engine=output.engine,
                 height=output.height,
+                aspect=output.aspect,
                 output_settings=output.output_settings,
                 time_s=_time(preview, output, share),
                 size_bytes=_size(output, share),

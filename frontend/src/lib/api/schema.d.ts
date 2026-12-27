@@ -852,6 +852,33 @@ export interface components {
              */
             wrongly_flagged: number;
         };
+        /** AspectChoice */
+        AspectChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "source" | "4:3" | "16:9";
+        };
         /** AudioChoice */
         AudioChoice: {
             /**
@@ -1218,6 +1245,11 @@ export interface components {
         };
         /** Job */
         Job: {
+            /**
+             * Aspect
+             * @enum {string}
+             */
+            aspect: "source" | "4:3" | "16:9";
             /** @description what it was queued with */
             batch: components["schemas"]["BatchName"] | null;
             /**
@@ -1385,6 +1417,11 @@ export interface components {
         };
         /** JobSummary */
         JobSummary: {
+            /**
+             * Aspect
+             * @enum {string}
+             */
+            aspect: "source" | "4:3" | "16:9";
             /** @description what it was queued with */
             batch: components["schemas"]["BatchName"] | null;
             /**
@@ -1597,6 +1634,8 @@ export interface components {
          * @description Every fixed choice, in the order to show it.
          */
         Options: {
+            /** Aspects */
+            aspects: components["schemas"]["AspectChoice"][];
             /** Audio */
             audio: components["schemas"]["AudioChoice"][];
             /** Bit Depths */
@@ -1707,6 +1746,11 @@ export interface components {
          * @description What to do differently from the preset, for these videos only.
          */
         Overrides: {
+            /**
+             * Aspect
+             * @description the shape of the whole picture, for a file that has it wrong
+             */
+            aspect?: ("source" | "4:3" | "16:9") | null;
             /** Engine */
             engine?: string | null;
             /** Height */
@@ -1773,6 +1817,12 @@ export interface components {
          * @description Everything a job needs, for one kind of source.
          */
         Preset: {
+            /**
+             * Aspect
+             * @default source
+             * @enum {string}
+             */
+            aspect: "source" | "4:3" | "16:9";
             /**
              * Basis
              * @enum {string}
@@ -1841,6 +1891,12 @@ export interface components {
         };
         /** PresetRequest */
         PresetRequest: {
+            /**
+             * Aspect
+             * @default source
+             * @enum {string}
+             */
+            aspect: "source" | "4:3" | "16:9";
             /**
              * Engine
              * @description null: the model judged best for this kind of source
@@ -1927,6 +1983,11 @@ export interface components {
          * @description What some settings make of the excerpt. Not a blind result: it names its model.
          */
         PreviewOutput: {
+            /**
+             * Aspect
+             * @enum {string}
+             */
+            aspect: "source" | "4:3" | "16:9";
             /** Can Queue */
             can_queue: boolean;
             /** Engine */

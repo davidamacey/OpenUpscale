@@ -3,6 +3,7 @@
   import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import ConfirmDialog from '../ConfirmDialog.svelte';
+  import ChoiceSelect from '../ui/ChoiceSelect.svelte';
   import Icon from '../ui/Icon.svelte';
   import OutputOptions from '../OutputOptions.svelte';
   import RenderOptions from '../RenderOptions.svelte';
@@ -44,6 +45,7 @@
     engine: preset.uses,
     height: preset.height,
     motion: preset.motion,
+    aspect: preset.aspect,
     output_settings: { ...preset.output_settings },
   });
   type Draft = ReturnType<typeof draftOf>;
@@ -64,6 +66,7 @@
     if (draft.engine !== before.engine) found.engine = draft.engine;
     if (draft.height !== before.height) found.height = draft.height;
     if (draft.motion !== before.motion) found.motion = draft.motion;
+    if (draft.aspect !== before.aspect) found.aspect = draft.aspect;
     if (JSON.stringify(draft.output_settings) !== JSON.stringify(before.output_settings)) {
       found.output_settings = $state.snapshot(draft.output_settings);
     }
@@ -75,6 +78,7 @@
     engine: overrides.engine ?? preset.engine,
     height: draft.height,
     motion: draft.motion,
+    aspect: draft.aspect,
     output_settings: $state.snapshot(draft.output_settings),
   });
 
@@ -204,6 +208,12 @@
       <div class="grid grid-cols-2 gap-2">
         <RenderOptions bind:height={draft.height} bind:motion={draft.motion} />
       </div>
+      <ChoiceSelect
+        label="Picture shape"
+        choices={optionsStore.all.aspects}
+        bind:value={draft.aspect}
+        help
+      />
       <OutputOptions bind:settings={draft.output_settings} bind:onExisting />
       <div class="flex flex-wrap gap-2">
         <button type="button" class="btn-sm" onclick={() => (asking = 'save')}>

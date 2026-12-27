@@ -15,6 +15,7 @@ SourceKind = Literal[
     "live-action", "film", "interlaced", "black-and-white", "animation", "home-video"
 ]
 Motion = Literal["auto", "progressive", "ivtc", "match", "bob"]
+Aspect = Literal["source", "4:3", "16:9"]
 Height = Literal[480, 720, 1080, 2160]
 Resolution = Literal["sd", "hd", "uhd"]
 Codec = Literal["hevc", "h264", "av1"]
@@ -101,6 +102,10 @@ class MotionChoice(Choice):
     value: Motion
 
 
+class AspectChoice(Choice):
+    value: Aspect
+
+
 class HeightChoice(Choice):
     value: Height
 
@@ -151,6 +156,7 @@ class Options(BaseModel):
 
     source_kinds: list[SourceKindChoice]
     motions: list[MotionChoice]
+    aspects: list[AspectChoice]
     heights: list[HeightChoice]
     codecs: list[CodecChoice]
     qualities: list[QualityChoice]
@@ -461,6 +467,7 @@ class PresetRequest(BaseModel):
     )
     height: Height = 1080
     motion: Motion = "auto"
+    aspect: Aspect = "source"
     output_settings: OutputSettings = OutputSettings()
 
     @field_validator("name")
@@ -491,6 +498,9 @@ class Overrides(BaseModel):
     engine: str | None = None
     height: Height | None = None
     motion: Motion | None = None
+    aspect: Aspect | None = Field(
+        default=None, description="the shape of the whole picture, for a file that has it wrong"
+    )
     output_settings: OutputSettings | None = None
 
 
@@ -527,6 +537,7 @@ class PreviewOutput(BaseModel):
     note: str | None
     engine: str
     height: Height
+    aspect: Aspect
     output_settings: OutputSettings
     time_s: Range | None = Field(description="for the whole video")
     size_bytes: Range | None = Field(description="of the whole video")
@@ -586,6 +597,7 @@ class JobSummary(BaseModel):
     engine: str
     height: Height
     motion: Motion
+    aspect: Aspect
     status: JobStatus
     output_settings: OutputSettings
     progress: JobProgress | None = Field(description="only while it runs")

@@ -112,7 +112,7 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
         [
             str(settings.openupscale), "upscale", str(source), "-o", str(staging),
             "--height", str(job.height), "--motion", job.motion, "--model", job.engine,
-            *output_args(written),
+            *output_args(written), "--aspect", job.aspect,
         ],
         timeout_s=JOB_TIMEOUT_S,
         env={"MODEL_STORE_DIR": str(settings.model_store_dir)},

@@ -107,7 +107,9 @@ def _version(
     began = time.monotonic()
     # The excerpt's sound is lossless and would count for more than the pictures.
     written = schemas.OutputSettings(**output.output_settings | {"audio": "aac"})
-    made = excerpts.render_engine(context, excerpt, output.engine, output.height, own, written)
+    made = excerpts.render_engine(
+        context, excerpt, output.engine, output.height, own, written, output.aspect
+    )
     taken = time.monotonic() - began
     excerpts.review_copy(context, excerpt, made.file, target)
     return {
