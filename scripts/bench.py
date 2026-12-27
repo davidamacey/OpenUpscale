@@ -4,7 +4,8 @@
     scripts/bench.py VIDEO [--gpu 0] [--engines span,x2plus] [--runs 3] [--height 1080]
 
 Each run goes through openupscale.sh, exactly as a user's does. A run made while the machine was busy (load, or
-another program computing on the card) is marked and left out of the medians. The rows are also written as JSON
+another program computing on the card) is marked and left out of the medians. Then one more run, not timed,
+compares every picture of the engine with the model in full precision in PyTorch. The rows are also written as JSON
 to results/bench/ (ignored by git: NVIDIA's licence keeps timings of its VSR private).
 """
 
@@ -23,7 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ENGINES = ("lanczos", "span", "anime", "general", "x2plus", "vsr", "vsr-ultra")
+ENGINES = ("lanczos", "span", "anime", "general", "x2plus", "x4plus", "vsr", "vsr-ultra")
 STAGES = ("read", "model", "write")
 
 
@@ -56,14 +57,16 @@ def runner_report(output: str) -> dict:
     return {}
 
 
-def run(script: Path, video: Path, engine: str, args: argparse.Namespace) -> dict:
+def run(video: Path, engine: str, args: argparse.Namespace, *, check: bool = False) -> dict:
+    """One file through openupscale.sh. With check every picture is compared, which makes the time worthless."""
     row: dict = {"engine": engine, "gpu": args.gpu}
-    disturbed = wait_until_quiet(args.gpu, args.max_load, args.wait)
+    disturbed = None if check else wait_until_quiet(args.gpu, args.max_load, args.wait)
+    env = {**os.environ, "OPENUPSCALE_CHECK": "0"} if check else None
     with tempfile.TemporaryDirectory(prefix="openupscale-bench-", dir=args.scratch) as folder:
-        command = [str(script), "upscale", str(video), "-o", folder, "--height", str(args.height),
+        command = [str(args.script), "upscale", str(video), "-o", folder, "--height", str(args.height),
                    "--gpu", str(args.gpu), "--model", engine, "--motion", args.motion]  # fmt: skip
         began = time.monotonic()
-        done = subprocess.run(command, capture_output=True, text=True, check=False)
+        done = subprocess.run(command, capture_output=True, text=True, check=False, env=env)
         row["seconds"] = round(time.monotonic() - began, 2)
         made = next(Path(folder).glob("*.mkv"), None)
         row["ok"] = done.returncode == 0 and made is not None
@@ -134,7 +137,29 @@ def lines(engine: str, rows: list[dict], frames: int) -> list[str]:
                 f"{stage} {show(median(rows, 'report', thread, stage), 1)}" for stage in stages
             ]
             text.append(f"{'':<12}{thread}: {', '.join(spent)} s")
+    on_card = rows[0]["report"].get("card_ms") or {}
+    if on_card:
+        spent = [
+            f"{stage} {show(median(rows, 'report', 'card_ms', stage), 1)}" for stage in on_card
+        ]
+        text.append(f"{'':<12}card, each picture: {', '.join(spent)} ms")
     return text
+
+
+def picture_line(row: dict | None) -> str | None:
+    """How the engine's pictures compare with those of the model in full precision."""
+    if row is None:
+        return None
+    report = row["report"]
+    check = report.get("check")
+    if not row["ok"] or not check:
+        return f"{'':<12}pictures: {'none to compare with' if row['ok'] else 'the check FAILED to run'}"
+    changed = report.get("model_fell_back")
+    return (
+        f"{'':<12}pictures: {'pass' if check['passed'] else 'FAIL'}, worst of {check['pictures']} is "
+        f"{check['min_psnr']} dB, largest difference {check['max_difference']} of 255"
+        + (f"; not used: {'; '.join(changed)}" if changed else "")
+    )
 
 
 def main() -> int:
@@ -145,6 +170,9 @@ def main() -> int:
     parser.add_argument("--gpu", type=int, default=0)
     parser.add_argument("--engines", default=",".join(ENGINES))
     parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument(
+        "--no-check", action="store_true", help="speed only, no comparison of the pictures"
+    )
     parser.add_argument("--height", type=int, default=1080)
     parser.add_argument("--motion", default="progressive")
     parser.add_argument(
@@ -154,7 +182,7 @@ def main() -> int:
         "--wait", type=float, default=300, help="seconds to wait for a quiet machine"
     )
     parser.add_argument("--script", type=Path, default=ROOT / "openupscale.sh",
-                        help="another checkout's openupscale.sh, to measure an older version")  # fmt: skip
+                        help="another checkout's openupscale.sh, to measure an older version (with --no-check)")  # fmt: skip
     parser.add_argument("--scratch", type=Path, help="folder for the outputs while they are made")
     args = parser.parse_args()
     if not shutil.which("nvidia-smi"):
@@ -163,18 +191,22 @@ def main() -> int:
     frames = frame_count(args.video)
     card = nvidia_smi(args.gpu, "name")
     print(f"{args.video.name}: {frames} frames to {args.height} lines on {card} (GPU {args.gpu})")
-    results = []
+    results: list[dict] = []
+    checks: dict[str, dict | None] = {}
     for engine in args.engines.split(","):
-        rows = [run(args.script, args.video, engine, args) for _ in range(args.runs)]
+        rows = [run(args.video, engine, args) for _ in range(args.runs)]
+        checked = None if args.no_check else run(args.video, engine, args, check=True)
         results += rows
-        print("\n".join(lines(engine, rows, frames)), flush=True)
+        checks[engine] = checked
+        text = [*lines(engine, rows, frames), picture_line(checked)]
+        print("\n".join(line for line in text if line), flush=True)
     if any(row["disturbed"] for row in results):
         print("* the machine was busy: a lower bound")
     folder = ROOT / "results" / "bench"
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / f"{datetime.now(UTC):%Y%m%d-%H%M%S}-gpu{args.gpu}.json"
     target.write_text(json.dumps({"video": args.video.name, "frames": frames, "card": card,
-                                  "height": args.height, "runs": results}, indent=1))  # fmt: skip
+                                  "height": args.height, "runs": results, "checks": checks}, indent=1))  # fmt: skip
     print(f"rows: {target}")
     return 0 if all(row["ok"] for row in results) else 1
 
