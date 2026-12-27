@@ -10,6 +10,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
   lines. A file that says it is interlaced now needs far fewer combed pictures to be deinterlaced.
 - A video that was trimmed without being encoded again, as phones do, is no longer refused after the work is done: the
   pictures that the trim hides were counted as missing.
+- Video that is 16:9 or 4:3 but for one line, as 624x350, 624x352 and 720x404 are, becomes exactly 1920 or 1440 wide
+  instead of 1926, 1914 or 1924.
+- Film in NTSC video that leaves pictures out where nothing changes, as XviD and DivX do, keeps its time: what followed
+  such a place came too early for the sound, and a file that lost more than 2 seconds so was refused at the end.
+- MPEG-4 video of which more than 2 % are packets that only say that nothing changed is no longer refused as incomplete.
+- `anime` keeps most of its speed on a card where a video with hard edges, such as a test card, has switched off its
+  fastest engine: the next one uses TensorRT too.
+- A model that a card has no room for is refused in one line instead of a Python trace.
 
 ### Added
 

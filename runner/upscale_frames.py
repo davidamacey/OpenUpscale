@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from decode import CardDecodeFailed
 from encode import CODECS, QUALITY, Picture, VideoFile, encoders
-from job import EngineOptions, Job, Source
+from job import CannotRun, EngineOptions, Job, Source
 from measure import Progress, Stopwatch
 from on_cpu import OnCpu
 from overlap import run_overlapped
@@ -243,6 +243,9 @@ def run_all(jobs: list[Job], options: EngineOptions) -> int:
             report = upscale_file(route, job)
             sys.stdout.write(json.dumps(report) + "\n")
             sys.stdout.flush()
+        except CannotRun as error:
+            LOG.error("%s", error)
+            failed += 1
         except (OSError, RuntimeError, TypeError, ValueError):
             LOG.exception("upscaling %s with %s failed", job.source, job.engine)
             failed += 1

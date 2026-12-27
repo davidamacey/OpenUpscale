@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 import cvcuda
 import numpy as np
 import torch
+from job import CannotRun
 from on_card import HandedOver, OnCard, Upscaled, lanczos
 from weights import SEEDVR_VAE, SEEDVR_WEIGHTS
 from windows import Window, run, window_for
@@ -40,14 +41,14 @@ class Child:
 
     def __init__(self, engine: str, options: EngineOptions, width: int, height: int) -> None:
         if not os.access(PYTHON, os.X_OK):
-            raise RuntimeError(f"{engine} is not part of this image: run scripts/build_runner.sh")
+            raise CannotRun(f"{engine} is not part of this image: run scripts/build_runner.sh")
         files = [options.models / name for name in (SEEDVR_WEIGHTS[engine], SEEDVR_VAE)]
         if missing := [file.name for file in files if not file.is_file()]:
-            raise RuntimeError(f"missing {', '.join(missing)}: run scripts/fetch_models.sh seedvr2")
+            raise CannotRun(f"missing {', '.join(missing)}: run scripts/fetch_models.sh seedvr2")
         # What this program itself has taken is not free any more.
         free = torch.cuda.mem_get_info()[0] / GIB
         if free < (least := LEAST_GIB[engine]):
-            raise RuntimeError(
+            raise CannotRun(
                 f"{engine} needs {least} GB of free graphics memory, and {free:.1f} GB are free"
             )
         self.shape = (height, width, 3)

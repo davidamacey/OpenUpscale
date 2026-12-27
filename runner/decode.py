@@ -66,13 +66,12 @@ class Filters:
 
     def __init__(self, chain: str, video: av.VideoStream) -> None:
         self._steps = [step.partition("=")[::2] for step in chain.split(",")]
-        self._timing = (
-            f"time_base={video.time_base}:frame_rate={video.guessed_rate or video.average_rate}"
-        )
+        self._rate = video.guessed_rate or video.average_rate
+        self._timing = f"time_base={video.time_base}:frame_rate={self._rate}"
         self._time_base = Fraction(video.time_base)
         self._takes: tuple | None = None
 
-    def _build(self, picture: av.VideoFrame) -> None:
+    def _build(self, picture: av.VideoFrame, pts: int) -> None:
         """A graph holds for one size and format of picture."""
         self._takes = _shape(picture)
         graph = Graph()
@@ -83,7 +82,13 @@ class Filters:
             f"video_size={picture.width}x{picture.height}:pix_fmt={picture.format.name}:{self._timing}"
             f":colorspace={int(picture.colorspace)}:range={int(picture.color_range)}",
         )
-        for name, options in self._steps:
+        steps = self._steps
+        if any(name == "decimate" for name, _ in steps):
+            # It counts pictures and not time. Where a file leaves some out, as XviD does when nothing changes, all that
+            # follows would come too early for the sound: the picture before is repeated there.
+            began = float(pts * self._time_base)
+            steps = [("fps", f"fps={self._rate}:start_time={began}"), *steps]
+        for name, options in steps:
             added = graph.add(name, options or None)
             last.link_to(added)
             last = added
@@ -113,7 +118,7 @@ class Filters:
                     for made, at in self._ready():
                         if at * made.time_base < pts * self._time_base:
                             yield made, at
-                self._build(picture)
+                self._build(picture, pts)
             picture.pts = pts
             self._input.push(picture)
             yield from self._ready()

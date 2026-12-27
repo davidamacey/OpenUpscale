@@ -171,6 +171,9 @@ def expected_width(source: dict, case: Case) -> int:
     pixel = source.get("sample_aspect_ratio", "1:1")
     if re.fullmatch(r"[1-9]\d*:[1-9]\d*", pixel):
         ratio *= Fraction(*map(int, pixel.split(":")))
+    # As target_width in openupscale.sh: a line from 16:9 or 4:3 is that shape.
+    lines = {shape: abs(ratio * source["height"] / shape - source["height"]) for shape in (Fraction(16, 9), Fraction(4, 3))}  # fmt: skip
+    ratio = next((shape for shape, off in lines.items() if off <= 1), ratio)
     if "--aspect" in case.options:
         ratio = Fraction(*map(int, case.options[case.options.index("--aspect") + 1].split(":")))
     return int(ratio * case.height / 2 + Fraction(1, 2)) * 2
@@ -185,7 +188,8 @@ def faults(case: Case, made: Path, motion: str) -> tuple[list[str], dict]:
     # The sound is copied with its damage: a clip cut from a longer file often begins inside a packet of it.
     complaint = "\n".join(sorted(complaint - known))
     codecs = {"av1": ("av1", "hevc")}.get(case.codec, (case.codec.removesuffix("-cpu"),))
-    pictures = round(there * YIELD[motion])
+    # Where a packet of a film holds no picture, the one before is repeated, so that the film keeps its time.
+    pictures = round((source["pictures"] if motion == "ivtc" else there) * YIELD[motion])
     sound = (source["sound_after"], result["sound_after"])
     size, wanted = (video["width"], video["height"]), (expected_width(source["video"], case), case.height)  # fmt: skip
     pixels = "yuv420p" if case.bits == 8 else "yuv420p10le"

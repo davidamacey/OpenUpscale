@@ -19,7 +19,7 @@ GLOBAL_MOTION = ROOT / "tests" / "fixtures" / "global_motion.avi"
 sys.path.insert(0, str(ROOT / "runner"))
 import upscale_frames as runner
 from decode import DECODE_THREADS, CardDecodeFailed
-from job import EngineOptions, Job
+from job import CannotRun, EngineOptions, Job
 from on_cpu import OnCpu
 from route import settled, why_cpu
 
@@ -44,15 +44,15 @@ def pictures(path: Path, vf: str = "null") -> list[list[str]]:
     return [[row[2].strip(), row[5].strip()] for row in rows]
 
 
-def damaged(source: Path, target: Path, *numbers: int) -> Path:
-    """A copy with these packets overwritten."""
+def damaged(source: Path, target: Path, *numbers: int, by: bytes = b"") -> Path:
+    """A copy with these packets overwritten: by the given bytes and zeros, or by nonsense."""
     rows = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=size,pos",
                            "-of", "csv=p=0", str(source)], check=True, capture_output=True, text=True)  # fmt: skip
     packets = [tuple(map(int, row.split(",")[:2])) for row in rows.stdout.split()]
     data = bytearray(source.read_bytes())
     for number in numbers:
         size, start = packets[number]
-        data[start : start + size] = b"\xff" * size
+        data[start : start + size] = by.ljust(size, b"\0") if by else b"\xff" * size
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data)
     return target
@@ -155,6 +155,18 @@ def test_a_file_the_card_gives_up_on_is_done_again_from_its_start(
     assert len(pictures(tmp_path / "one.mkv")) == 30
 
 
+def test_a_model_that_cannot_run_here_is_refused_in_one_line(tmp_path, monkeypatch, caplog) -> None:
+    def no_room(*_: object) -> None:
+        raise CannotRun("the model needs 20 GB, and 10 GB are free")
+
+    monkeypatch.setattr(runner, "choose_route", no_room)
+    job = Job(tmp_path / "in.mkv", tmp_path / "out.mkv", "seedvr2-3b", 640, 480)
+    assert runner.run_all([job], EngineOptions(tmp_path, tmp_path)) == 1
+    assert [(record.message, record.exc_info) for record in caplog.records] == [
+        ("the model needs 20 GB, and 10 GB are free", None)
+    ]
+
+
 # Motion repair
 
 
@@ -192,6 +204,27 @@ def test_the_repair_is_the_one_ffmpeg_makes(
     with av.open(str(tmp_path / "out.mkv")) as reader, av.open(str(source)) as original:
         rates = [r.streams.video[0].average_rate for r in (reader, original)]
     assert float(rates[0] / rates[1]) == pytest.approx(float(share), rel=0.01)
+
+
+def test_film_with_pictures_left_out_keeps_its_time(tmp_path: Path) -> None:
+    """XviD stores no picture where nothing changed. ffmpeg's decimate counts pictures and not time, so everything
+    after such a place came too early for the sound."""
+    whole, holes = tmp_path / "whole.mkv", tmp_path / "holes.mkv"
+    telecine = "telecine=first_field=top:pattern=23"
+    clip(whole, "-c:v", "ffv1", vf=telecine, rate="24000/1001", frames=150)
+    left_out = "between(n,13,13)+between(n,40,62)+between(n,90,91)"
+    ffmpeg("-i", whole, "-vf", f"select='not({left_out})'", "-fps_mode", "passthrough", "-c:v", "ffv1", holes)  # fmt: skip
+    filters, share = chain("ivtc", "tff")
+    made = []
+    for source in (whole, holes):
+        repaired(source, tmp_path / "out.mkv", filters=filters, yields=share)
+        made.append(pictures(tmp_path / "out.mkv"))
+        (tmp_path / "out.mkv").unlink()
+    want, got = made
+    assert len(want) == len(got) == 120
+    assert max(abs(int(a[0]) - int(b[0])) for a, b in zip(want, got, strict=True)) <= 1
+    # Only at the holes the pictures are others.
+    assert sum(a[1] != b[1] for a, b in zip(want, got, strict=True)) <= 30
 
 
 @pytest.mark.parametrize("turn", [90, 180, 270])
@@ -308,6 +341,16 @@ def test_too_much_damage_still_fails(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert "not published" in result.stderr
     assert not (tmp_path / "out" / "a.480p.mkv").exists()
+
+
+def test_packets_that_only_say_nothing_changed_are_no_loss(tmp_path: Path) -> None:
+    """MPEG-4 at 25 pictures a second: a P picture with vop_coded 0, for which every decoder shows the one before."""
+    source = clip(tmp_path / "source.avi", "-c:v", "mpeg4", "-g", 100, frames=100)
+    source = damaged(source, tmp_path / "in" / "a.avi", *range(40, 60), by=b"\0\0\1\xb6\x50\xcf")
+    result = script(source, tmp_path / "out", "--motion", "progressive", OPENUPSCALE_ENCODER="x265")
+    assert result.returncode == 0, result.stderr
+    assert "missing" not in result.stdout + result.stderr
+    assert len(pictures(tmp_path / "out" / "a.480p.mkv")) == 80
 
 
 @pytest.mark.parametrize(("mode", "frames"), [("ivtc", 40), ("bob", 100), ("match", 50)])

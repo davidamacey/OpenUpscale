@@ -65,9 +65,13 @@ in `scripts/help.sh`; `Codec` in `backend/app/schemas.py`; its label and rules i
 | every built-in model runs and its pictures pass the check | on one RTX A6000 ([pipeline](design/gpu_pipeline_plan.md#16-what-building-packages-0-to-2-showed)) |
 | speed beside other tools | one clip, one card ([comparison](comparison.md)) |
 | size and loss of codecs | short clips ([encoding](encoding.md)) |
+| whole episodes through the queue, two cards at once, every model on an RTX 3080 Ti, a fresh installation, backup and restore | by hand on 27 December 2026 ([what was checked](models.md#what-was-checked)) |
 
-Not verified: which model looks best on which kind of source, agreement of the AI grade with a person, AV1 on a card that has it, a whole season from start to
-end, other distributions and cards. The list with reasons is on the site under
+Cannot be tested on the machine this was made on: **AV1 on the card**, which needs an RTX 40 or newer. `av1` writes HEVC there and says so; `av1-cpu` works everywhere.
+On a machine with such a card run `scripts/gpu_smoke.sh`, then `scripts/codec_quality.py` for the quality numbers.
+
+Not verified: which model looks best on which kind of source, agreement of the AI grade with a person, a whole season from start to
+end, three cards, other distributions and other cards. The list with reasons is on the site under
 [Roadmap and what is untested](../docs-site/docs/development/untested.md).
 
 ## Open
@@ -75,8 +79,10 @@ end, other distributions and cards. The list with reasons is on the site under
 1. The pilot: blind rounds on held-out clips for each kind of source ([roadmap](roadmap.md), stage 3), then one season.
 2. One motion mode for each part of a file that mixes film and video ([audit](audit-2026-12-24.md), C2).
 3. Models that look at several pictures, a warm runner and the other packages of the [GPU pipeline](design/gpu_pipeline_plan.md).
-4. While `ALLOWED_HOSTS` is empty and sign-in is off, DNS rebinding is possible ([who can open it](usage.md#who-can-open-it)).
-5. The repository and its images are not published yet.
+4. TensorRT alone is at the limit of the picture check with `anime`. Where a test card or the like makes it fail, the shared engine takes over on that card
+   for good ([pipeline](design/gpu_pipeline_plan.md#18-start-up-x2plus-and-x4plus)).
+5. While `ALLOWED_HOSTS` is empty and sign-in is off, DNS rebinding is possible ([who can open it](usage.md#who-can-open-it)).
+6. The repository and its images are not published yet.
 
 ## Open options
 

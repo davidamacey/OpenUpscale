@@ -146,16 +146,28 @@ picture_span() { # picture_span <file>
                 if (seen) printf "%d %.3f\n", n, high - low; else printf "%d -\n", n }'
 }
 
+# The pictures a file really shows. MPEG-4 also has packets that only say that nothing changed. Nothing is printed when
+# the decoder complains: then pictures are missing because of damage, and count as lost.
+shown_pictures() { # shown_pictures <file>
+    ffprobe -v error -threads 4 -select_streams v:0 -show_entries frame=pict_type -of csv=p=0 "$1" 2>&1 \
+        | awk '/^[IPBS?]/ && length($0) < 4 { n++; next } NF { bad = 1 } END { if (!bad && n) print n }'
+}
+
 count_streams() { # count_streams <file> <a|s|t>
     ffprobe -v error -select_streams "$2" -show_entries stream=index -of default=nw=1:nk=1 "$1" | grep -c . || true
 }
 
 # Refuse a result that lost pictures, time, sound or subtitles: an engine or encoder can stop early and still exit 0.
 check_result() { # check_result <source> <result> <pictures made of each one, such as 4/5>
-    local want got long lasts kind
+    local want got long lasts kind shown
     read -r want long <<< "$(picture_span "$1")"
     want=$((want * $3))
     read -r got lasts <<< "$(picture_span "$2")"
+    if ((got < want)); then
+        # Seconds for an episode, so only when it matters.
+        shown=$(shown_pictures "$1")
+        [[ -z $shown ]] || ((shown * $3 >= want)) || want=$((shown * $3))
+    fi
     ((got * 100 >= want * 98)) || die "output has $got of $want frames, not published"
     # upscale.py in the web app's worker looks for this line.
     ((got >= want)) || echo "note: $((want - got)) of $want pictures are missing"
