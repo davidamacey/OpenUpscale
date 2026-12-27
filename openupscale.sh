@@ -166,7 +166,11 @@ cmd_stack() { # cmd_stack <start|stop|status|logs> [service]
     need docker
     cd "$ROOT"
     case $action in
-        start) docker compose up -d "$@" ;;
+        start)
+            ! database_not_copied || die "the database is still in PostgreSQL 17: run scripts/migrate_pg17_to_18.sh"
+            [[ -s $(secrets_dir)/db_password ]] || "$ROOT/scripts/make_secrets.sh"
+            docker compose up -d "$@"
+            ;;
         stop) docker compose down "$@" ;; # named volumes are kept
         status) docker compose ps "$@" ;;
         logs) docker compose logs --tail 200 "$@" ;;

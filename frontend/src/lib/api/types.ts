@@ -27,6 +27,12 @@ export interface Page<T> {
   next_cursor: string | null;
 }
 
+export interface Session {
+  mode: 'open' | 'passphrase' | 'gate';
+  signed_in: boolean;
+  sign_out_url: string | null;
+}
+
 export interface Gpu {
   index: number;
   name: string;

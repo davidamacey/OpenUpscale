@@ -91,7 +91,7 @@ def settings(tmp_path, sample) -> Settings:
 
 @pytest.fixture
 def context(settings) -> Context:
-    sessions = make_sessions(settings.database_url)
+    sessions = make_sessions(settings)
     Base.metadata.create_all(sessions.kw["bind"])
     yield Context(settings, sessions)
     sessions.kw["bind"].dispose()

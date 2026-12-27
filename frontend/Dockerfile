@@ -1,4 +1,4 @@
-FROM node:24.22.1-trixie-slim AS build
+FROM node:24.22.1-trixie-slim@sha256:43b9ba1142b8dcf33fa8f922ca1be85714adc444e0586c7cf7726daaeabc1bea AS build
 WORKDIR /app
 RUN chown node:node /app
 USER 1000
@@ -7,7 +7,9 @@ RUN npm ci
 COPY --chown=node:node . .
 RUN npm run build
 
-FROM nginx:1.31.10-alpine3.24
+FROM nginx:1.31.10-alpine3.24@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+# Security fixes that the pinned image predates.
+RUN apk upgrade --no-cache
 # A whole nginx.conf, with its pid and temporary files in /tmp, so that any user ID can run it.
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/build /usr/share/nginx/html

@@ -29,7 +29,7 @@ bad() {
 }
 
 # env_value <name> [file]: read one setting of the web app without running the file, unquoting it as
-# Compose does. Never ask for a secret.
+# Compose does. Only scripts/make_secrets.sh asks for a secret.
 env_value() {
     local value
     value=$(sed -n "s/^$1=//p" "${2:-$ROOT/.env}" | tail -n 1)
@@ -44,6 +44,22 @@ env_value() {
     esac
     printf '%s\n' "$value"
 }
+
+# secrets_dir [file]: the folder of the secret files; a relative one is relative to the repository.
+secrets_dir() {
+    local folder=""
+    [[ ! -f ${1:-$ROOT/.env} ]] || folder=$(env_value SECRETS_DIR "${1:-$ROOT/.env}")
+    folder=${folder:-./secrets}
+    [[ $folder == /* ]] || folder="$ROOT/${folder#./}"
+    printf '%s\n' "$folder"
+}
+
+# The volumes of the web app's database: PostgreSQL 17 before, 18 now.
+OLD_VOLUME=openupscale_postgres_data
+NEW_VOLUME=openupscale_postgres18_data
+has_volume() { docker volume inspect "$1" > /dev/null 2>&1; }
+# Starting now would show an empty app while the data waits in the old volume.
+database_not_copied() { has_volume "$OLD_VOLUME" && ! has_volume "$NEW_VOLUME"; }
 
 has_image() { docker image inspect "$1" > /dev/null 2>&1; }
 

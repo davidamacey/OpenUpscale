@@ -9,7 +9,6 @@ import logging
 import shutil
 import subprocess
 import threading
-from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -240,7 +239,7 @@ def test_the_token_stays_on_the_server(with_plex, plex_server, caplog):
     assert plex_server.requests
     assert all(TOKEN not in path and token == TOKEN for path, token in plex_server.requests)
     assert TOKEN not in caplog.text
-    assert TOKEN not in repr(replace(with_plex.app.state.settings, plex_token=TOKEN))
+    assert TOKEN not in repr(Settings(plex_token=TOKEN))
 
 
 def test_a_refused_picture_falls_through_and_is_asked_again_soon(with_plex, plex_server):

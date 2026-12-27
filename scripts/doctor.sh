@@ -2,6 +2,31 @@
 # `openupscale.sh doctor`: say what is missing and how to fix it. Sourced by openupscale.sh, after
 # scripts/checks.sh. Changes nothing and prints no secrets.
 
+# The secret files are there, private, and readable by the containers. Their content is not looked at.
+check_secrets() {
+    local folder user bind
+    folder=$(secrets_dir)
+    if [[ ! -s $folder/db_password ]]; then
+        bad "the web app has no database password in $folder" "scripts/make_secrets.sh"
+        return 0
+    fi
+    user=$(env_value PUID)
+    if [[ $(stat -c %u:%a "$folder/db_password") == "${user:-1000}:600" ]]; then
+        ok "secret files are private to user ${user:-1000}"
+    else
+        bad "secret files must be mode 600 and belong to user ${user:-1000} (PUID in .env)" \
+            "set PUID to the owner of $folder, then scripts/make_secrets.sh"
+    fi
+    ! grep -qE '^(POSTGRES_PASSWORD|PLEX_TOKEN)=.' "$ROOT/.env" \
+        || warn "a secret is still in .env, where it is not used" "scripts/make_secrets.sh"
+    bind=$(env_value APP_BIND)
+    if [[ -s $folder/household_passphrase_argon2 ]]; then
+        ok "web app asks for the household passphrase"
+    elif [[ ${bind:-127.0.0.1} != 127.* ]]; then
+        ok "web app is open to your network without sign-in (optional: scripts/set_passphrase.sh)"
+    fi
+}
+
 check_app() {
     if [[ ! -f $ROOT/.env ]]; then
         ok "web app is not set up (optional: ./setup-openupscale.sh --web)"
@@ -16,6 +41,9 @@ check_app() {
             || bad "web app: the $name folder does not exist: $folder" "./setup-openupscale.sh --web (see --help)"
     done
     command -v docker > /dev/null && docker compose version > /dev/null 2>&1 || return 0
+    check_secrets
+    ! database_not_copied \
+        || bad "the web app's database is still in PostgreSQL 17" "scripts/migrate_pg17_to_18.sh"
     for image in openupscale-api:local openupscale-worker:local openupscale-frontend:local; do
         has_image "$image" || bad "web app image is missing: $image" "./setup-openupscale.sh --web"
     done

@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import threading
 import time
-from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
 
@@ -36,7 +35,7 @@ def fake(context, tmp_path) -> tuple[Context, Path]:
     script = repo / "openupscale.sh"
     script.write_text(FAKE.replace("MODE_DIR", str(repo)))
     script.chmod(0o755)
-    return Context(replace(context.settings, repo_root=repo), context.sessions), repo
+    return Context(context.settings.model_copy(update={"repo_root": repo}), context.sessions), repo
 
 
 def submit(client, path: str = "Show/one.mkv") -> dict:

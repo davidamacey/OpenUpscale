@@ -8,11 +8,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api import errors, jobs, media, rounds, system
+from app.api import errors, jobs, media, rounds, session, system
+from app.api.guard import Guard
 from app.config import Settings, load_settings
 from app.db import make_sessions
 from app.services.dispatch import CeleryDispatcher, Dispatcher
 from app.services.plex import PlexLibrary
+from app.services.signin import Household, household
 from app.worker.celery_app import make_celery
 
 
@@ -26,6 +28,7 @@ def create_app(
     settings: Settings | None = None,
     sessions: sessionmaker[Session] | None = None,
     dispatcher: Dispatcher | None = None,
+    sign_in: Household | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     app = FastAPI(
@@ -35,10 +38,12 @@ def create_app(
         lifespan=_lifespan,
     )
     app.state.settings = settings
-    app.state.sessions = sessions or make_sessions(settings.database_url)
+    app.state.sessions = sessions or make_sessions(settings)
     app.state.dispatcher = dispatcher or CeleryDispatcher(make_celery(settings.broker_url))
-    app.state.plex = PlexLibrary(settings.plex_url, settings.plex_token)
+    app.state.plex = PlexLibrary(settings.plex_url, settings.plex_token.get_secret_value())
+    app.state.household = sign_in or household(settings)
+    app.add_middleware(Guard, household=app.state.household, gate=settings.gate_secret())
     errors.install(app)
-    for module in (system, media, rounds, jobs):
+    for module in (system, session, media, rounds, jobs):
         app.include_router(module.router, prefix="/api", responses=errors.RESPONSES)
     return app

@@ -16,7 +16,10 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
-    proxy: { '/api': process.env.API_URL ?? 'http://api:8000' },
+    // The API compares the page's address with Host, so Host is passed on as it came.
+    proxy: {
+      '/api': { target: process.env.API_URL ?? 'http://api:8000', changeOrigin: false },
+    },
   },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 });

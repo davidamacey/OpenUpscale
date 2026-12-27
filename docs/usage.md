@@ -47,4 +47,39 @@ Docker, the NVIDIA driver, the [NVIDIA Container Toolkit](https://docs.nvidia.co
 ./openupscale.sh stop
 ```
 
-Settings are in `.env`, which setup writes (`.env.example` explains each). There is no sign-in: the page listens on this machine only unless `APP_BIND` says otherwise. To have [OpenSuite](https://github.com/davidamacey/OpenSuite) check it, add `docker-compose.suite.yaml` to `COMPOSE_FILE`. Set `PLEX_URL` and `PLEX_TOKEN` for titles and artwork from Plex; without them the browser uses pictures beside the videos or a still frame.
+Settings are in `.env`, which setup writes (`.env.example` explains each). Secrets are files in `secrets/`, readable only by you; `scripts/make_secrets.sh` creates them and moves values that an earlier version kept in `.env`. Keep a copy of `secrets/`: the database password cannot be shown again. To have [OpenSuite](https://github.com/davidamacey/OpenSuite) check the app, add `docker-compose.suite.yaml` to `COMPOSE_FILE`.
+
+### Who can open it
+
+The page listens on this machine only. `APP_BIND=0.0.0.0` in `.env` opens it to your home network, where anybody can then use it.
+
+To ask for a passphrase, one for the household:
+
+```bash
+scripts/set_passphrase.sh          # --off turns it off again
+docker compose restart api
+```
+
+It covers every page, picture and video. A sign-in lasts 30 days (`SESSION_MAX_AGE_S`), and a new passphrase signs everybody out. On plain HTTP the passphrase crosses your network unencrypted.
+
+Behind a home sign-in gate (a reverse proxy that signs people in), use `docker-compose.gate.yaml` instead: add it to `COMPOSE_FILE` and set `GATE_DOMAIN` and `GATE_SECRET_FILE`. The gate must create the network `gate_openupscale`, serve `https://upscale.<GATE_DOMAIN>` from `openupscale-frontend:8080`, and send its secret in the `X-Gate-Secret` header. The app then answers nobody else.
+
+### Plex
+
+Plex is optional. Without it the browser uses pictures beside the videos, or a still frame. For titles and artwork, set `PLEX_URL` and `PLEX_TOKEN` in `.env` and run `scripts/make_secrets.sh`, which moves the token to `secrets/plex_token`; then `docker compose up -d` and `docker compose restart api`.
+
+### Updating from PostgreSQL 17
+
+Versions before 2026-12-26 kept the database in PostgreSQL 17. After updating:
+
+```bash
+./setup-openupscale.sh --rebuild
+scripts/migrate_pg17_to_18.sh      # stops the app, copies the database, compares the row counts
+./openupscale.sh start
+```
+
+The old volume `openupscale_postgres_data` is kept, and a dump is saved in `results/backups/`. Delete both when you are satisfied. If the copy fails, only the new volume is removed.
+
+### Checking the images
+
+`scripts/scan_images.sh` fails on HIGH and CRITICAL vulnerabilities, using [Trivy](https://trivy.dev). Accepted findings, each with its reason, are in `scripts/release/`.

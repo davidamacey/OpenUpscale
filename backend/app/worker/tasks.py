@@ -21,7 +21,7 @@ app = make_celery(load_settings().broker_url)
 @cache
 def context() -> Context:
     settings = load_settings()
-    return Context(settings, make_sessions(settings.database_url))
+    return Context(settings, make_sessions(settings))
 
 
 @app.task(name="openupscale.render_round")

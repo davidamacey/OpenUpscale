@@ -17,6 +17,7 @@ echo "$*" >> "$FAKE/docker.log"
 case "$1 $2" in
     "info --format") [[ $3 == *Runtimes* ]] && echo "${FAKE_RUNTIMES-{\\"nvidia\\":1}}" || echo "$FAKE" ;;
     "image inspect") grep -qxF "$3" "$FAKE/images" 2> /dev/null ;;
+    "volume inspect") grep -qxF "$3" "$FAKE/volumes" 2> /dev/null ;;
     "pull "*) echo "$2" >> "$FAKE/images" ;;
     "build --build-context") echo openupscale-runner:local >> "$FAKE/images" ;;
     "compose --env-file" | "compose build")
@@ -69,10 +70,12 @@ class Machine:
             "OPENUPSCALE_MEDIA_ROOTS": str(self.home),
         }
 
-    def run(self, script: str, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
+    def run(
+        self, script: str, *args: str, typed: str = "", **env: str
+    ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [str(self.repo / script), *args], env={**self.env, **env}, capture_output=True,
-            text=True, check=False, stdin=subprocess.DEVNULL,
+            text=True, check=False, input=typed,
         )  # fmt: skip
 
     def setup(self, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
@@ -84,6 +87,9 @@ class Machine:
     def docker_log(self) -> str:
         log = self.fake / "docker.log"
         return log.read_text() if log.exists() else ""
+
+    def secret(self, name: str) -> str:
+        return (self.repo / "secrets" / name).read_text().strip()
 
     def setting(self, name: str) -> str:
         lines = (self.repo / ".env").read_text().splitlines()
@@ -161,14 +167,16 @@ def test_web_install_needs_no_editing_and_keeps_settings(machine: Machine) -> No
     assert machine.setting("MEDIA_MOVIES") == str(films)
     assert Path(machine.setting("MEDIA_HOME")).is_dir()
     assert machine.setting("APP_PORT") == "6000"
-    password = machine.setting("POSTGRES_PASSWORD")
-    assert password != "change-me"
+    password = machine.secret("db_password")
+    assert len(password) == 64
     assert password not in result.stdout + result.stderr
-    assert (machine.repo / ".env").stat().st_mode & 0o077 == 0
+    assert password not in (machine.repo / ".env").read_text()
+    for private in (".env", "secrets", "secrets/db_password"):
+        assert (machine.repo / private).stat().st_mode & 0o077 == 0
 
     again = machine.setup("--yes")
     assert again.returncode == 0, again.stderr
-    assert machine.setting("POSTGRES_PASSWORD") == password
+    assert machine.secret("db_password") == password
     assert machine.setting("MEDIA_MOVIES") == str(films)
     assert builds(machine) == (1, 1)
 
@@ -227,7 +235,8 @@ def test_doctor_checks_the_web_app_without_printing_secrets(machine: Machine) ->
     assert "does not answer" in broken.stdout
     for result in (good, broken):
         assert "do-not-print" not in result.stdout + result.stderr
-        assert machine.setting("POSTGRES_PASSWORD") not in result.stdout + result.stderr
+        assert machine.secret("db_password") not in result.stdout + result.stderr
+    assert "still in .env" in good.stdout
 
 
 @pytest.mark.parametrize(
@@ -316,7 +325,8 @@ def test_files_without_a_final_newline_are_not_glued(machine: Machine) -> None:
     store = machine.home / "store"
     result = machine.setup("--yes", "--gpu", "0", "--models-dir", str(store))
     assert result.returncode == 0, result.stdout + result.stderr
-    assert machine.setting("PLEX_TOKEN") == "abc123"
+    assert machine.secret("plex_token") == "abc123"
+    assert machine.setting("PLEX_TOKEN") == ""
     assert machine.setting("WORKER_GPU") == "0"
     assert (machine.repo / "config.local").read_text().splitlines()[0] == "OTHER=1"
 

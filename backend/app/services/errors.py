@@ -21,3 +21,13 @@ class Conflict(ServiceError):
 
 class Unavailable(ServiceError):
     pass
+
+
+class NotSignedIn(ServiceError):
+    pass
+
+
+class TooManyAttempts(ServiceError):
+    def __init__(self, retry_after_s: int) -> None:
+        super().__init__(f"too many attempts, try again in {retry_after_s} seconds")
+        self.retry_after_s = retry_after_s

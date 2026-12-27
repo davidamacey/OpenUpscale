@@ -14,7 +14,8 @@ TARGET = Path(__file__).resolve().parents[1] / "openapi.json"
 
 def document() -> str:
     # No database or broker is contacted to describe the routes.
-    app = create_app(load_settings(), sessions=make_sessions("sqlite://"))
+    settings = load_settings().model_copy(update={"database_url": "sqlite://"})
+    app = create_app(settings, sessions=make_sessions(settings))
     return json.dumps(app.openapi(), indent=2, sort_keys=True) + "\n"
 
 

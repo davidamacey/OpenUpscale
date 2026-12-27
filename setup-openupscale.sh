@@ -193,7 +193,6 @@ draft_env() {
         cat "$ROOT/.env.example" > "$draft"
         set_env "$draft" PUID "$(id -u)"
         set_env "$draft" PGID "$(id -g)"
-        set_env "$draft" POSTGRES_PASSWORD "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
         set_env "$draft" MODEL_STORE_DIR "$model_store"
         set_env "$draft" WORKER_GPU "$gpu"
     fi
@@ -352,7 +351,11 @@ if [[ -n $models_dir ]]; then
     end_line "$ROOT/config.local"
     printf 'MODEL_STORE_DIR=%q\n' "$models_dir" >> "$ROOT/config.local"
 fi
-((! web)) || make_folders
+if ((web)); then
+    make_folders
+    # Also moves the secrets that an earlier version kept in .env.
+    "$ROOT/scripts/make_secrets.sh" "$draft"
+fi
 
 has_image "$IMAGE" || docker pull "$IMAGE"
 docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=all "$IMAGE" \
@@ -377,6 +380,7 @@ echo "Ready."
 echo "  Try:     ./openupscale.sh preview <some video>"
 if ((web)); then
     port=$(env_value APP_PORT)
+    ! database_not_copied || echo "  First:   scripts/migrate_pg17_to_18.sh copies your database to PostgreSQL 18"
     echo "  Web app: ./openupscale.sh start, then open http://127.0.0.1:${port:-5480}"
 fi
 echo "  Check:   ./openupscale.sh doctor"

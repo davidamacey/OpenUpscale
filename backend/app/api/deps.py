@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.services.dispatch import Dispatcher
 from app.services.plex import PlexLibrary
+from app.services.signin import Household
 
 
 def _session(request: Request) -> Iterator[Session]:
@@ -30,7 +31,12 @@ def _plex(request: Request) -> PlexLibrary:
     return request.app.state.plex
 
 
+def _household(request: Request) -> Household | None:
+    return request.app.state.household
+
+
 Db = Annotated[Session, Depends(_session)]
 Config = Annotated[Settings, Depends(_settings)]
 Queue = Annotated[Dispatcher, Depends(_dispatcher)]
 Plex = Annotated[PlexLibrary, Depends(_plex)]
+SignIn = Annotated[Household | None, Depends(_household)]

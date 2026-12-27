@@ -20,6 +20,7 @@ STATUS = {
     errors.Invalid: 400,
     errors.Conflict: 409,
     errors.Unavailable: 503,
+    errors.NotSignedIn: 401,
 }
 # 422 is a request that does not fit the contract; it has the same body as every other error.
 RESPONSES = {code: {"model": Error} for code in (*STATUS.values(), 422)}
@@ -39,6 +40,11 @@ def install(app: FastAPI) -> None:
             f"{'.'.join(map(str, item['loc'][1:]))}: {item['msg']}" for item in error.errors()
         )
         return JSONResponse({"detail": found}, status_code=422)
+
+    @app.exception_handler(errors.TooManyAttempts)
+    def slow_down(_request: Request, error: errors.TooManyAttempts) -> JSONResponse:
+        headers = {"Retry-After": str(error.retry_after_s)}
+        return JSONResponse({"detail": str(error)}, status_code=429, headers=headers)
 
     @app.exception_handler(PoolTimeout)
     def busy(_request: Request, _error: PoolTimeout) -> JSONResponse:
