@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Fixed: with ffmpeg 6.1, which Ubuntu 24.04 has, half of the interlaced videos could be taken for shifted fields,
+  because ffmpeg crashed while they were measured. A measurement that fails now counts as interlaced.
 - `scripts/backup.sh` saves the web app's database and puts a saved one back.
 - For a public repository: issue and pull request templates, a hook against private addresses, e-mails and credentials,
   Dependabot, and a weekly vulnerability scan in CI. `scripts/release/build_push.sh` builds, scans and (with `--push`)

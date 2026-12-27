@@ -2,6 +2,7 @@
 
 import csv
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -128,6 +129,19 @@ def test_detects_every_lossy_clip(
 # On this pan idet cannot decide any frame after matching with the right field order.
 def test_interlaced_video_idet_cannot_judge_is_not_mistaken_for_film(tmp_path: Path) -> None:
     source = lossy_clip(tmp_path / "a.mkv", "interlaced_tff", "xvid_q3", 8)
+    assert motion("detect_motion", source) == "bob tff"
+
+
+def test_an_ffmpeg_that_crashes_while_matching_is_no_sign_of_clean_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = clip(tmp_path / "a.mkv", "50", INTERLEAVE, 100)
+    real = shutil.which("ffmpeg")
+    fake = tmp_path / "bin/ffmpeg"
+    fake.parent.mkdir()
+    fake.write_text(f'#!/bin/sh\ncase "$*" in *fieldmatch*) exit 139 ;; esac\nexec {real} "$@"\n')
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", str(fake.parent), prepend=":")
     assert motion("detect_motion", source) == "bob tff"
 
 
