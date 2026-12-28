@@ -228,6 +228,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         state.worker: ("gpu0",),
         state.save_worker: ("gpu0", 0, None, now),
         state.save_encoders: ("gpu0", []),
+        state.save_lacks: ("gpu0", {}),
     }
 
 
