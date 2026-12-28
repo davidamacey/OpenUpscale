@@ -9,7 +9,7 @@ nothing leaves your machine. Built on Real-ESRGAN, SPAN, NVIDIA's video librarie
 
 Linux, an NVIDIA GPU with its driver, Docker with the
 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html),
-`ffmpeg`, and about 15 GB of free disk (25 GB if you build the images yourself).
+`ffmpeg`, and about 25 GB of free disk.
 
 ## Install
 

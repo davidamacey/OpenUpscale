@@ -354,7 +354,7 @@ fi
 if ((web)) && ! { has_image "${web_images[0]}" && has_image "${web_images[1]}" && has_image "${web_images[2]}"; }; then
     build_web=1
     if ((published_runner)); then
-        downloads+=("images from Docker Hub: about 5 GB download, 9 GB on disk, with NVIDIA's CUDA libraries"
+        downloads+=("images from Docker Hub: about 5 GB download, 8 GB on disk, with NVIDIA's CUDA libraries"
             "  under NVIDIA's terms, which you accept by going on (docs/licences.md)")
     else
         downloads+=("web app images: about 1 GB download, 2 GB on disk")

@@ -6,7 +6,7 @@
 | an NVIDIA graphics card and its driver | the models and the video encoder run on it |
 | Docker with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html) | every model runs in a container, without network access |
 | `ffmpeg` and `ffprobe` | reading files, motion detection, and joining sound and picture |
-| about 15 GB of free disk, or 25 GB to build the images | the images and weights; finished videos come on top |
+| about 25 GB of free disk | the images and weights; finished videos come on top |
 
 Setup installs none of the first four, since they need administrator rights. It says which one is missing and how to add it.
 

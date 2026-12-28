@@ -34,7 +34,7 @@ PIP = (
 PIP_SHA256 = "5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb"
 TIMEOUT_S = 60
 # Unpacked, with room for the download beside it.
-NEEDS_GB = 12
+NEEDS_GB = 14
 SEEDVR = Path("/opt/seedvr/bin/python")
 VSR = ("vsr", "vsr-ultra")
 SEEDVR_ENGINES = ("seedvr2-3b", "seedvr2-7b")
