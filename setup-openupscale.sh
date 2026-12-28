@@ -277,6 +277,9 @@ choose_media() {
         unset_value "$name" || configured=$(env_value "$name")
         if [[ -n ${given[$kind]:-} ]]; then
             media[$kind]=${given[$kind]}
+        elif [[ -z $configured && -z $media_root ]] && ((! interactive)) && web_is_set_up; then
+            # An update that cannot ask adds no folder: an unused one may have been left out on purpose.
+            media[$kind]=""
         else
             found=$(usual_folders "$kind" | sed -n 1p)
             # A configured folder stays unless --media finds one of its kind.

@@ -350,6 +350,21 @@ def test_media_option_keeps_folders_it_does_not_find(machine: Machine) -> None:
     assert machine.setting("MEDIA_MOVIES") == str(films)
 
 
+def test_an_update_adds_no_media_folder_that_nobody_asked_for(machine: Machine) -> None:
+    films = machine.home / "films"
+    films.mkdir()
+    install_web(machine, "--movies", str(films))
+    assert machine.setting("MEDIA_TV") == ""
+    (machine.home / "tv").mkdir()  # there now, or at first left out on purpose
+    again = machine.setup("--yes")
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert machine.setting("MEDIA_TV") == ""
+    assert machine.setting("MEDIA_MOVIES") == str(films)
+    asked = machine.setup("--yes", "--media", str(machine.home))  # control: asking still adds it
+    assert asked.returncode == 0, asked.stdout + asked.stderr
+    assert machine.setting("MEDIA_TV") == str(machine.home / "tv")
+
+
 def test_files_without_a_final_newline_are_not_glued(machine: Machine) -> None:
     install_web(machine)
     env_file = machine.repo / ".env"
@@ -457,7 +472,7 @@ def test_a_yes_to_nvidias_terms_is_kept_and_downloads_nothing_more(machine: Mach
     assert result.returncode == 0, result.stdout + result.stderr
     assert machine.setting("NVIDIA_LICENSE_ACCEPTED") == "yes"
     assert "nvidia_parts.py" not in machine.docker_log()
-    assert "5 GB" not in result.stdout
+    assert "from NVIDIA" not in result.stdout  # the download of its parts that setup once listed
     assert "NVIDIA's terms are accepted" in machine.doctor().stdout
     assert machine.setup("--yes").returncode == 0
     assert machine.setting("NVIDIA_LICENSE_ACCEPTED") == "yes"
