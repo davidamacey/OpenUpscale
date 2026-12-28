@@ -22,6 +22,14 @@ release notes [0.2.0](docs/releases/v0.2.0.md), [0.1.1](docs/releases/v0.1.1.md)
 - With the images from Docker Hub, the worker replaces the one built on your machine.
 - Where Python has no x264 and x265, as in the published worker, the separate `ffmpeg` program encodes with them.
 
+### Fixed
+
+- A media folder that goes away now holds the queue; it no longer fails every waiting video.
+- A video that stops the worker three times is marked failed instead of starting for ever.
+- A video whose upscaled name would be too long is left out when queueing, with a message.
+- The page finds the api again after its container is made anew, and changes to previews are no longer refused over plain HTTP.
+- A graphics card that does not answer now says what to do.
+
 ### Removed
 
 - **SeedVR2** (`seedvr2-3b`, `seedvr2-7b`): it made less than one picture a second. Finished work that used it still lists and opens. Its weight files stay in the model store until you delete them.
