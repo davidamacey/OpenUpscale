@@ -1,13 +1,13 @@
 # Way ahead
 
 The one plan for this repo, in order. Each stage ends with a gate; do not start the next one until it passes.
-Evidence: [audit](audit-2026-12-24.md) (IDs below), [research index](research/README.md).
+Evidence: [research index](research/README.md).
 
-**Where it stands, 27 December 2026 (version 0.1.0):**
+**Where it stands, 27 December 2026 (version 0.1.1):**
 
 | Stage | State |
 | --- | --- |
-| 1 Trustworthy results | done but for one motion mode for each part of a file (C2) |
+| 1 Trustworthy results | done but for one motion mode for each part of a file |
 | 2 Engines | done, and more: also `general`, `x4plus` and SeedVR2, and TensorRT for all but NVIDIA's and SeedVR2 |
 | 3 Pilot | **next.** The tools are built; the blind rounds need the owner's eyes |
 | 4 One season, then batch | whole episodes ran through the queue, on one card and on two at once ([what was checked](models.md#what-was-checked)); a season in one go did not |
@@ -24,17 +24,17 @@ What was tested and what was not: [handover](handover.md#what-is-verified-and-wh
 
 ## Stage 1: make results trustworthy (no GPU)
 
-| Step | Audit | Why |
-| --- | --- | --- |
-| Check every output (length, frames, streams) before naming it | B2 | catches whatever else goes wrong |
-| Keep timestamps, rotation and colour right; handle streams mkv refuses (BT.601 to BT.709 for untagged SD) | D1, D2, D3, E1 | audio sync, phone video, colour; affects any comparison |
-| Fix motion detection on lossy telecine, with lossy test clips; then mixed film and video | C1, C2 | wrong on the usual codec of old rips |
-| Camcorder and phone formats; name collisions; aspect override | A3, A4, D4 | needed for home videos |
-| Encoder follows `--gpu`; preview start; skip HD sources; `flock` per output | A5 to A10 | safe batch runs on three cards |
+| Step | Why |
+| --- | --- |
+| Check every output (length, frames, streams) before naming it | catches whatever else goes wrong |
+| Keep timestamps, rotation and colour right; handle streams mkv refuses (BT.601 to BT.709 for untagged SD) | audio sync, phone video, colour; affects any comparison |
+| Fix motion detection on lossy telecine, with lossy test clips; then mixed film and video | wrong on the usual codec of old rips |
+| Camcorder and phone formats; name collisions; aspect override | needed for home videos |
+| Encoder follows `--gpu`; preview start; skip HD sources; `flock` per output | safe batch runs on three cards |
 
 The runner in stage 2 handles timing, rotation and colour, so build those into it rather than twice in bash.
 
-Status 2026-12-27: all of these are done except one motion mode per part of a file (C2); see the table in the [audit](audit-2026-12-24.md). C1 is fixed and tested on generated clips. Still unreliable: fast pans in interlaced video (read as
+Status 2026-12-27: all of these are done except one motion mode per part of a file. Motion detection on lossy telecine is fixed and tested on generated clips. Still unreliable: fast pans in interlaced video (read as
 progressive, or with the field order backwards), field-shifted film at low bitrates, mostly still film, and it has not
 been checked on a range of real episodes: compare the detected motion with the picture before judging a clip.
 

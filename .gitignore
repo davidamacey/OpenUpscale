@@ -57,7 +57,7 @@ results/
 *.pyc
 config.local
 
-# Docs site
-node_modules/
+# Docs site (no slash: a worktree links to the main one)
+node_modules
 docs-site/build/
 docs-site/.docusaurus/

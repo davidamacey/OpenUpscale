@@ -3,7 +3,6 @@
 # Run on everything (the integration branch, CI):
 #   .venv/bin/pre-commit run --all-files
 #   .venv/bin/pre-commit run --all-files --hook-stage pre-push
-# Revs come from the claude-setup kit; run its standards_drift.py to see what is behind.
 # legacy/ is archived earlier work and third_party/ is imported as delivered; neither is edited here.
 exclude: ^(legacy|third_party)/
 repos:

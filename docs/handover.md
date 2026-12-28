@@ -1,6 +1,6 @@
 # Handover
 
-For whoever works on the code next, person or agent. State of 27 December 2026, version 0.1.0 ([release notes](releases/v0.1.0.md)). Details are in the linked documents; when this page and the code
+For whoever works on the code next, person or agent. State of 27 December 2026, version 0.1.1 ([release notes](releases/v0.1.1.md)). Details are in the linked documents; when this page and the code
 disagree, the code is right.
 
 ## Where things are
@@ -79,12 +79,12 @@ end, three cards, other distributions and other cards. The list with reasons is 
 ## Open
 
 1. The pilot: blind rounds on held-out clips for each kind of source ([roadmap](roadmap.md), stage 3), then one season.
-2. One motion mode for each part of a file that mixes film and video ([audit](audit-2026-12-24.md), C2).
+2. One motion mode for each part of a file that mixes film and video ([known limits](releases/v0.1.0.md#known-limits)).
 3. Models that look at several pictures, a warm runner and the other packages of the [GPU pipeline](design/gpu_pipeline_plan.md).
 4. TensorRT alone is at the limit of the picture check with `anime`. Where a test card or the like makes it fail, the shared engine takes over on that card
    for good ([pipeline](design/gpu_pipeline_plan.md#18-start-up-x2plus-and-x4plus)).
 5. While `ALLOWED_HOSTS` is empty and sign-in is off, DNS rebinding is possible ([who can open it](usage.md#who-can-open-it)).
-6. Version 0.1.0 is prepared but not tagged, and the repository and its images are not published: [release steps](../CONTRIBUTING.md#release), from step 2.
+6. The worker's images cannot be published as they are: [licences](licences.md) says what would have to change.
 
 ## Open options
 

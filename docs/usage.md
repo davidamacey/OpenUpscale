@@ -2,7 +2,7 @@
 
 ## Install
 
-`./setup-openupscale.sh` checks the machine, says what it will download and how big it is, then installs only what is missing. Run it again at any time. After updating OpenUpscale, add `--rebuild` to build the images again. Settings are saved only when the whole run succeeds.
+`./setup-openupscale.sh` checks the machine, says what it will download and how big it is, then installs only what is missing. Run it again at any time. After updating OpenUpscale, add `--rebuild` to build the images again. With `--published`, the web app's api and page come from [Docker Hub](#published-images). Settings are saved only when the whole run succeeds.
 
 | Installed | Download | On disk |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ What belongs to the machine is in `.env`, the only settings file, which setup wr
 
 ### Who can open it
 
-The page listens on this machine only. `APP_BIND=0.0.0.0` in `.env` opens it to your home network, where anybody can then use it.
+The page listens on this machine only, and asks nobody to sign in. `APP_BIND=0.0.0.0` in `.env` opens it to your home network, where anybody can then use it and see your videos: set a passphrase first (below). It is made for a home network: do not put it on the internet.
 
 It opens by the address of the machine or by any name, and other apps and scripts can call it. Only changes that a page of another web site asks for are refused. A reverse proxy must therefore pass on the `Host` it was asked for, or send `X-Forwarded-Host`.
 
@@ -139,7 +139,7 @@ Plex is optional. Without it the browser uses pictures beside the videos, or a s
 
 ### Published images
 
-Once a release is on Docker Hub, `docker-compose.prod.yml` in `COMPOSE_FILE` takes the api and the page from there, and `IMAGE_TAG` pins the version. The workers' image holds NVIDIA's libraries and is always built on your machine.
+`./setup-openupscale.sh --web --published` takes the api and the page from Docker Hub, in the version of the files you have, and builds only the worker. It adds `docker-compose.prod.yml` to `COMPOSE_FILE` in `.env` and sets `IMAGE_TAG`. Later runs of setup keep it so; to build them again yourself, take the file out of `COMPOSE_FILE` and run setup. The worker is always built on your machine, because of the [licences](licences.md) of what it holds.
 
 ### Updating from PostgreSQL 17
 

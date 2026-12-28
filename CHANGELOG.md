@@ -1,9 +1,32 @@
 # Changelog
 
 Format: [Keep a Changelog](https://keepachangelog.com/). In plain words, with what is and is not tested:
-[release notes](docs/releases/v0.1.0.md).
+release notes [0.1.1](docs/releases/v0.1.1.md), [0.1.0](docs/releases/v0.1.0.md).
 
 ## [Unreleased]
+
+## [0.1.1] - 2026-12-27
+
+The first public release. The pictures are the same as in 0.1.0.
+
+### Added
+
+- `./setup-openupscale.sh --published` takes the web app's api and page from Docker Hub, in the version of the files here.
+- [docs/licences.md](docs/licences.md): which images are published, and why the worker is built on your machine.
+- The published images name their source and licence, and the **About** box links to the source code.
+
+### Changed
+
+- Setup says that NVIDIA's libraries come under NVIDIA's terms before it asks to go on.
+- The documents say plainly that there is no sign-in until a passphrase is set.
+
+### Removed
+
+- Working notes and audits of finished work from `docs/`.
+
+### Fixed
+
+- `doctor` and `scripts/set_passphrase.sh` looked for images built here when the web app runs on those from Docker Hub.
 
 ## [0.1.0] - 2026-12-27
 
@@ -117,5 +140,6 @@ The first release. "Changed", "Removed" and "Fixed" speak to those who used a co
 - `scripts/scan_images.sh` fails on HIGH and CRITICAL vulnerabilities and refuses an image that was not built from the
   files here. A hook refuses private addresses, e-mails and credentials at commit.
 
-[Unreleased]: https://github.com/davidamacey/OpenUpscale/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/davidamacey/OpenUpscale/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/davidamacey/OpenUpscale/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/davidamacey/OpenUpscale/releases/tag/v0.1.0
