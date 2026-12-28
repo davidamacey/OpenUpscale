@@ -12,12 +12,10 @@ Measured on 27 December 2026 on one RTX A6000: live action of 640x480 to 1440x10
 | `general` | 30.6 | **36.0** (35.6 to 36.0) | 4 s | 1.6 GB | 2.0 GB |
 | `x2plus` | 9.3 | **10.0** (6.1 to 10.2) | 6 s | 2.6 GB | 1.9 GB |
 | `x4plus` | 1.4 | **1.6** (1.6 to 1.6) | 9 s | 12.5 GB | 2.4 GB |
-| `seedvr2-3b` | 0.8 | **0.9** (0.7 to 0.9) | 89 s | 20.7 GB | 2.3 GB |
-| `seedvr2-7b` | 0.7 | **0.9** (0.7 to 0.9) | 110 s | 28.6 GB | 2.0 GB |
 
 - **Whole run** is what you wait for: starting, copying the sound, and the checks at the end. Most of the difference is the same few seconds for a long video, which therefore comes near the speed of the loop. The very first run of a model on a card also builds its engine, once.
 - **The loop** is reading, enlarging and encoding at once, after the first pictures.
-- `x4plus` and SeedVR2 were timed on a clip of 277 pictures (10 s), the others on 2010. So the start weighs much more in their whole runs, and their sizes are from another clip.
+- `x4plus` was timed on a clip of 277 pictures (10 s), the others on 2010. So the start weighs much more in their whole runs, and their sizes are from another clip.
 - The size is that of the finished file with its sound. It follows the picture: more detail and noise take more room.
 - The machine was shared: other programs used its processors (load 25 to 58 on 48 threads), and now and then the card: the slowest runs of `anime` and `x2plus` were disturbed. The fast models gain most from a quiet machine. On a quieter one the loop made 105 pictures a second with `span`, 95 with `anime`, 40 with `general`, 11 with `x2plus` and 1.5 with `x4plus`.
 - The two NVIDIA models (`vsr`, `vsr-ultra`) have no row here. They work and passed the same checks. NVIDIA's licence does not let their timings be passed on: measure your own with `scripts/bench.py`.
@@ -40,7 +38,7 @@ Measured on 27 December 2026 on one RTX A6000: live action of 640x480 to 1440x10
 | Trimmed MP4 | cut without encoding, as phones do | pass after a fix: such a file was refused at the end |
 | Web app | a job per codec, a preview with four versions, a blind round of six models, pause, move, cancel, try again, a season and a show counted before queueing | pass; the app refuses `av1` when no card can encode it |
 | Whole episodes | through the web app's queue: 25 minutes with `general` (36,839 pictures), 25 minutes of telecined film and 22 minutes of 624x350 with `span` | pass after two fixes: film with packets that hold no picture lost its time and was refused |
-| An RTX 3080 Ti, 12 GB | every model, each on 10 s of film | pass; SeedVR2 says how much memory it lacks and stops. `x4plus` fits, at about the A6000's speed |
+| An RTX 3080 Ti, 12 GB | every model, each on 10 s of film | pass. `x4plus` fits, at about the A6000's speed |
 | Two cards at once | two RTX A6000 (`--gpu 0,2`): five videos, a preview, a cancelled and a repeated job | pass: one video on each card, the preview went before the waiting ones, the cancelled job left no file |
 | Installation | from a fresh clone, beside a running installation, with a video through its queue; `scripts/backup.sh` and `--restore` there with another installation's database | pass, the same number of rows in every table |
 
@@ -65,15 +63,13 @@ XviD and DivX store a packet of a few bytes where nothing changes. Four of 24 sa
 | `RealESRGAN_x2plus.pth` (2x) | model store | general pictures, slow | yes, `x2plus` |
 | NVIDIA Video Super Resolution | runner image | compressed video of at least 360 lines | yes, `vsr` and `vsr-ultra` ([notes](research/nvidia.md)) |
 | `RealESRGAN_x4plus.pth` (4x) | model store | general pictures, very slow | yes, `x4plus` |
-| `seedvr2_3b_fp16.safetensors`, `seedvr2_7b_fp16.safetensors` | model store | short, badly damaged scenes; very slow, 22 or 26 GB of graphics memory | yes, `seedvr2-3b` and `seedvr2-7b`, in ComfyUI's code |
 | `realesrgan-plus-anime` (4x) | video2x image | anime stills | no |
 | Real-CUGAN (2x to 4x, several denoise levels) | video2x image | anime | no |
 | Anime4K shaders | video2x image | anime, very fast | no |
 | RIFE | video2x image | frame interpolation, not upscaling | no, and not wanted |
 | LTX 2.3 / 2.5 latent upscalers | NAS model store | LTX's internal latents | no: a file would need encoding into latents first; untested |
 
-Docker images: `openupscale-runner` runs every engine but SeedVR2, `openupscale-seedvr` that too (both
-`scripts/build_runner.sh`); the video2x image is no longer
+Docker images: `openupscale-runner` runs every engine (`scripts/build_runner.sh`); the video2x image is no longer
 used. A generic PyTorch CUDA image and
 several FFmpeg images are also present.
 

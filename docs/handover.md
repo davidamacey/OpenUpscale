@@ -84,7 +84,6 @@ end, three cards, other distributions and other cards. The list with reasons is 
 4. TensorRT alone is at the limit of the picture check with `anime`. Where a test card or the like makes it fail, the shared engine takes over on that card
    for good ([pipeline](design/gpu_pipeline_plan.md#18-start-up-x2plus-and-x4plus)).
 5. While `ALLOWED_HOSTS` is empty and sign-in is off, DNS rebinding is possible ([who can open it](usage.md#who-can-open-it)).
-6. The published worker has no SeedVR2, whose program is in part ComfyUI's under the GPL ([licences](licences.md)).
 
 ## Open options
 

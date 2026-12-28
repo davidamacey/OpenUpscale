@@ -9,18 +9,22 @@ release notes [0.2.0](docs/releases/v0.2.0.md), [0.1.1](docs/releases/v0.1.1.md)
 
 ### Added
 
-- The worker is on Docker Hub: with `./setup-openupscale.sh --published` nothing is built any more, and the command line uses the same image.
-- `NVIDIA_LICENSE_ACCEPTED` in `.env`, and `--accept-nvidia-license` for setup: with a yes your machine downloads TensorRT, NPP and `nvidia-vfx` from NVIDIA, once. Without
-  it the `vsr` models are off and the others run in PyTorch.
+- One command installs and starts the app, without a clone or a build: `curl ... setup-openupscale.sh | bash`.
+- The worker is on Docker Hub too. It holds NVIDIA's TensorRT, NPP and `nvidia-vfx`, used only with `NVIDIA_LICENSE_ACCEPTED=yes` in `.env` (setup asks, or
+  `--accept-nvidia-license`); without it the `vsr` models are off and the others run in PyTorch.
 - The **Models** page says which models cannot run in this installation, and why.
-- An [additional permission](LICENSE-EXCEPTION.md) to the AGPL: OpenUpscale may be combined with NVIDIA's libraries, and with MKL and OpenSSL as PyTorch and OpenCV bring them.
-- `scripts/release/check_image.py` refuses a worker image that holds what may not be passed on.
+- `scripts/release/check_image.py` refuses a worker image that holds what it may not.
 
 ### Changed
 
-- **With `--published`, the worker from Docker Hub replaces the one built on your machine.** It has no SeedVR2, and NVIDIA's parts only after your yes
-  ([how to keep building it](docs/licences.md#what-the-published-worker-leaves-out)).
+- Setup saves the database before it updates a running installation; `doctor` names `logs migrate` when that step failed, and warns of a page open to the network without sign-in. Downloads that stall now end and can be run again.
+- **Setup now takes the images from Docker Hub and installs the web app, with every model,** unless you add `--build` (or `--cli` for the command line alone). An installation keeps what it has.
+- With the images from Docker Hub, the worker replaces the one built on your machine.
 - Where Python has no x264 and x265, as in the published worker, the separate `ffmpeg` program encodes with them.
+
+### Removed
+
+- **SeedVR2** (`seedvr2-3b`, `seedvr2-7b`): it made less than one picture a second. Finished work that used it still lists and opens. Its weight files stay in the model store until you delete them.
 
 ## [0.1.1] - 2026-12-27
 

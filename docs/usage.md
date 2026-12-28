@@ -2,19 +2,18 @@
 
 ## Install
 
-`./setup-openupscale.sh` checks the machine, says what it will download and how big it is, then installs only what is missing. Run it again at any time. After updating OpenUpscale, add `--rebuild` to build the images again. With `--published`, the images come from [Docker Hub](#published-images) and nothing is built. Settings are saved only when the whole run succeeds.
+`./setup-openupscale.sh` checks the machine, says what it will download and how big it is, then installs only what is missing. Run it again at any time. The images come from [Docker Hub](#published-images) and nothing is built. With `--build` they are built on your machine; after updating the code, add `--rebuild` to build them again. Settings are saved only when the whole run succeeds.
 
 | Installed | Download | On disk |
 | --- | --- | --- |
-| model runner and weights | 12 GB | 21 GB |
-| web app, with `--web` | about 1 GB | 2 GB |
-| or everything, with `--published` | 4 GB | 8 GB |
-| NVIDIA's parts for that, after your yes | 5 GB | 5 GB |
+| web app and command line (images from Docker Hub) | 7 GB | 13 GB |
+| model weights | 420 MB | 420 MB |
+| or, with `--build`: the model runner and the app built here | 9 GB | 16 GB |
 
 For scripts, add `--yes` (nothing is asked) and give the choices as options:
 
 ```bash
-./setup-openupscale.sh --web --yes --media /mnt/media --movies /mnt/films --port 5480
+./setup-openupscale.sh --yes --media /mnt/media --movies /mnt/films --port 5480
 ```
 
 `--media DIR` looks for `tv`, `movies`, `home` and `pictures` folders inside `DIR`. A kind that is not found gets an empty folder, so no file needs editing. `--models-dir DIR` puts the weights elsewhere. `--dry-run` shows the downloads and changes nothing.
@@ -38,7 +37,6 @@ Docker, the NVIDIA driver, the [NVIDIA Container Toolkit](https://docs.nvidia.co
 
 - Preview before a long run. The default model was made for animation: on live action it sharpens edges and removes noise, but can make skin, wood and fabric look smooth or painted and can distort small text.
 - Speed depends on the model. From 640x480 to 1080p an RTX A6000 finishes a film or a show in less time than it plays with `span`, `anime` and `general`, and takes longer with `x2plus` and much longer with `x4plus`. True interlaced video has twice the pictures. See the [measured speeds](models.md#speed-and-size). The first run of a model on a card takes up to two minutes longer, once.
-- `seedvr2-3b` and `seedvr2-7b` are for short, badly damaged scenes. They are very slow, below one picture a second at 1440x1080 on an RTX A6000, and slower still with less than 24 GB free: a 20-minute episode takes eight to ten hours. They need a card with 22 GB (3B) or 26 GB (7B) of memory free, so a 12 GB card such as an RTX 3080 Ti cannot run them: the command line stops with a message, and the web app leaves them to a larger card. They redraw the picture and can invent detail, so try a preview first. Get their weights on the **Models** page or with `scripts/fetch_models.sh seedvr2` (24 GB for both).
 - Some files have the wrong shape in them, so that people look too wide or too narrow: `--aspect 4:3` or `--aspect 16:9` corrects it. A video that is one line off 16:9 or 4:3, as 624x350 is, gets the exact shape by itself; one that is further off keeps its own, and so may come out as 1944x1080.
 - Motion detection is automatic but not infallible. Check `info` and a preview; override with `--motion`.
 
@@ -141,16 +139,21 @@ Plex is optional. Without it the browser uses pictures beside the videos, or a s
 
 ### Published images
 
-`./setup-openupscale.sh --published` takes the images from Docker Hub, in the version of the files you have, for the web app and the command line. It adds `docker-compose.prod.yml` to `COMPOSE_FILE` in `.env` and sets `IMAGE_TAG`. Later runs of setup keep it so; to build them yourself, take the file out of `COMPOSE_FILE` and run setup.
+Setup takes the images from Docker Hub, in the version of the files you have, for the web app and the command line, and downloads every model (about 420 MB). It adds
+`docker-compose.prod.yml` to `COMPOSE_FILE` in `.env` and sets `IMAGE_TAG`. `--build` builds the images on your machine instead. An installation keeps what it was set up with, so an update never switches it.
 
-The published worker leaves out SeedVR2 and those of NVIDIA's parts that others may not simply pass on. For NVIDIA's, setup asks whether you accept NVIDIA's terms and then downloads them from NVIDIA; `--accept-nvidia-license` answers yes. The setting is `NVIDIA_LICENSE_ACCEPTED` in `.env`. Without them the `vsr` models are off and the others run in PyTorch, which is slower for most. The reasons, and how to have SeedVR2: [licences](licences.md).
+Run by `curl ... | bash`, it first downloads the files that run a release into `./openupscale` (`--dir DIR` chooses another folder) and starts the app at the end (`--no-start` does not).
+Options follow `bash -s --`, for example `... | bash -s -- --yes --media /mnt/media`.
+
+The worker image holds NVIDIA's TensorRT, NPP and `nvidia-vfx`, which are off until you accept NVIDIA's terms: setup asks, `--accept-nvidia-license` answers yes, and the setting is
+`NVIDIA_LICENSE_ACCEPTED` in `.env`. Without it the `vsr` models are off and the others run in PyTorch, which is slower for most ([licences](licences.md)).
 
 ### Updating from PostgreSQL 17
 
 Versions before 2026-12-26 kept the database in PostgreSQL 17. After updating:
 
 ```bash
-./setup-openupscale.sh --rebuild
+./setup-openupscale.sh             # add --rebuild if you build the images
 scripts/migrate_pg17_to_18.sh      # stops the app, copies the database, compares the row counts
 ./openupscale.sh start
 ```

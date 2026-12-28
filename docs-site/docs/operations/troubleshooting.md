@@ -12,9 +12,10 @@ Start with this. It changes nothing, and each problem comes with a line that fix
 
 | What you see | What to do |
 | --- | --- |
-| no such image | `./setup-openupscale.sh`, or `scripts/build_runner.sh` for the runner alone |
+| no such image | `./setup-openupscale.sh` |
 | `could not select device driver` from Docker | install the NVIDIA Container Toolkit, then restart Docker |
-| the web app is not set up | `./setup-openupscale.sh --web` |
+| a card "does not answer" and the queue waits | run `nvidia-smi` on this machine; if it works there, `./openupscale.sh stop`, then `start`, which makes the containers anew ([NVIDIA](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/troubleshooting.html)) |
+| the web app is not set up | `./setup-openupscale.sh` |
 | a media folder does not exist | mount it, or empty its line in `.env`; Docker refuses a missing folder on purpose |
 | the database is still in PostgreSQL 17 | [move it to 18](updating-postgres.md) |
 | `Invalid host header` | add the name to `ALLOWED_HOSTS`, or leave that empty |
@@ -33,7 +34,7 @@ Start with this. It changes nothing, and each problem comes with a line that fix
 
 ## A video waits
 
-The queue page says why: a card with too little free memory, a card that is switched off, too little disk space, or a paused queue. SeedVR2 waits for a card with 22 or 26 GB free.
+The queue page says why: a card with too little free memory, a card that is switched off, too little disk space, or a paused queue.
 
 ## The picture
 
@@ -50,7 +51,7 @@ The queue page says why: a card with too little free memory, a card that is swit
 ## It is slow
 
 - The first run of a model on a card builds its engine. Later runs do not.
-- Compare the speed with [Models measured](../models/measured.md). `x4plus` and SeedVR2 are slow on any card.
+- Compare the speed with [Models measured](../models/measured.md). `x4plus` is slow on any card.
 - Look at `nvidia-smi` for other programs on the card. Decoding is on the processor, so a busy one slows the fast models too.
 - `--clean denoise` slows the fastest models.
 - The log names the engine that ran. PyTorch where you expected TensorRT comes with the reason.

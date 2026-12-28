@@ -13,7 +13,6 @@ Setup installs none of the first four, since they need administrator rights. It 
 ## Graphics memory
 
 - The web app starts work on a card only while 5 GB of its memory are free. The [Settings page](../web-app/settings.md) changes that.
-- SeedVR2 needs 22 GB (3B) or 26 GB (7B) free. No other model has a stated minimum. [All models](../models/catalogue.md) says what each needs.
 - A model of your own is accepted if it needs no more than 4.5 GB.
 
 ## Encoding

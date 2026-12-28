@@ -8,10 +8,10 @@ Evidence: [research index](research/README.md).
 | Stage | State |
 | --- | --- |
 | 1 Trustworthy results | done but for one motion mode for each part of a file |
-| 2 Engines | done, and more: also `general`, `x4plus` and SeedVR2, and TensorRT for all but NVIDIA's and SeedVR2 |
+| 2 Engines | done, and more: also `general` and `x4plus`, and TensorRT for all but NVIDIA's |
 | 3 Pilot | **next.** The tools are built; the blind rounds need the owner's eyes |
 | 4 One season, then batch | whole episodes ran through the queue, on one card and on two at once ([what was checked](models.md#what-was-checked)); a season in one go did not |
-| 5 Extras | the web app and SeedVR2 are built; no face pass, by choice |
+| 5 Extras | the web app is built; SeedVR2 was tried and removed in 0.2.0 as too slow; no face pass, by choice |
 | 6 Speed | done in Python: pictures stay on the card and TensorRT runs the models ([comparison](comparison.md)). Rust is not planned ([why](design/rust_engine_option.md)) |
 
 What was tested and what was not: [handover](handover.md#what-is-verified-and-what-is-not).
