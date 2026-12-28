@@ -44,6 +44,8 @@ class Repo:
             shutil.copy(ROOT / name, self.root / name)
         (self.root / "frontend/src").mkdir(parents=True)
         shutil.copy(ROOT / "frontend/Dockerfile", self.root / "frontend/Dockerfile")
+        # It reads a real image; tests/test_check_image.py is about it.
+        (self.root / "scripts/release/check_image.py").write_text("#!/bin/sh\n")
         for name, text in {"docker": DOCKER, "trivy": '#!/bin/sh\necho "scanned $*"\n'}.items():
             (self.fake / "bin" / name).write_text(text)
             (self.fake / "bin" / name).chmod(0o755)
@@ -168,15 +170,22 @@ def uploads(repo: Repo) -> list[str]:
     return [line.removeprefix("push ") for line in log if line.startswith("push ")]
 
 
-def test_a_release_uploads_the_two_images_that_hold_nothing_of_nvidia(repo: Repo) -> None:
+def test_a_release_uploads_the_images(repo: Repo) -> None:
     committed(repo)
     done = repo.run("release/build_push.sh", "--push", "--version=1.2.3")
     assert done.returncode == 0, done.stderr
     assert uploads(repo) == [
         f"davidamacey/openupscale-{name}:{tag}"
-        for name in ("api", "frontend")
+        for name in ("api", "frontend", "worker")
         for tag in ("1.2.3", "latest")
     ]
+
+
+def test_a_release_uploads_nothing_when_the_worker_holds_what_it_may_not(repo: Repo) -> None:
+    (repo.root / "scripts/release/check_image.py").write_text("#!/bin/sh\nexit 1\n")
+    committed(repo)
+    assert repo.run("release/build_push.sh", "--push").returncode != 0
+    assert uploads(repo) == []
 
 
 def test_a_release_uploads_nothing_unless_asked(repo: Repo) -> None:

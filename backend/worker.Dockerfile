@@ -18,6 +18,7 @@ RUN --mount=type=bind,from=pip,target=/pip python /pip/pip.whl/pip install --no-
         -r /tmp/requirements.txt -r /tmp/grader-requirements.txt \
     && python -c "import cv2, PIL.Image, timm, torchmetrics, torchvision"
 ENV PYTHONUNBUFFERED=1 HOME=/tmp OPENUPSCALE_RUNNER=local OPENUPSCALE_GPU=0
+COPY LICENSE LICENSE-EXCEPTION.md NOTICE /usr/share/doc/openupscale/
 COPY openupscale.sh /app/openupscale.sh
 COPY scripts /app/scripts
 COPY runner /app/runner
@@ -27,6 +28,9 @@ COPY models/engines.tsv models/manifest.tsv /app/models/
 COPY backend/alembic.ini /app/backend/
 COPY backend/app /app/backend/app
 WORKDIR /app/backend
+LABEL org.opencontainers.image.source=https://github.com/davidamacey/OpenUpscale \
+    org.opencontainers.image.licenses=AGPL-3.0-only
 USER 1000:1000
-# The command is in docker-compose.yml: it names the card.
-ENTRYPOINT []
+# The command is in docker-compose.yml: it names the card. In the image from Docker Hub this first downloads NVIDIA's parts,
+# when that has been allowed; in one that was built here they are there.
+ENTRYPOINT ["python", "/app/runner/nvidia_parts.py", "start"]

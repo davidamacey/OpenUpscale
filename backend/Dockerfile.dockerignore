@@ -12,6 +12,7 @@
 !grader/frames.py
 !grader/source.py
 !LICENSE
+!LICENSE-EXCEPTION.md
 !NOTICE
 !VERSION
 **/__pycache__

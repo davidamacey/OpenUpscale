@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the web app's images and check that each one starts.
-# Usage: scripts/build_images.sh [--check] [api|worker|frontend|runner ...]   (default: the web app's three)
-# "runner" is the model runner's two images, with SeedVR2 and without.
+# Usage: scripts/build_images.sh [--check] [api|worker|frontend|runner|public-worker ...]   (default: the web app's three)
+# "runner" is the model runner's two images, with SeedVR2 and without. "public-worker" is the worker for Docker Hub.
 #   --check  build under a tag of its own that is removed again, and only what differs from the :local image. For the
 #            merge gate and CI: the images that the running app uses stay as they are.
 # BUILD_CACHE, such as type=gha, keeps the layers outside this machine:
@@ -40,10 +40,16 @@ build() { # build <image> <tag>
     local context file label cache=() args=()
     read -r context file <<< "$(image_recipe "$1")"
     label=$(image_inputs "$1")
-    if [[ $1 == worker ]]; then
-        label+=.$(inputs_label "$seedvr_tag")
-        args=(--build-arg "RUNNER_IMAGE=$seedvr_tag")
-    fi
+    case $1 in
+        worker)
+            label+=.$(inputs_label "$seedvr_tag")
+            args=(--build-arg "RUNNER_IMAGE=$seedvr_tag")
+            ;;
+        public-worker)
+            label+=.$(inputs_label "openupscale-public-runner:$tag")
+            args=(--build-arg "RUNNER_IMAGE=openupscale-public-runner:$tag")
+            ;;
+    esac
     [[ -z ${BUILD_CACHE:-} ]] \
         || cache=(--cache-from "$BUILD_CACHE,scope=$1" --cache-to "$BUILD_CACHE,scope=$1,mode=max")
     docker build --load --file "$ROOT/$file" --label "$INPUTS_LABEL=$label" "${args[@]}" "${cache[@]}" \
@@ -56,7 +62,8 @@ starts() { # starts <image> <tag>
     case $1 in
         runner | seedvr) "${run[@]}" "$2" --help > /dev/null ;;
         api) "${run[@]}" "$2" python -c "import app.main, app.worker.tasks" ;;
-        worker) "${run[@]}" "$2" python -c "import app.worker.tasks" ;;
+        public-runner) "${run[@]}" "$2" --help > /dev/null ;;
+        worker | public-worker) "${run[@]}" "$2" python -c "import app.worker.tasks" ;;
         frontend) "${run[@]}" --add-host openupscale-api:127.0.0.1 "$2" nginx -t ;;
     esac
 }
@@ -66,6 +73,7 @@ is_current() { # is_current <image>
     [[ $1 != runner ]] || is_current seedvr
 }
 
+if [[ " ${images[*]} " == *" public-worker "* ]]; then images=(public-runner "${images[@]}"); fi
 for image in "${images[@]}"; do
     [[ $image != seedvr ]] || image=runner
     image_recipe "$image" > /dev/null

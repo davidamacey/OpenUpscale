@@ -5,6 +5,9 @@
 !models/engines.tsv
 !models/manifest.tsv
 !openupscale.sh
+!LICENSE
+!LICENSE-EXCEPTION.md
+!NOTICE
 !scripts
 !runner
 !grader

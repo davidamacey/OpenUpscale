@@ -37,3 +37,5 @@ third_party/tv-restoration-lab/test_lab.py::LabTest.test_non_sdr	tests/test_outp
 third_party/tv-restoration-lab/test_lab.py::LabTest.test_gpu_commands_without_hardware	the kit is removed with its ffmpeg CUDA commands; the runner replaces them
 third_party/tv-restoration-lab/test_lab.py::LabTest.test_invalid_cadence	the kit is removed; openupscale.sh finds the cadence itself: tests/test_motion.py::test_detects_how_frames_were_stored
 third_party/tv-restoration-lab/test_lab.py::LabTest.test_capacity	the kit is removed; its arithmetic is text in docs/sources.md
+tests/test_images.py::test_a_release_uploads_the_two_images_that_hold_nothing_of_nvidia	tests/test_images.py::test_a_release_uploads_the_images
+tests/test_setup.py::test_published_images_are_downloaded_and_only_the_worker_is_built	tests/test_setup.py::test_published_images_are_downloaded_and_nothing_is_built
