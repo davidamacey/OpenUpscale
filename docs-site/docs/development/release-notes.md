@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.2.0
+
+<!-- include: docs/releases/v0.2.0.md -->
+
 ## 0.1.1
 
 <!-- include: docs/releases/v0.1.1.md -->

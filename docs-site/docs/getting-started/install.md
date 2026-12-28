@@ -2,12 +2,17 @@
 
 ```bash
 git clone https://github.com/davidamacey/OpenUpscale.git && cd OpenUpscale
-./setup-openupscale.sh          # the command line
-./setup-openupscale.sh --web    # the command line and the web app
-./setup-openupscale.sh --web --published    # the same, with less to build: two images come from Docker Hub
+./setup-openupscale.sh --published    # the command line and the web app, with the images from Docker Hub
 ```
 
-One of the three is enough. The part that runs the models holds NVIDIA's libraries and is always [put together on your machine](../operations/licences.md).
+Setup asks whether you accept NVIDIA's terms for some parts that [others may not simply pass on](../operations/licences.md). With your yes, your machine gets them from NVIDIA. Without them the `vsr` models are off and most others are slower.
+
+To build the images on your machine instead, SeedVR2 included:
+
+```bash
+./setup-openupscale.sh          # the command line
+./setup-openupscale.sh --web    # the command line and the web app
+```
 
 :::warning[There is no sign-in until you turn it on]
 

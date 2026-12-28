@@ -4,12 +4,20 @@ Licensed under the GNU Affero General Public License, version 3 (see LICENSE).
 third_party/uvq holds code from Google's UVQ (https://github.com/google/uvq), Apache License 2.0
 (see third_party/uvq/LICENSE).
 
-The openupscale-seedvr and openupscale-worker images hold a part of ComfyUI
+An additional permission under its section 7 allows combining it with the libraries of NVIDIA and two others
+(see LICENSE-EXCEPTION.md).
+
+The images openupscale-seedvr, and openupscale-worker when it is built from that on your machine, hold a part of ComfyUI
 (https://github.com/Comfy-Org/ComfyUI), GNU General Public License 3.0, in /opt/comfyui with its licence. Its code
 for SeedVR2 comes from ByteDance's SeedVR (https://github.com/ByteDance-Seed/SeedVR), Apache License 2.0.
 
-The openupscale-runner, openupscale-seedvr and openupscale-worker images also hold NVIDIA's proprietary nvidia-vfx,
-CUDA and TensorRT libraries. They are built on the machine that uses them and are not published (docs/licences.md).
+Images that are built on your machine also hold NVIDIA's proprietary nvidia-vfx, NPP and TensorRT libraries. They are not
+to be passed on (docs/licences.md).
+
+The published openupscale-worker image holds libraries of NVIDIA's CUDA Toolkit, cuDNN, cuSPARSELt and NVSHMEM, which stay
+under NVIDIA's terms; Intel's Math Kernel Library as part of PyTorch, under the Intel Simplified Software License; FFmpeg
+under the LGPL 2.1, with its source in /opt/ffmpeg/share/source; and packages of Ubuntu, the ffmpeg program (GPL) among
+them, whose sources are at https://launchpad.net/ubuntu.
 
 The published openupscale-api and openupscale-frontend images hold packages of Alpine Linux, FFmpeg (GPL) and nginx
 among them, under their own licences. Their sources: https://gitlab.alpinelinux.org/alpine/aports

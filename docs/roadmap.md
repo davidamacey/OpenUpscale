@@ -3,7 +3,7 @@
 The one plan for this repo, in order. Each stage ends with a gate; do not start the next one until it passes.
 Evidence: [research index](research/README.md).
 
-**Where it stands, 27 December 2026 (version 0.1.1):**
+**Where it stands, 28 December 2026 (version 0.2.0):**
 
 | Stage | State |
 | --- | --- |

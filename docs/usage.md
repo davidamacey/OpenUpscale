@@ -2,12 +2,14 @@
 
 ## Install
 
-`./setup-openupscale.sh` checks the machine, says what it will download and how big it is, then installs only what is missing. Run it again at any time. After updating OpenUpscale, add `--rebuild` to build the images again. With `--published`, the web app's api and page come from [Docker Hub](#published-images). Settings are saved only when the whole run succeeds.
+`./setup-openupscale.sh` checks the machine, says what it will download and how big it is, then installs only what is missing. Run it again at any time. After updating OpenUpscale, add `--rebuild` to build the images again. With `--published`, the images come from [Docker Hub](#published-images) and nothing is built. Settings are saved only when the whole run succeeds.
 
 | Installed | Download | On disk |
 | --- | --- | --- |
 | model runner and weights | 12 GB | 21 GB |
 | web app, with `--web` | about 1 GB | 2 GB |
+| or everything, with `--published` | 5 GB | 9 GB |
+| NVIDIA's parts for that, after your yes | 5 GB | 5 GB |
 
 For scripts, add `--yes` (nothing is asked) and give the choices as options:
 
@@ -139,7 +141,9 @@ Plex is optional. Without it the browser uses pictures beside the videos, or a s
 
 ### Published images
 
-`./setup-openupscale.sh --web --published` takes the api and the page from Docker Hub, in the version of the files you have, and builds only the worker. It adds `docker-compose.prod.yml` to `COMPOSE_FILE` in `.env` and sets `IMAGE_TAG`. Later runs of setup keep it so; to build them again yourself, take the file out of `COMPOSE_FILE` and run setup. The worker is always built on your machine, because of the [licences](licences.md) of what it holds.
+`./setup-openupscale.sh --published` takes the images from Docker Hub, in the version of the files you have, for the web app and the command line. It adds `docker-compose.prod.yml` to `COMPOSE_FILE` in `.env` and sets `IMAGE_TAG`. Later runs of setup keep it so; to build them yourself, take the file out of `COMPOSE_FILE` and run setup.
+
+The published worker leaves out SeedVR2 and those of NVIDIA's parts that others may not simply pass on. For NVIDIA's, setup asks whether you accept NVIDIA's terms and then downloads them from NVIDIA; `--accept-nvidia-license` answers yes. The setting is `NVIDIA_LICENSE_ACCEPTED` in `.env`. Without them the `vsr` models are off and the others run in PyTorch, which is slower for most. The reasons, and how to have SeedVR2: [licences](licences.md).
 
 ### Updating from PostgreSQL 17
 

@@ -1,9 +1,26 @@
 # Changelog
 
 Format: [Keep a Changelog](https://keepachangelog.com/). In plain words, with what is and is not tested:
-release notes [0.1.1](docs/releases/v0.1.1.md), [0.1.0](docs/releases/v0.1.0.md).
+release notes [0.2.0](docs/releases/v0.2.0.md), [0.1.1](docs/releases/v0.1.1.md), [0.1.0](docs/releases/v0.1.0.md).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-28
+
+### Added
+
+- The worker is on Docker Hub: with `./setup-openupscale.sh --published` nothing is built any more, and the command line uses the same image.
+- `NVIDIA_LICENSE_ACCEPTED` in `.env`, and `--accept-nvidia-license` for setup: with a yes your machine downloads TensorRT, NPP and `nvidia-vfx` from NVIDIA, once. Without
+  it the `vsr` models are off and the others run in PyTorch.
+- The **Models** page says which models cannot run in this installation, and why.
+- An [additional permission](LICENSE-EXCEPTION.md) to the AGPL: OpenUpscale may be combined with NVIDIA's libraries, and with MKL and OpenSSL as PyTorch and OpenCV bring them.
+- `scripts/release/check_image.py` refuses a worker image that holds what may not be passed on.
+
+### Changed
+
+- **With `--published`, the worker from Docker Hub replaces the one built on your machine.** It has no SeedVR2, and NVIDIA's parts only after your yes
+  ([how to keep building it](docs/licences.md#what-the-published-worker-leaves-out)).
+- Where Python has no x264 and x265, as in the published worker, the separate `ffmpeg` program encodes with them.
 
 ## [0.1.1] - 2026-12-27
 
