@@ -9,7 +9,6 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/checks.sh
 source "$ROOT/scripts/checks.sh"
 engines='lanczos|span|x2plus|anime|general|x4plus|realesr-animevideov3|realesrgan-plus|vsr|vsr-ultra'
-engines+='|seedvr2-3b|seedvr2-7b'
 # "local" runs the runner in this process's environment: the web app's worker is already inside that image.
 runner_mode=${OPENUPSCALE_RUNNER:-docker}
 
@@ -119,11 +118,6 @@ check_model() { # check_model <name>
     [[ $1 =~ ^($engines)$ ]] || has_own_model "$1" || die "unknown model: $1"
 }
 
-# SeedVR2 needs libraries that the others cannot run with.
-image_of() { # image_of <model>
-    if [[ $1 == seedvr2-* ]]; then echo "$seedvr_image"; else echo "$runner_image"; fi
-}
-
 # resolve_motion <file>  ->  "<mode> <parity>", detecting whatever was left on auto
 resolve_motion() {
     local mode=$motion order=$parity found
@@ -196,7 +190,7 @@ run_engine() {
         fi
         docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video \
             --network none --user "$(id -u):$(id -g)" "${groups[@]}" "${mounts[@]}" \
-            "$(image_of "$model")" "${program[@]}" "${args[@]}" --input "$source" --output "/work/${2##*/}"
+            "$runner_image" "${program[@]}" "${args[@]}" --input "$source" --output "/work/${2##*/}"
     fi
 }
 
@@ -299,15 +293,10 @@ upscale_one() {
     fi
     if [[ $runner_mode != local ]]; then
         need docker
-        [[ -n $(image_of "$model") ]] \
-            || die "$model is not in the image from Docker Hub: docs/licences.md says how to build one that has it"
-        has_image "$(image_of "$model")" \
-            || die "no $(image_of "$model") image: run ./setup-openupscale.sh (or scripts/build_runner.sh)"
+        has_image "$runner_image" || die "no $runner_image image: run ./setup-openupscale.sh"
     fi
     [[ $model != vsr* ]] || (($(display_height "$in") >= 360)) \
         || echo "note: NVIDIA advises at least 360 lines for $model" >&2
-    [[ $model != seedvr2-* ]] \
-        || echo "note: $model is very slow: hours for a few minutes of film. Try preview first" >&2
     # Global, so the EXIT trap can still see it.
     claim_output "$out"
     if ((! claimed)) || [[ -e $out ]]; then

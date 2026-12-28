@@ -7,29 +7,35 @@ nothing leaves your machine. Built on Real-ESRGAN, SPAN, NVIDIA's video librarie
 
 ## Requirements
 
-Linux, an NVIDIA GPU with its driver, Docker with the
+Linux, an NVIDIA GPU with its driver, Docker with Compose and the
 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html),
-`ffmpeg`, and about 25 GB of free disk.
+`ffmpeg` and `curl`, and about 20 GB of free disk.
 
 ## Install
 
 ```bash
-git clone https://github.com/davidamacey/OpenUpscale.git && cd OpenUpscale
-./setup-openupscale.sh --published    # the images from Docker Hub: nothing is built
-./openupscale.sh start                # then open http://127.0.0.1:5480
+curl -fsSL https://raw.githubusercontent.com/davidamacey/OpenUpscale/main/setup-openupscale.sh | bash
 ```
 
-Setup checks the machine, finds or asks for your media folders, says what it will download before it does, and is safe to
-run again.
+It downloads the few files that run OpenUpscale into `./openupscale`, checks your machine and says how to fix what is missing, asks a few questions, pulls the images (about 7 GB) and the
+models, and starts the app. Nothing is built. Run it again to update.
 
-It also asks whether you **accept NVIDIA's terms** for TensorRT and NVIDIA's own upscaler. They are not in the images, since
-[others may not simply pass them on](docs/licences.md): with your yes, your machine gets them from NVIDIA. Without them
-everything works but the `vsr` models, more slowly. In a script, add `--accept-nvidia-license`.
+One question is whether you **accept NVIDIA's terms** for TensorRT and NVIDIA's own upscaler. Both are in the image and
+[stay off until you do](docs/licences.md#nvidias-parts-need-your-yes); without them everything works but the `vsr` models, more slowly.
+To answer nothing, add `bash -s -- --yes` (and `--accept-nvidia-license`) in place of `bash`; [all options](docs/usage.md#install).
 
-SeedVR2 is only in images that you [build yourself](docs/licences.md#what-the-published-worker-leaves-out):
-`./setup-openupscale.sh --web`, or without `--web` for the command line alone.
+To work on the code, clone the repository instead and see [CONTRIBUTING](CONTRIBUTING.md):
+
+```bash
+git clone https://github.com/davidamacey/OpenUpscale.git && cd OpenUpscale
+./setup-openupscale.sh --build    # builds the images from these files; without the option it pulls them
+```
 
 ## First upscale
+
+Open <http://127.0.0.1:5480>, go to **Videos**, pick a video and press **Queue**. The finished file appears in `openupscale/output/`.
+
+From the command line, in the `openupscale` folder:
 
 ```bash
 ./openupscale.sh preview "episode.avi"    # 30 s sample and a side-by-side picture, in output/previews/
@@ -80,4 +86,4 @@ The same, easier to read: [davidamacey.github.io/OpenUpscale](https://davidamace
 
 ## License
 
-[AGPL v3](LICENSE), with an [additional permission](LICENSE-EXCEPTION.md) for NVIDIA's libraries. The models and the software it uses keep their own licenses: [docs/licences.md](docs/licences.md).
+[AGPL v3](LICENSE). The models and the software it uses keep their own licenses: [docs/licences.md](docs/licences.md).

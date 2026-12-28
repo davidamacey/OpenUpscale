@@ -50,16 +50,14 @@ web_image() {
 }
 uses_published() { [[ :$(env_value COMPOSE_FILE "$1"): == *:docker-compose.prod.yml:* ]]; }
 
-# choose_runner <file>: sets runner_image and seedvr_image, the images of the command line. Two are built by
-# scripts/build_runner.sh: the second is the first with SeedVR2, and the web app's worker is made from it. With the images
-# from Docker Hub the worker does the work of both, without SeedVR2.
+# choose_runner <file>: sets runner_image, the image of the command line. It is built by scripts/build_runner.sh, and the
+# web app's worker is made from it. With the images from Docker Hub the worker does the work of both.
 choose_runner() {
-    runner_image=openupscale-runner:local seedvr_image=openupscale-seedvr:local published_runner=0
+    runner_image=openupscale-runner:local published_runner=0
     if uses_published "$1"; then
-        runner_image=$(web_image worker "$1") seedvr_image="" published_runner=1
+        runner_image=$(web_image worker "$1") published_runner=1
     fi
     runner_image=${OPENUPSCALE_RUNNER_IMAGE:-$runner_image}
-    seedvr_image=${OPENUPSCALE_SEEDVR_IMAGE:-$seedvr_image}
 }
 choose_runner "$ROOT/.env"
 
@@ -76,8 +74,6 @@ check_images() {
     else
         bad "the model runner image is missing" "./setup-openupscale.sh"
     fi
-    ((published_runner)) || has_image "$seedvr_image" \
-        || warn "the SeedVR2 image is missing ($seedvr_image): only its two models need it" "scripts/build_runner.sh"
     if ((published_runner)); then
         if ! nvidia_accepted "$ROOT/.env"; then
             warn "NVIDIA's parts are off: vsr does not run and other models are slower" \
@@ -215,28 +211,43 @@ check_nvenc() {
     fi
 }
 
-# Sets missing_weights to the core files that are not in the model store.
+# weight_groups <settings file> <web: 0 or 1>: sets weight_groups to the models this installation is to have. The web app's
+# AI grade has its own, unless it is switched off.
+weight_groups() {
+    weight_groups=(core)
+    (($2)) && [[ $(env_value AI_GRADE "$1") != off ]] || return 0
+    weight_groups+=(grading)
+    [[ $(env_value AI_GRADE_FACES "$1") != on ]] || weight_groups+=(grading-faces)
+}
+
+# find_missing_weights: after weight_groups. Sets missing_weights to the files that are not in the model store, and
+# missing_bytes to their size.
 find_missing_weights() {
-    local name group file rest
-    missing_weights=()
+    local name group file rest bytes
+    missing_weights=() missing_bytes=0
     while IFS=$'\t' read -r name group file rest; do
-        [[ $name != \#* && $group == core ]] || continue
-        [[ -f $model_store/$file ]] || missing_weights+=("$file")
+        [[ $name != \#* && " ${weight_groups[*]} " == *" $group "* ]] || continue
+        [[ -f $model_store/$file ]] && continue
+        missing_weights+=("$file")
+        bytes=${rest##*$'\t'}
+        [[ ! $bytes =~ ^[0-9]+$ ]] || missing_bytes=$((missing_bytes + bytes))
     done < "$manifest"
 }
 
 check_weights() {
-    local name group file sum rest wrong=()
+    local name group file sum rest wrong=() web=0
+    ! web_is_set_up || web=1
+    weight_groups "$ROOT/.env" "$web"
     find_missing_weights
     while IFS=$'\t' read -r name group file sum rest; do
-        [[ $name != \#* && $group == core && -f $model_store/$file ]] || continue
+        [[ $name != \#* && " ${weight_groups[*]} " == *" $group "* && -f $model_store/$file ]] || continue
         echo "$sum  $model_store/$file" | sha256sum --check --status 2> /dev/null || wrong+=("$file")
     done < "$manifest"
     if ((${#wrong[@]})); then
         bad "damaged model weights in $model_store: ${wrong[*]}" \
-            "delete them, then scripts/fetch_models.sh"
+            "delete them, then scripts/fetch_models.sh ${weight_groups[*]}"
     elif ((${#missing_weights[@]})); then
-        warn "missing model weights in $model_store: ${missing_weights[*]}" "scripts/fetch_models.sh"
+        warn "missing model weights in $model_store: ${missing_weights[*]}" "scripts/fetch_models.sh ${weight_groups[*]}"
     else
         ok "model weights are complete in $model_store"
     fi

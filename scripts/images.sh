@@ -5,11 +5,10 @@
 INPUTS_LABEL=org.openupscale.inputs
 
 # The two public images are the worker for Docker Hub and what it is built on (docs/licences.md).
-# image_recipe <runner|seedvr|api|worker|frontend|public-runner|public-worker>: "<context> <Dockerfile>", as in docker-compose.yml.
+# image_recipe <runner|api|worker|frontend|public-runner|public-worker>: "<context> <Dockerfile>", as in docker-compose.yml.
 image_recipe() {
     case $1 in
         runner) echo "runner runner/Dockerfile" ;;
-        seedvr) echo "runner runner/seedvr.Dockerfile" ;;
         api) echo ". backend/Dockerfile" ;;
         worker | public-worker) echo ". backend/worker.Dockerfile" ;;
         public-runner) echo "runner runner/public.Dockerfile" ;;

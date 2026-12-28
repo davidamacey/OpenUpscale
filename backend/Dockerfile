@@ -23,7 +23,7 @@ COPY models/engines.tsv models/manifest.tsv /app/models/
 COPY scripts/env_file.sh scripts/fetch_models.sh scripts/motion.sh /app/scripts/
 # What measures a video needs only ffmpeg; the rest of the grader is in the worker.
 COPY grader/__init__.py grader/frames.py grader/source.py /app/grader/
-COPY VERSION LICENSE LICENSE-EXCEPTION.md NOTICE /app/
+COPY VERSION LICENSE NOTICE /app/
 LABEL org.opencontainers.image.source=https://github.com/davidamacey/OpenUpscale \
     org.opencontainers.image.licenses=AGPL-3.0-only
 USER 1000:1000

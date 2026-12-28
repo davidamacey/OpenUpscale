@@ -29,7 +29,9 @@ case "$1 $2" in
     "pull "*)
         [[ -z ${FAKE_PULL_FAIL-} ]] || exit 1
         echo "$2" >> "$FAKE/images" ;;
-    "compose ps") printf '%s\\n' ${FAKE_SERVICES-} ;;
+    "compose ps")
+        if [[ ${!#} == migrate ]]; then echo "${FAKE_MIGRATE_EXIT-0}"; else printf '%s\\n' ${FAKE_SERVICES-}; fi ;;
+    "compose exec") [[ -z ${FAKE_DUMP_FAIL-} ]] && echo dump ;;
 esac
 """
 NVIDIA_SMI = """#!/bin/sh
@@ -68,7 +70,8 @@ class Machine:
             shutil.copy(ROOT / name, self.repo / name)
         digest = hashlib.sha256(WEIGHTS).hexdigest()
         (self.repo / "models/manifest.tsv").write_text(
-            f"span\tcore\tspan.pth\t{digest}\thttps://example.invalid/span.pth\tx\n"
+            f"span\tcore\tspan.pth\t{digest}\thttps://example.invalid/span.pth\tx\t150000000\n"
+            f"arniqa\tgrading\tarniqa.pth\t{digest}\thttps://example.invalid/arniqa.pth\tx\t268000000\n"
         )
         stubs = {"docker": DOCKER, "nvidia-smi": NVIDIA_SMI, "curl": CURL, "ffmpeg": FFMPEG}
         for name, text in stubs.items():
@@ -118,7 +121,7 @@ def builds(machine: Machine) -> tuple[int, int]:
 
 
 def install_web(machine: Machine, *args: str) -> None:
-    result = machine.setup("--web", "--yes", *args)
+    result = machine.setup("--build", "--web", "--yes", *args)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -134,16 +137,16 @@ def machine(tmp_path: Path) -> Machine:
 
 
 def test_a_script_must_say_yes_before_a_download(machine: Machine) -> None:
-    result = machine.setup("--cli")
+    result = machine.setup("--build", "--cli")
     assert result.returncode != 0
-    assert "12 GB" in result.stdout
+    assert "model runner image:" in result.stdout
     assert "150 MB" in result.stdout
     assert "--yes" in result.stderr
     assert "build" not in machine.docker_log()
 
 
 def test_dry_run_changes_nothing(machine: Machine) -> None:
-    result = machine.setup("--web", "--dry-run")
+    result = machine.setup("--build", "--web", "--dry-run")
     assert result.returncode == 0, result.stderr
     assert "web app images" in result.stdout
     assert "build" not in machine.docker_log()
@@ -151,16 +154,15 @@ def test_dry_run_changes_nothing(machine: Machine) -> None:
 
 
 def test_command_line_install_and_rerun(machine: Machine) -> None:
-    result = machine.setup("--yes")
+    result = machine.setup("--build", "--cli", "--yes")
     assert result.returncode == 0, result.stdout + result.stderr
     assert (machine.repo / "weights/span.pth").read_bytes() == WEIGHTS
     assert builds(machine) == (1, 0)
-    assert not (machine.repo / ".env").exists()
+    assert machine.setting("COMPOSE_FILE") == "docker-compose.yml"
     again = machine.run("openupscale.sh", "setup")
     assert again.returncode == 0, again.stderr
     assert "Nothing to download" in again.stdout
-    # One build for each of the two images.
-    assert machine.docker_log().count("build --build-context") == 2
+    assert machine.docker_log().count("build --build-context") == 1
 
 
 def test_web_install_needs_no_editing_and_keeps_settings(machine: Machine) -> None:
@@ -168,7 +170,7 @@ def test_web_install_needs_no_editing_and_keeps_settings(machine: Machine) -> No
     films = machine.home / "My Films"
     shows.mkdir()
     films.mkdir()
-    result = machine.setup("--web", "--yes", "--movies", str(films), "--port", "6000")
+    result = machine.setup("--build", "--web", "--yes", "--movies", str(films), "--port", "6000")
     assert result.returncode == 0, result.stdout + result.stderr
     assert machine.setting("MEDIA_TV") == str(shows)
     assert machine.setting("MEDIA_MOVIES") == str(films)
@@ -189,7 +191,7 @@ def test_web_install_needs_no_editing_and_keeps_settings(machine: Machine) -> No
 
 
 def test_setup_refuses_output_inside_a_media_folder(machine: Machine) -> None:
-    result = machine.setup("--web", "--yes", "--tv", str(machine.repo))
+    result = machine.setup("--build", "--web", "--yes", "--tv", str(machine.repo))
     assert result.returncode != 0
     assert "must not be inside MEDIA_TV" in result.stderr
 
@@ -206,7 +208,7 @@ def test_setup_and_start_refuse_engines_inside_a_media_folder(machine: Machine) 
 
 
 def test_setup_stops_on_a_missing_requirement_with_a_fix(machine: Machine) -> None:
-    result = machine.setup("--yes", FAKE_RUNTIMES="{}")
+    result = machine.setup("--build", "--cli", "--yes", FAKE_RUNTIMES="{}")
     assert result.returncode != 0
     assert "nvidia-ctk" in result.stdout
     assert "build" not in machine.docker_log()
@@ -220,18 +222,15 @@ def test_doctor_on_a_fresh_clone_says_how_to_fix(machine: Machine) -> None:
     assert "web app is not set up" in result.stdout
 
 
-def test_the_image_with_seedvr2_is_built_on_the_runner_and_missed_when_it_is_gone(
-    machine: Machine,
-) -> None:
-    assert machine.setup("--yes").returncode == 0
+def test_the_runner_image_is_built_and_missed_when_it_is_gone(machine: Machine) -> None:
+    assert machine.setup("--build", "--cli", "--yes").returncode == 0
     images = machine.fake / "images"
-    assert images.read_text().split() == ["openupscale-runner:local", "openupscale-seedvr:local"]
-    assert "RUNNER_IMAGE=openupscale-runner:local" in machine.docker_log()
-    images.write_text("openupscale-runner:local\n")
+    assert images.read_text().split() == ["openupscale-runner:local"]
+    images.write_text("")
     result = machine.doctor()
-    assert "SeedVR2 image is missing" in result.stdout
+    assert "model runner image is missing" in result.stdout
     assert machine.setup("--yes").returncode == 0
-    assert "openupscale-seedvr:local" in images.read_text()
+    assert "openupscale-runner:local" in images.read_text()
 
 
 def test_doctor_passes_after_setup(machine: Machine) -> None:
@@ -261,7 +260,7 @@ def test_doctor_says_whether_the_card_encodes_av1(machine: Machine, fails: str, 
 
 
 def test_doctor_checks_the_web_app_without_printing_secrets(machine: Machine) -> None:
-    assert machine.setup("--web", "--yes").returncode == 0
+    assert machine.setup("--build", "--web", "--yes").returncode == 0
     with (machine.repo / ".env").open("a") as env_file:
         env_file.write("PLEX_TOKEN=do-not-print\n")
     services = "postgres redis api worker downloader frontend"
@@ -371,7 +370,9 @@ def test_files_without_a_final_newline_are_not_glued(machine: Machine) -> None:
 
 def test_the_model_store_may_not_be_in_a_media_folder(machine: Machine) -> None:
     (machine.home / "tv").mkdir()
-    result = machine.setup("--cli", "--yes", "--models-dir", str(machine.home / "tv/weights"))
+    result = machine.setup(
+        "--build", "--cli", "--yes", "--models-dir", str(machine.home / "tv/weights")
+    )
     assert result.returncode != 0
     assert "inside a media folder" in result.stderr
     assert not (machine.home / "tv/weights").exists()
@@ -380,11 +381,13 @@ def test_the_model_store_may_not_be_in_a_media_folder(machine: Machine) -> None:
 
 def test_the_command_line_keeps_its_model_store_without_a_web_app(machine: Machine) -> None:
     store = machine.home / "my store"
-    result = machine.setup("--cli", "--yes", "--models-dir", str(store))
+    result = machine.setup("--build", "--cli", "--yes", "--models-dir", str(store))
     assert result.returncode == 0, result.stdout + result.stderr
-    assert (machine.repo / ".env").read_text() == f"MODEL_STORE_DIR={store}\n"
+    assert (machine.repo / ".env").read_text() == (
+        f"MODEL_STORE_DIR={store}\nCOMPOSE_FILE=docker-compose.yml\n"
+    )
     # Still no web app, for a rerun, the doctor and the start.
-    assert machine.setup("--yes").returncode == 0
+    assert machine.setup("--build", "--cli", "--yes").returncode == 0
     assert "compose" not in machine.docker_log().replace("compose version", "")
     assert "web app is not set up" in machine.doctor().stdout
     assert "--web" in machine.run("openupscale.sh", "start").stderr
@@ -461,7 +464,7 @@ def test_a_yes_to_nvidias_terms_is_kept_and_downloads_nothing_more(machine: Mach
 
 
 def test_an_image_built_here_asks_nothing_of_nvidias_parts(machine: Machine) -> None:
-    assert machine.setup("--web", "--yes").returncode == 0
+    assert machine.setup("--build", "--web", "--yes").returncode == 0
     assert "NVIDIA's parts" not in machine.doctor().stdout
 
 
@@ -481,7 +484,7 @@ def test_a_version_that_is_not_published_says_what_to_do(machine: Machine) -> No
 
 
 def test_setup_names_nvidias_terms_before_it_downloads(machine: Machine) -> None:
-    result = machine.setup("--cli")
+    result = machine.setup("--build", "--cli")
     assert "NVIDIA's terms" in result.stdout
     assert "build" not in machine.docker_log()
 
@@ -526,13 +529,13 @@ def test_a_missing_folder_names_the_option(machine: Machine) -> None:
 
 @pytest.mark.parametrize("port", ["0", "99999"])
 def test_a_port_out_of_range_is_refused(machine: Machine, port: str) -> None:
-    result = machine.setup("--web", "--yes", "--port", port)
+    result = machine.setup("--build", "--web", "--yes", "--port", port)
     assert result.returncode != 0
     assert "--port" in result.stderr
 
 
 def test_the_saved_web_gpu_is_the_one_checked(machine: Machine) -> None:
-    result = machine.setup("--web", "--yes", "--gpu", "1", FAKE_SECOND="20000")
+    result = machine.setup("--build", "--web", "--yes", "--gpu", "1", FAKE_SECOND="20000")
     assert result.returncode == 0, result.stderr
     again = machine.setup("--yes", FAKE_SECOND="100")
     assert "GPU 1 has only 100 MiB" in again.stdout
@@ -541,7 +544,7 @@ def test_the_saved_web_gpu_is_the_one_checked(machine: Machine) -> None:
 
 
 def test_several_cards_are_kept_checked_and_changed(machine: Machine) -> None:
-    result = machine.setup("--web", "--yes", "--gpu", "1,0", FAKE_SECOND="20000")
+    result = machine.setup("--build", "--web", "--yes", "--gpu", "1,0", FAKE_SECOND="20000")
     assert result.returncode == 0, result.stdout + result.stderr
     names = ("WORKER_GPU", "WORKER_GPU_2", "WORKER_GPU_3")
     assert [machine.setting(name) for name in names] == ["1", "0", ""]
@@ -561,14 +564,14 @@ def test_several_cards_are_kept_checked_and_changed(machine: Machine) -> None:
 
 @pytest.mark.parametrize("cards", ["0,0", "0,", "0,1,2,3", "a"])
 def test_a_list_of_cards_that_cannot_work_is_refused(machine: Machine, cards: str) -> None:
-    result = machine.setup("--web", "--yes", "--gpu", cards, FAKE_SECOND="20000")
+    result = machine.setup("--build", "--web", "--yes", "--gpu", cards, FAKE_SECOND="20000")
     assert result.returncode != 0
     assert "--gpu" in result.stderr
     assert not (machine.repo / ".env").exists()
 
 
 def test_a_card_that_is_missing_is_named(machine: Machine) -> None:
-    result = machine.setup("--web", "--yes", "--gpu", "0,5")
+    result = machine.setup("--build", "--web", "--yes", "--gpu", "0,5")
     assert result.returncode != 0
     assert "there is no GPU 5" in result.stdout
 
@@ -586,7 +589,7 @@ def test_it_asks_which_cards_when_there_are_several(machine: Machine) -> None:
     ours, theirs = pty.openpty()
     os.write(ours, b"0,1\n" + b"\n" * 4)
     result = subprocess.run(
-        [str(machine.repo / "setup-openupscale.sh"), "--web", "--dry-run"],
+        [str(machine.repo / "setup-openupscale.sh"), "--build", "--web", "--dry-run"],
         env={**machine.env, "FAKE_SECOND": "20000"}, capture_output=True, text=True,
         check=False, stdin=theirs, timeout=60,
     )  # fmt: skip
@@ -627,3 +630,103 @@ def test_readme_clone_command_runs() -> None:
         "git clone https://github.com/davidamacey/OpenUpscale.git"
         in (ROOT / "README.md").read_text()
     )
+
+
+def test_a_new_installation_takes_the_published_images_with_every_model(machine: Machine) -> None:
+    result = machine.setup("--yes")
+    assert result.returncode == 0, result.stdout + result.stderr
+    log = machine.docker_log()
+    assert [
+        line.removeprefix("pull ") for line in log.splitlines() if line.startswith("pull ")
+    ] == published(machine)
+    assert "build" not in log
+    assert "model weights: 418 MB" in result.stdout
+    assert sorted(path.name for path in (machine.repo / "weights").glob("*.pth")) == [
+        "arniqa.pth",
+        "span.pth",
+    ]
+    for name in ("MODEL_STORE_DIR", "OUTPUT_DIR", "WORK_DIR", "PUID", "WORKER_GPU", "APP_PORT"):
+        assert machine.setting(name), name
+    assert machine.doctor().returncode == 0, machine.doctor().stdout
+    # Not started without being asked to.
+    assert "compose up" not in log
+
+
+def test_the_command_line_alone_takes_the_published_worker(machine: Machine) -> None:
+    assert machine.setup("--cli", "--yes").returncode == 0
+    pulls = [line for line in machine.docker_log().splitlines() if line.startswith("pull ")]
+    assert pulls == [f"pull {published(machine)[1]}"]
+    assert [path.name for path in (machine.repo / "weights").glob("*.pth")] == ["span.pth"]
+    assert "web app is not set up" in machine.doctor().stdout
+    again = machine.setup("--yes")
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert machine.docker_log().count("pull ") == 1
+
+
+@pytest.mark.parametrize("web", [True, False])
+def test_an_installation_that_builds_keeps_building(machine: Machine, web: bool) -> None:
+    assert machine.setup("--build", "--yes", *([] if web else ["--cli"])).returncode == 0
+    assert machine.setup("--yes").returncode == 0
+    assert "pull " not in machine.docker_log()
+
+
+def test_an_installation_can_be_moved_to_building_and_back(machine: Machine) -> None:
+    assert machine.setup("--yes").returncode == 0
+    assert machine.setup("--build", "--yes").returncode == 0
+    assert machine.setting("COMPOSE_FILE") == "docker-compose.yml"
+    assert "--tag openupscale-api:local" in machine.docker_log()
+    assert machine.setup("--published", "--yes").returncode == 0
+    assert machine.setting("COMPOSE_FILE") == "docker-compose.yml:docker-compose.prod.yml"
+
+
+def test_the_grading_models_are_left_out_when_the_grade_is_off(machine: Machine) -> None:
+    assert machine.setup("--yes").returncode == 0
+    edit_env(machine, "AI_GRADE", "AI_GRADE=off")
+    (machine.repo / "weights/arniqa.pth").unlink()
+    assert machine.setup("--yes").returncode == 0
+    assert not (machine.repo / "weights/arniqa.pth").exists()
+
+
+def test_it_starts_the_web_app_when_asked_to(machine: Machine) -> None:
+    result = machine.setup("--yes", "--start")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "compose up -d" in machine.docker_log()
+    assert "running, open http://127.0.0.1:5480" in result.stdout
+
+
+def backups(machine: Machine) -> list[Path]:
+    return sorted((machine.repo / "results/backups").glob("*.dump"))
+
+
+def test_an_update_of_a_running_installation_saves_the_database_first(machine: Machine) -> None:
+    assert machine.setup("--yes").returncode == 0
+    assert not backups(machine), "a new installation has nothing to save"
+    result = machine.setup("--yes", FAKE_SERVICES="postgres redis api")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert len(backups(machine)) == 1
+    assert "To go back" in result.stdout
+
+
+def test_an_update_stops_when_the_database_cannot_be_saved(machine: Machine) -> None:
+    assert machine.setup("--yes").returncode == 0
+    before = machine.docker_log().count("pull ")
+    (machine.fake / "images").write_text("")
+    result = machine.setup("--yes", FAKE_SERVICES="postgres", FAKE_DUMP_FAIL="1")
+    assert result.returncode != 0
+    assert "database could not be" in result.stderr
+    assert machine.docker_log().count("pull ") == before
+
+
+def test_doctor_names_the_log_of_a_failed_migration(machine: Machine) -> None:
+    assert machine.setup("--yes").returncode == 0
+    result = machine.doctor(FAKE_MIGRATE_EXIT="1")
+    assert result.returncode != 0
+    assert "./openupscale.sh logs migrate" in result.stdout
+    assert "logs migrate" not in machine.doctor().stdout
+
+
+def test_doctor_warns_of_a_page_open_to_the_network(machine: Machine) -> None:
+    assert machine.setup("--yes").returncode == 0
+    edit_env(machine, "APP_BIND", "APP_BIND=0.0.0.0")
+    lines = machine.doctor().stdout.splitlines()
+    assert [line.split()[0] for line in lines if "without sign-in" in line] == ["WARN"]

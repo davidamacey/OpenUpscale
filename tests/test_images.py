@@ -115,20 +115,20 @@ def test_a_worker_on_an_old_runner_is_refused(repo: Repo) -> None:
     assert repo.refused() == ["openupscale-worker:local"]
 
 
-def test_the_worker_is_made_from_the_image_that_has_every_model(repo: Repo) -> None:
+def test_the_worker_is_made_from_the_runner_image(repo: Repo) -> None:
     log = (repo.fake / "docker.log").read_text().splitlines()
     (worker,) = [line for line in log if "--tag openupscale-worker:local" in line]
-    assert "RUNNER_IMAGE=openupscale-seedvr:local" in worker
+    assert "RUNNER_IMAGE=openupscale-runner:local" in worker
 
 
-def test_the_check_of_the_runner_builds_both_of_its_images_and_removes_them(repo: Repo) -> None:
+def test_the_check_of_the_runner_builds_its_image_and_removes_it(repo: Repo) -> None:
     before = repo.images()
-    assert "openupscale-seedvr:local" in before
-    (repo.fake / "images/openupscale-seedvr:local").write_text("other")
+    assert "openupscale-runner:local" in before
+    (repo.fake / "images/openupscale-runner:local").write_text("other")
     done = repo.build("--check", "runner")
     assert done.returncode == 0, done.stderr
     log = (repo.fake / "docker.log").read_text()
-    assert "image rm openupscale-seedvr:check openupscale-runner:check" in log
+    assert "image rm openupscale-runner:check" in log
     assert repo.images() == before
 
 

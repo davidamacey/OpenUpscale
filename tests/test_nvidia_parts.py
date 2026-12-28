@@ -56,7 +56,6 @@ def test_the_command_that_is_run_sees_them_only_after_a_yes(
 def test_an_image_built_here_needs_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(nvidia_parts, "PARTS", tmp_path / "none")
     monkeypatch.setattr(nvidia_parts, "find_spec", lambda _name: object())
-    monkeypatch.setattr(nvidia_parts, "SEEDVR", Path(sys.executable))
     assert nvidia_parts.environment() == {}
     assert nvidia_parts.missing() == {}
 

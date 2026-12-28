@@ -248,8 +248,6 @@ def test_every_suggested_model_is_fetched_at_once(shop):
         "anime": "waiting",
         "general": "missing",
         "x4plus": "missing",
-        "seedvr2-3b": "missing",
-        "seedvr2-7b": "missing",
         "vsr": "built-in",
         "vsr-ultra": "built-in",
     }

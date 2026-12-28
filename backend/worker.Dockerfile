@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# GPU worker: the runner image that has every model, plus ffmpeg and the app. Build that first (scripts/build_runner.sh).
-ARG RUNNER_IMAGE=openupscale-seedvr:local
+# GPU worker: the runner image, plus ffmpeg and the app. Build that first (scripts/build_runner.sh).
+ARG RUNNER_IMAGE=openupscale-runner:local
 # For the build only: the runner's images have no pip, whose bundled libraries have known vulnerabilities.
 FROM scratch AS pip
 ADD --checksum=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb \
@@ -18,7 +18,7 @@ RUN --mount=type=bind,from=pip,target=/pip python /pip/pip.whl/pip install --no-
         -r /tmp/requirements.txt -r /tmp/grader-requirements.txt \
     && python -c "import cv2, PIL.Image, timm, torchmetrics, torchvision"
 ENV PYTHONUNBUFFERED=1 HOME=/tmp OPENUPSCALE_RUNNER=local OPENUPSCALE_GPU=0
-COPY LICENSE LICENSE-EXCEPTION.md NOTICE /usr/share/doc/openupscale/
+COPY LICENSE NOTICE /usr/share/doc/openupscale/
 COPY openupscale.sh /app/openupscale.sh
 COPY scripts /app/scripts
 COPY runner /app/runner

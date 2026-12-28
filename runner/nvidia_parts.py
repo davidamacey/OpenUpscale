@@ -19,9 +19,7 @@ from pathlib import Path
 LOG = logging.getLogger("openupscale.nvidia")
 SETTING = "NVIDIA_LICENSE_ACCEPTED"
 PARTS = Path("/opt/nvidia")
-SEEDVR = Path("/opt/seedvr/bin/python")
 VSR = ("vsr", "vsr-ultra")
-SEEDVR_ENGINES = ("seedvr2-3b", "seedvr2-7b")
 
 
 def accepted() -> bool:
@@ -42,18 +40,14 @@ def environment() -> dict[str, str]:
 
 def missing() -> dict[str, str]:
     """The models this installation cannot run, and what to do about each."""
-    found = {}
-    if not find_spec("nvvfx"):
-        why = (
-            "NVIDIA's part is not in this image: pull or build it again"
-            if accepted()
-            else f"needs a part of NVIDIA's: read docs/licences.md, then set {SETTING}=yes in .env"
-        )
-        found |= dict.fromkeys(VSR, why)
-    if not os.access(SEEDVR, os.X_OK):
-        why = "not in the image from Docker Hub: docs/licences.md says how to build one that has it"
-        found |= dict.fromkeys(SEEDVR_ENGINES, why)
-    return found
+    if find_spec("nvvfx"):
+        return {}
+    why = (
+        "NVIDIA's part is not in this image: pull or build it again"
+        if accepted()
+        else f"needs a part of NVIDIA's: read docs/licences.md, then set {SETTING}=yes in .env"
+    )
+    return dict.fromkeys(VSR, why)
 
 
 def main() -> None:

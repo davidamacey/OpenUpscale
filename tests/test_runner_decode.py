@@ -160,7 +160,7 @@ def test_a_model_that_cannot_run_here_is_refused_in_one_line(tmp_path, monkeypat
         raise CannotRun("the model needs 20 GB, and 10 GB are free")
 
     monkeypatch.setattr(runner, "choose_route", no_room)
-    job = Job(tmp_path / "in.mkv", tmp_path / "out.mkv", "seedvr2-3b", 640, 480)
+    job = Job(tmp_path / "in.mkv", tmp_path / "out.mkv", "x4plus", 640, 480)
     assert runner.run_all([job], EngineOptions(tmp_path, tmp_path)) == 1
     assert [(record.message, record.exc_info) for record in caplog.records] == [
         ("the model needs 20 GB, and 10 GB are free", None)

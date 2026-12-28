@@ -23,8 +23,16 @@ check_secrets() {
     if [[ -s $folder/household_passphrase_argon2 ]]; then
         ok "web app asks for the household passphrase"
     elif [[ ${bind:-127.0.0.1} != 127.* ]]; then
-        ok "web app is open to your network without sign-in (optional: scripts/set_passphrase.sh)"
+        warn "web app is open to your network without sign-in" "scripts/set_passphrase.sh"
     fi
+}
+
+# The container that brings the database up to date stops when it is done; the api waits for it to succeed.
+check_migration() {
+    local code
+    code=$(cd "$ROOT" && docker compose ps --all --format '{{.ExitCode}}' migrate 2> /dev/null) || return 0
+    [[ -z $code || $code == 0 ]] \
+        || bad "the web app's database could not be brought up to date" "./openupscale.sh logs migrate"
 }
 
 check_app() {
@@ -43,6 +51,7 @@ check_app() {
     done
     command -v docker > /dev/null && docker compose version > /dev/null 2>&1 || return 0
     check_secrets
+    check_migration
     ! database_not_copied \
         || bad "the web app's database is still in PostgreSQL 17" "scripts/migrate_pg17_to_18.sh"
     for name in api worker frontend; do

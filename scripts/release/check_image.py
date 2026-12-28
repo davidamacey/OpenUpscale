@@ -86,7 +86,7 @@ EXPECTED = (
     r"opt/ffmpeg/lib/libavcodec\.so",
     r"opt/ffmpeg/share/source/ffmpeg-",
     r"opt/ffmpeg/share/licenses/COPYING\.LGPLv2\.1",
-    r"LICENSE-EXCEPTION\.md",
+    r"usr/share/doc/openupscale/NOTICE",
     r"opt/nvidia/tensorrt_libs/libnvinfer\.so",
     r"opt/nvidia/nvvfx/libs/libVideoFX\.so",
     r"opt/nvidia/nvidia/npp/lib/libnppc\.so",

@@ -141,7 +141,7 @@ def look(context: Context, stale_before: datetime) -> bool:
         repo.requeue_stale(session, stale_before)
     with context.sessions.begin() as session:
         rows = repo.listing(session)
-        for item in weights.in_groups(settings, *weights.wanted_groups(settings), weights.SEEDVR):
+        for item in weights.in_groups(settings, *weights.wanted_groups(settings)):
             row, found = rows.get(item.name), weights.on_disk(settings, item)
             if row and row.status in repo.BUSY:
                 continue

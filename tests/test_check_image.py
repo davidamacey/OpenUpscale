@@ -53,7 +53,7 @@ GOOD = {
     "app/runner/tensorrt_engine.py": b"",
     "opt/ffmpeg/share/source/ffmpeg-9.0.2.tar.xz": b"source",
     "opt/ffmpeg/share/licenses/COPYING.LGPLv2.1": b"text",
-    "usr/share/doc/openupscale/LICENSE-EXCEPTION.md": b"text",
+    "usr/share/doc/openupscale/NOTICE": b"text",
     # A program of its own, which Python runs and does not load.
     "usr/bin/ffmpeg": ELF + b"libavcodec.so.60\0--enable-gpl",
     "usr/lib/x86_64-linux-gnu/libx264.so.164": ELF + b"x264 - core 164",

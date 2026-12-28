@@ -20,8 +20,6 @@ from app.repositories import model_files as repo
 CORE = "core"
 GRADING = "grading"
 GRADING_FACES = "grading-faces"
-# Only on request: very large, and for models that are very slow.
-SEEDVR = "seedvr2"
 AT_WORK: dict[str | None, schemas.ModelState] = {
     "download": "downloading",
     "check": "checking",

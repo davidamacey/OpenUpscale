@@ -39,8 +39,6 @@ def test_engines_report_what_is_installed(client):
         "span": True,
         "x2plus": False,
         "x4plus": False,
-        "seedvr2-3b": False,
-        "seedvr2-7b": False,
         "anime": False,
         "general": False,
         "vsr": True,
@@ -55,13 +53,18 @@ def test_a_model_that_the_worker_has_no_program_for_is_not_offered(client, conte
     heartbeat.beat(context)
     heartbeat.find_lacks(context)
     cards = {e["id"]: e for e in client.get("/api/engines").json()}
-    for name in ("vsr", "vsr-ultra", "seedvr2-3b", "seedvr2-7b"):
+    for name in ("vsr", "vsr-ultra"):
         assert (cards[name]["state"], cards[name]["installed"]) == ("unavailable", False)
     assert "NVIDIA_LICENSE_ACCEPTED=yes" in cards["vsr"]["note"]
     assert cards["span"]["state"] == "ready"
-    refused = client.post("/api/engines/seedvr2-3b/download")
+    with context.sessions.begin() as session:
+        kept = state.workers(session)[0].lacks
+        state.save_lacks(session, "gpu0", kept | {"x2plus": "left out"})
+    refused = client.post("/api/engines/x2plus/download")
     assert refused.status_code == 409
     assert "cannot run here" in refused.text
+    with context.sessions.begin() as session:
+        state.save_lacks(session, "gpu0", kept)
     # A second card whose worker has them can still take such work.
     second = on_card(context, 2)
     heartbeat.beat(second)

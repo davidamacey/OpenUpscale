@@ -1,4 +1,6 @@
-"""SeedVR2: a model of two files that fits only a large card, and never keeps the other cards from working."""
+"""A model of two files that fits only a large card, and never keeps the other cards from working.
+
+No model of the app needs that much memory today, so two of them are given such a need here."""
 
 from __future__ import annotations
 
@@ -15,7 +17,7 @@ from sqlalchemy import select
 from test_worker_render import stored_round
 
 SMALL_MB = 12288
-MODEL, OTHER, VAE = "seedvr2-3b", "seedvr2-7b", "seedvr2-vae"
+MODEL, OTHER, SHARED = "x2plus", "x4plus", "anime"
 
 
 def shown(client, engine: str = MODEL) -> dict:
@@ -26,9 +28,19 @@ def job_states(client) -> dict[str, str]:
     return {j["engine"]: j["status"] for j in client.get("/api/jobs").json()["items"]}
 
 
+@pytest.fixture(autouse=True)
+def large_models(monkeypatch) -> None:
+    changed = dict(engines.catalogue())
+    for name, needs in ((MODEL, 22), (OTHER, 26)):
+        changed[name] = changed[name].model_copy(
+            update={"needs_gb": needs, "weights": (name, SHARED), "cost": "extreme"}
+        )
+    monkeypatch.setattr(engines, "catalogue", lambda: changed)
+
+
 @pytest.fixture
 def installed(context) -> None:
-    install(context.settings, context.sessions, MODEL, VAE)
+    install(context.settings, context.sessions, MODEL, SHARED)
 
 
 @pytest.fixture
@@ -54,23 +66,23 @@ def test_a_model_is_ready_when_all_its_files_are(client, context):
     card = shown(client)
     assert (card["state"], card["installed"]) == ("missing", False)
     files = weights.manifest(context.settings)
-    assert card["size_bytes"] == files[MODEL].size_bytes + files[VAE].size_bytes
-    install(context.settings, context.sessions, VAE)
+    assert card["size_bytes"] == files[MODEL].size_bytes + files[SHARED].size_bytes
+    install(context.settings, context.sessions, SHARED)
     card = shown(client)
     assert (card["state"], card["installed"]) == ("ready", True)
     assert shown(client, OTHER)["installed"] is False
 
 
 def test_a_download_asks_for_the_files_that_are_missing(client, context):
-    install(context.settings, context.sessions, VAE)
+    install(context.settings, context.sessions, SHARED)
     assert client.post(f"/api/engines/{MODEL}/download").json()["state"] == "waiting"
     with context.sessions() as session:
         rows = {n: r.status for n, r in model_files.repo.listing(session).items() if n != "span"}
-    assert rows == {MODEL: "queued", VAE: "ready"}
+    assert rows == {MODEL: "queued", SHARED: "ready"}
 
 
 def test_files_that_were_there_before_are_checked(client, context, queue):
-    for name in (MODEL, VAE):
+    for name in (MODEL, SHARED):
         item = weights.manifest(context.settings)[name]
         (context.settings.model_store_dir / item.file).write_bytes(b"not a model")
     recover.downloader(context, queue, utcnow())
@@ -90,16 +102,6 @@ def test_the_file_two_models_share_stays_with_the_other(client, context, install
     downloader.run_waiting(context)
     left = {path.name for path in context.settings.model_store_dir.iterdir()}
     assert left == {"2xLiveActionV1_SPAN_490000.pth"}
-
-
-def test_it_is_said_to_be_very_slow_and_is_in_no_default(client, context):
-    for name, needs in ((MODEL, 22), (OTHER, 26)):
-        card = shown(client, name)
-        assert (card["cost"], card["needs_gb"]) == ("extreme", needs)
-        assert "slow" in card["weak_at"]
-    client.post("/api/engines/download")
-    assert shown(client)["state"] == "missing"
-    assert not {p["uses"] for p in client.get("/api/presets").json()} & {MODEL, OTHER}
 
 
 def test_a_small_card_leaves_the_job_to_a_large_one(client, fake, installed, small):
@@ -186,7 +188,6 @@ def test_the_catalogue_names_files_of_the_manifest(settings):
     files = weights.manifest(settings)
     for engine in engines.catalogue().values():
         assert set(engine.weights) <= set(files)
-        assert engine.needs_gb in (0, 22, 26)
 
 
 def test_messages_name_the_queue_of_a_card():

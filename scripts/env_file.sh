@@ -25,10 +25,11 @@ from_root() {
     if [[ $1 == /* ]]; then echo "$1"; else echo "$ROOT/${1#./}"; fi
 }
 
-# The web app is set up: .env holds more than the model store of the command line.
+# The web app is set up: .env holds more than what the command line alone writes.
 web_is_set_up() {
     [[ -f $ROOT/.env ]] \
-        && awk -F= '/^[A-Z_]+=/ && $1 != "MODEL_STORE_DIR" { found = 1 } END { exit !found }' "$ROOT/.env"
+        && awk -F= '/^[A-Z_]+=/ && $1 !~ /^(MODEL_STORE_DIR|COMPOSE_FILE|IMAGE_TAG|NVIDIA_LICENSE_ACCEPTED)$/ { found = 1 }
+            END { exit !found }' "$ROOT/.env"
 }
 
 # old_store: the model store that config.local, the second settings file of earlier versions, still names.

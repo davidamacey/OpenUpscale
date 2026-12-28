@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the model runner's two images from the base image and the wheels in the model store: one with every model
-# but SeedVR2, and on top of it one with SeedVR2 too, which the web app's worker is made from.
+# Build the model runner's image, which the web app's worker is made from, from the base image and the wheels in the
+# model store.
 # Usage: scripts/build_runner.sh   (fetches any missing wheel first)
 set -euo pipefail
 
@@ -23,12 +23,7 @@ fetch() { # fetch <folder> <requirements> <index>
 }
 
 export DOCKER_BUILDKIT=1
-# Both are built from the one folder.
 label="$INPUTS_LABEL=$(image_inputs runner)"
 fetch wheels requirements.txt https://pypi.nvidia.com
 docker build --build-context "wheels=$store/wheels" --label "$label" -t "${runner_image:?}" "$ROOT/runner"
 echo "built $runner_image"
-fetch wheels-seedvr seedvr-requirements.txt https://download.pytorch.org/whl/cu134
-docker build --build-context "wheels=$store/wheels-seedvr" --build-arg "RUNNER_IMAGE=$runner_image" \
-    -f "$ROOT/runner/seedvr.Dockerfile" --label "$label" -t "${seedvr_image:?}" "$ROOT/runner"
-echo "built $seedvr_image"
