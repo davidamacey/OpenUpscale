@@ -21,7 +21,8 @@ GOOD = {
     f"{SITE}/nvidia/cudnn/lib/libcudnn_adv.so.9": ELF,
     f"{SITE}/torchvision.libs/libcudart.45e7f3ed.so.12": ELF,
     f"{SITE}/guessit-4.5.5.dist-info/METADATA": b"Name: guessit\nLicense-Expression: LGPL-3.0-or-later\n",
-    "opt/ffmpeg/lib/libavcodec.so.63": ELF + b"libdav1d --enable-libsvtav1 x264 - core %d",
+    "opt/ffmpeg/lib/libavcodec.so.63": ELF
+    + b"libdav1d --enable-libsvtav1 x264 - core %d\0x264 - core 0000",
     f"{SITE}/opencv_python_headless.libs/libavcodec-156beeea.so.62": ELF
     + b"libavutil-ec54c519.so.60\0",
     "app/runner/tensorrt_engine.py": b"",
@@ -68,8 +69,9 @@ def test_a_good_image_passes() -> None:
         (f"{SITE}/x-1.dist-info/METADATA", b"Name: x\nLicense: GPL-3.0\n", "under the GPL"),
         # PyAV's own wheel: its FFmpeg says that it is under the LGPL.
         (f"{SITE}/av.libs/libavcodec-d61378e8.so.63", ELF + b"libx264-d6533a8d.so.165\0LGPL version 3", "GPL code"),
-        (f"{SITE}/av.libs/libx265-eebb7db1.so.217", ELF + b"x265 [info]", "GPL code"),
-        (f"{SITE}/some/_static.so", ELF + b"x264 - core 165 r3222", "(x264)"),
+        (f"{SITE}/av.libs/libx265-eebb7db1.so.217", ELF + b"x265 (build %d) - H.265/HEVC codec - Copyright", "GPL code"),
+        (f"{SITE}/some/_static.so", ELF + b"x264 - core %d%s - H.264/MPEG-4 AVC codec - Copyleft", "GPL code"),
+        (f"{SITE}/triton/backends/nvidia/lib/cupti/libnvperf_host.so", ELF, "names libnvperf_host"),
         (f"{SITE}/av/_core.abi3.so", ELF + b"libavcodec.so.60\0", "Ubuntu's FFmpeg"),
         ("opt/ffmpeg/lib/libavutil.so.61", ELF + b"--enable-gpl", "GPL code"),
     ],

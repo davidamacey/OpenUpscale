@@ -52,14 +52,14 @@ FORBIDDEN_PATH = re.compile(
 )
 # Where Python loads from. Programs that are only run, such as /usr/bin/ffmpeg, may be GPL.
 PYTHON_TREE = re.compile(r"(^|/)(site-packages|dist-packages)/|^(opt|app|usr/local)/")
+# The two sentences are in x264 and x265 themselves. "x264 - core" is also in an FFmpeg that only reads such files.
 GPL_CODE = (
-    b"libx264.so", b"libx264-", b"libx265.so", b"libx265-", b"x265 [", b"libpostproc.so",
+    b"libx264.so", b"libx264-", b"libx265.so", b"libx265-",
+    b"H.264/MPEG-4 AVC codec - Copy", b"H.265/HEVC codec - Copy", b"libpostproc.so",
     b"libxvidcore", b"librubberband", b"libvidstab", b"--enable-gpl", b"--enable-nonfree", b"--enable-libx26",
 )  # fmt: skip
 # The FFmpeg program's libraries, of Ubuntu: Python has its own.
 SYSTEM_FFMPEG = re.compile(rb"libav(codec\.so\.60|format\.so\.60|filter\.so\.9)\0")
-# FFmpeg without x264 looks for "x264 - core %d" in the files it reads.
-X264 = re.compile(rb"x264 - core \d")
 GPL_LICENCE = re.compile(r"(?<![AL])GPL|(?<!Lesser )(?<!Affero )General Public License")
 # A check that finds none of these looked at nothing.
 EXPECTED = (
@@ -113,8 +113,6 @@ def problems(path: str, data: bytes) -> Iterator[str]:
             yield f"{path}: no licence we read names {library} as distributable"
     if PYTHON_TREE.search(path) and data.startswith(b"\x7fELF"):
         found = [mark.decode() for mark in GPL_CODE if mark in data]
-        if X264.search(data):
-            found.append("x264")
         if SYSTEM_FFMPEG.search(data):
             found.append("Ubuntu's FFmpeg")
         if found:
