@@ -422,17 +422,21 @@ def test_a_media_folder_that_is_not_there_stays_unused(machine: Machine) -> None
 
 def published(machine: Machine) -> list[str]:
     version = (machine.repo / "VERSION").read_text().strip()
-    return [f"davidamacey/openupscale-{name}:{version}" for name in ("api", "frontend")]
+    return [f"davidamacey/openupscale-{name}:{version}" for name in ("api", "worker", "frontend")]
 
 
-def test_published_images_are_downloaded_and_only_the_worker_is_built(machine: Machine) -> None:
+def test_published_images_are_downloaded_and_nothing_is_built(machine: Machine) -> None:
     result = machine.setup("--published", "--yes")
     assert result.returncode == 0, result.stdout + result.stderr
     log = machine.docker_log()
     assert [
         line.removeprefix("pull ") for line in log.splitlines() if line.startswith("pull ")
     ] == (published(machine))
-    assert log.count("build --load") == log.count("--tag openupscale-worker:local") == 1
+    assert "build" not in log
+    # --yes is not a yes to NVIDIA's terms.
+    assert machine.setting("NVIDIA_LICENSE_ACCEPTED") == "no"
+    assert "nvidia_parts.py" not in log
+    assert "NVIDIA's parts are off" in machine.doctor().stdout
     files = "docker-compose.yml:docker-compose.prod.yml"
     assert machine.setting("COMPOSE_FILE") == files
     assert "web app image is missing" not in machine.doctor().stdout
@@ -446,11 +450,32 @@ def test_published_images_are_downloaded_and_only_the_worker_is_built(machine: M
     assert f"pull {published(machine)[1]}" in machine.docker_log()
 
 
+def test_nvidias_parts_are_downloaded_once_their_terms_are_accepted(machine: Machine) -> None:
+    result = machine.setup("--published", "--yes", "--accept-nvidia-license")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert machine.setting("NVIDIA_LICENSE_ACCEPTED") == "yes"
+    fetches = [
+        line for line in machine.docker_log().splitlines() if "nvidia_parts.py start" in line
+    ]
+    assert len(fetches) == 1
+    assert published(machine)[1] in fetches[0]
+    assert "are not downloaded yet" in machine.doctor().stdout
+    (machine.repo / "weights/engines/nvidia-parts/abc/nvvfx").mkdir(parents=True)
+    assert "NVIDIA's parts are downloaded" in machine.doctor().stdout
+    assert machine.setup("--yes").returncode == 0
+    assert machine.docker_log().count("nvidia_parts.py start") == 1
+
+
+def test_an_image_built_here_asks_nothing_of_nvidias_parts(machine: Machine) -> None:
+    assert machine.setup("--web", "--yes").returncode == 0
+    assert "NVIDIA's parts" not in machine.doctor().stdout
+
+
 def test_doctor_misses_a_published_image(machine: Machine) -> None:
     assert machine.setup("--published", "--yes").returncode == 0
     (machine.fake / "images").write_text("openupscale-api:local\nopenupscale-frontend:local\n")
     found = machine.doctor().stdout
-    for image in (*published(machine), "openupscale-worker:local"):
+    for image in published(machine):
         assert f"web app image is missing: {image}" in found
 
 

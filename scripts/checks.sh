@@ -5,9 +5,6 @@
 # shellcheck source=scripts/env_file.sh
 source "$ROOT/scripts/env_file.sh"
 manifest=${MODEL_MANIFEST:-$ROOT/models/manifest.tsv}
-# Built by scripts/build_runner.sh. The second is the first with SeedVR2, and the web app's worker is made from it.
-runner_image=${OPENUPSCALE_RUNNER_IMAGE:-openupscale-runner:local}
-seedvr_image=${OPENUPSCALE_SEEDVR_IMAGE:-openupscale-seedvr:local}
 
 toolkit_url="https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html"
 problems=0
@@ -40,11 +37,11 @@ has_volume() { docker volume inspect "$1" > /dev/null 2>&1; }
 # Starting now would show an empty app while the data waits in the old volume.
 database_not_copied() { has_volume "$OLD_VOLUME" && ! has_volume "$NEW_VOLUME"; }
 
-# web_image <api|worker|frontend> [file]: the image that Compose uses. The api and the page come from Docker Hub when
-# docker-compose.prod.yml is in COMPOSE_FILE; the worker is always built here (docs/licences.md).
+# web_image <api|worker|frontend> [file]: the image that Compose uses. They come from Docker Hub when
+# docker-compose.prod.yml is in COMPOSE_FILE.
 web_image() {
     local tag file=${2:-$ROOT/.env}
-    if [[ $1 != worker ]] && uses_published "$file"; then
+    if uses_published "$file"; then
         tag=$(env_value IMAGE_TAG "$file")
         echo "davidamacey/openupscale-$1:${tag:-latest}"
     else
@@ -52,6 +49,24 @@ web_image() {
     fi
 }
 uses_published() { [[ :$(env_value COMPOSE_FILE "$1"): == *:docker-compose.prod.yml:* ]]; }
+
+# choose_runner <file>: sets runner_image and seedvr_image, the images of the command line. Two are built by
+# scripts/build_runner.sh: the second is the first with SeedVR2, and the web app's worker is made from it. With the images
+# from Docker Hub the worker does the work of both, without SeedVR2.
+choose_runner() {
+    runner_image=openupscale-runner:local seedvr_image=openupscale-seedvr:local published_runner=0
+    if uses_published "$1"; then
+        runner_image=$(web_image worker "$1") seedvr_image="" published_runner=1
+    fi
+    runner_image=${OPENUPSCALE_RUNNER_IMAGE:-$runner_image}
+    seedvr_image=${OPENUPSCALE_SEEDVR_IMAGE:-$seedvr_image}
+}
+choose_runner "$ROOT/.env"
+
+# nvidia_accepted <file>: NVIDIA's terms for the parts that the image from Docker Hub leaves out (docs/licences.md).
+nvidia_accepted() { [[ ${NVIDIA_LICENSE_ACCEPTED:-$(env_value NVIDIA_LICENSE_ACCEPTED "$1")} == yes ]]; }
+# As runner/nvidia_parts.py keeps them.
+has_nvidia_parts() { compgen -G "$engine_cache/nvidia-parts/*/nvvfx" > /dev/null; }
 
 has_image() { docker image inspect "$1" > /dev/null 2>&1; }
 
@@ -62,8 +77,18 @@ check_images() {
     else
         bad "the model runner image is missing" "./setup-openupscale.sh"
     fi
-    has_image "$seedvr_image" \
+    ((published_runner)) || has_image "$seedvr_image" \
         || warn "the SeedVR2 image is missing ($seedvr_image): only its two models need it" "scripts/build_runner.sh"
+    if ((published_runner)); then
+        if ! nvidia_accepted "$ROOT/.env"; then
+            warn "NVIDIA's parts are off: vsr does not run and other models are slower" \
+                "read docs/licences.md, then ./setup-openupscale.sh --accept-nvidia-license"
+        elif has_nvidia_parts; then
+            ok "NVIDIA's parts are downloaded"
+        else
+            warn "NVIDIA's parts are not downloaded yet" "./setup-openupscale.sh"
+        fi
+    fi
     [[ ! -d $engine_cache || -w $engine_cache ]] \
         || warn "cannot write to $engine_cache: the models run in PyTorch, which is slower" "make the folder yours"
 }

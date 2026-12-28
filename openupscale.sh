@@ -188,9 +188,15 @@ run_engine() {
         for group in $(id -G); do groups+=(--group-add "$group"); done
         [[ ! -d $model_store ]] || mount_path "$model_store" /models readonly
         [[ ! -d $engine_cache ]] || mount_path "$engine_cache" /engines
+        local accepted=no program=()
+        if ((published_runner)); then
+            ! nvidia_accepted "$ROOT/.env" || accepted=yes
+            program=(/app/nvidia_parts.py run python /app/upscale_frames.py)
+            groups+=(-e "NVIDIA_LICENSE_ACCEPTED=$accepted" --entrypoint python)
+        fi
         docker run --rm --gpus "device=$gpu" -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video \
             --network none --user "$(id -u):$(id -g)" "${groups[@]}" "${mounts[@]}" \
-            "$(image_of "$model")" "${args[@]}" --input "$source" --output "/work/${2##*/}"
+            "$(image_of "$model")" "${program[@]}" "${args[@]}" --input "$source" --output "/work/${2##*/}"
     fi
 }
 
@@ -293,6 +299,8 @@ upscale_one() {
     fi
     if [[ $runner_mode != local ]]; then
         need docker
+        [[ -n $(image_of "$model") ]] \
+            || die "$model is not in the image from Docker Hub: docs/licences.md says how to build one that has it"
         has_image "$(image_of "$model")" \
             || die "no $(image_of "$model") image: run ./setup-openupscale.sh (or scripts/build_runner.sh)"
     fi
