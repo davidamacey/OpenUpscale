@@ -89,7 +89,10 @@ def download(
     session: Session, settings: Settings, dispatcher: Dispatcher, engine_id: str
 ) -> schemas.Engine:
     engine = _described(settings, engine_id)
-    if _card(session, settings, engine_id).state != "ready":
+    card = _card(session, settings, engine_id)
+    if card.state == "unavailable":
+        raise Conflict(f"{engine.name} cannot run here: {card.note}")
+    if card.state != "ready":
         files, rows = weights.manifest(settings), repo.listing(session)
         for name in engine.weights:
             if weights.state(settings, files[name], rows.get(name)) != "ready":

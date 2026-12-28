@@ -1193,7 +1193,7 @@ export interface components {
             needs_gb: number;
             /**
              * Note
-             * @description why it failed, or was not removed
+             * @description why it failed, was not removed or cannot run here
              */
             note: string | null;
             /** Page */
@@ -1217,7 +1217,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "built-in" | "missing" | "waiting" | "downloading" | "checking" | "removing" | "ready" | "damaged" | "failed";
+            state: "built-in" | "unavailable" | "missing" | "waiting" | "downloading" | "checking" | "removing" | "ready" | "damaged" | "failed";
             /** Weak At */
             weak_at: string;
         };

@@ -87,7 +87,7 @@
       </a>
     {/if}
   </p>
-  {#if engine.state !== 'built-in' && !isMoving(engine)}
+  {#if !['built-in', 'unavailable'].includes(engine.state) && !isMoving(engine)}
     <div class="mt-auto flex flex-wrap gap-2 pt-1">
       {#if engine.state !== 'ready'}
         <button type="button" class="btn btn-primary" disabled={busy} onclick={ondownload}>

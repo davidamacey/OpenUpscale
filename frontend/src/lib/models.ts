@@ -6,6 +6,7 @@ export const isMoving = ({ state }: Engine) =>
 
 export const STATES: Record<ModelState, { text: string; chip: string }> = {
   'built-in': { text: 'Built in', chip: 'chip-success' },
+  unavailable: { text: 'Cannot run here', chip: '' },
   ready: { text: 'Ready', chip: 'chip-success' },
   missing: { text: 'Not downloaded', chip: '' },
   waiting: { text: 'Waiting', chip: 'chip-warn' },

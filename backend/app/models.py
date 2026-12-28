@@ -420,6 +420,8 @@ class WorkerState(Keyed, Base):
     hold: Mapped[str | None] = mapped_column(Text)
     # NULL until they have been tried.
     encoders: Mapped[list | None] = mapped_column(JSON(none_as_null=True))
+    # The models its installation cannot run, each with the reason. NULL until it has said so.
+    lacks: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

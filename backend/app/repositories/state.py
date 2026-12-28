@@ -129,3 +129,8 @@ def save_worker(
 def save_encoders(session: Session, name: str, encoders: list) -> None:
     """Index: uq_worker_state_name."""
     session.execute(update(WorkerState).where(WorkerState.name == name).values(encoders=encoders))
+
+
+def save_lacks(session: Session, name: str, lacks: dict[str, str]) -> None:
+    """Index: uq_worker_state_name."""
+    session.execute(update(WorkerState).where(WorkerState.name == name).values(lacks=lacks))
