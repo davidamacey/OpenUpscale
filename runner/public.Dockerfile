@@ -84,15 +84,27 @@ RUN find cvcuda -name '*.so' ! -name '*cpython-312-*' -delete \
     && sed -i -E '/^Requires-Dist: (cuda-toolkit|cuda-bindings|triton)\W/d' torch-*.dist-info/METADATA \
     && ! grep -qE '^Requires-Dist: (cuda-|triton)' torch-*.dist-info/METADATA
 
+# TensorRT, NPP and nvidia-vfx, under NVIDIA's terms. They are kept apart from the venv: nothing finds them until the user
+# has accepted those terms (nvidia_parts.py). Their licence texts are in their dist-info folders.
+FROM base AS parts
+COPY nvidia-requirements.txt /tmp/requirements.txt
+# Removed here, so that no layer of the image has them: the files for engines that run on Windows (3 GB), and headers.
+RUN --mount=type=bind,from=sources,target=/sources \
+    python3 /sources/pip.whl/pip install --no-cache-dir --no-deps --only-binary=:all: --require-hashes \
+        --index-url https://pypi.nvidia.com --target /opt/nvidia -r /tmp/requirements.txt \
+    && rm /opt/nvidia/tensorrt_libs/*_resource_win_* \
+    && rm -r /opt/nvidia/nvidia/npp/include
+
 FROM base
 WORKDIR /app
 COPY --from=ffmpeg /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg /opt/ffmpeg/share/licenses /opt/ffmpeg/share/licenses
 COPY --from=ffmpeg /opt/ffmpeg/share/source /opt/ffmpeg/share/source
 COPY --from=python /opt/venv /opt/venv
+COPY --from=parts /opt/nvidia /opt/nvidia
 ENV PATH=/opt/venv/bin:$PATH
 RUN python -c "import av, pynvml, spandrel, torch, torchvision"
-COPY *.py nvidia-requirements.txt ./
+COPY *.py ./
 ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility,video
 USER 1000:1000
-ENTRYPOINT ["python", "/app/nvidia_parts.py", "start", "python", "/app/upscale_frames.py"]
+ENTRYPOINT ["python", "/app/nvidia_parts.py", "run", "python", "/app/upscale_frames.py"]

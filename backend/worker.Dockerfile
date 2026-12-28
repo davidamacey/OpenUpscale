@@ -31,6 +31,6 @@ WORKDIR /app/backend
 LABEL org.opencontainers.image.source=https://github.com/davidamacey/OpenUpscale \
     org.opencontainers.image.licenses=AGPL-3.0-only
 USER 1000:1000
-# The command is in docker-compose.yml: it names the card. In the image from Docker Hub this first downloads NVIDIA's parts,
-# when that has been allowed; in one that was built here they are there.
-ENTRYPOINT ["python", "/app/runner/nvidia_parts.py", "start"]
+# The command is in docker-compose.yml: it names the card. In the image from Docker Hub this lets the command find
+# NVIDIA's parts when their terms have been accepted; in one that was built here they are in the venv.
+ENTRYPOINT ["python", "/app/runner/nvidia_parts.py", "run"]

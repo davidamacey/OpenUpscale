@@ -102,7 +102,7 @@ x-worker: &worker
     <<: *env
     WORKER_ROLE: gpu
     NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
-    # Only the image from Docker Hub asks (docker-compose.prod.yml).
+    # Only the image from Docker Hub asks (docker-compose.prod.yml): yes turns NVIDIA's parts on.
     NVIDIA_LICENSE_ACCEPTED: ${NVIDIA_LICENSE_ACCEPTED:-no}
   secrets: [db_password]
   # Raw frames for the quality score and the libraries' caches; it counts as memory.

@@ -435,7 +435,6 @@ def test_published_images_are_downloaded_and_nothing_is_built(machine: Machine) 
     assert "build" not in log
     # --yes is not a yes to NVIDIA's terms.
     assert machine.setting("NVIDIA_LICENSE_ACCEPTED") == "no"
-    assert "nvidia_parts.py" not in log
     assert "NVIDIA's parts are off" in machine.doctor().stdout
     files = "docker-compose.yml:docker-compose.prod.yml"
     assert machine.setting("COMPOSE_FILE") == files
@@ -450,20 +449,15 @@ def test_published_images_are_downloaded_and_nothing_is_built(machine: Machine) 
     assert f"pull {published(machine)[1]}" in machine.docker_log()
 
 
-def test_nvidias_parts_are_downloaded_once_their_terms_are_accepted(machine: Machine) -> None:
+def test_a_yes_to_nvidias_terms_is_kept_and_downloads_nothing_more(machine: Machine) -> None:
     result = machine.setup("--published", "--yes", "--accept-nvidia-license")
     assert result.returncode == 0, result.stdout + result.stderr
     assert machine.setting("NVIDIA_LICENSE_ACCEPTED") == "yes"
-    fetches = [
-        line for line in machine.docker_log().splitlines() if "nvidia_parts.py start" in line
-    ]
-    assert len(fetches) == 1
-    assert published(machine)[1] in fetches[0]
-    assert "are not downloaded yet" in machine.doctor().stdout
-    (machine.repo / "weights/engines/nvidia-parts/abc/nvvfx").mkdir(parents=True)
-    assert "NVIDIA's parts are downloaded" in machine.doctor().stdout
+    assert "nvidia_parts.py" not in machine.docker_log()
+    assert "5 GB" not in result.stdout
+    assert "NVIDIA's terms are accepted" in machine.doctor().stdout
     assert machine.setup("--yes").returncode == 0
-    assert machine.docker_log().count("nvidia_parts.py start") == 1
+    assert machine.setting("NVIDIA_LICENSE_ACCEPTED") == "yes"
 
 
 def test_an_image_built_here_asks_nothing_of_nvidias_parts(machine: Machine) -> None:

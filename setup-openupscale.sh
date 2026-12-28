@@ -20,9 +20,9 @@ downloaded. It asks when run in a terminal, and never needs a file edited by han
   -y, --yes          never ask; needed to download from a script
   --rebuild          build the images again, after updating OpenUpscale
   --published        take the images from Docker Hub and build nothing; installs the web app, and stays so on reruns.
-                     They leave out SeedVR2 and some parts of NVIDIA's, see the next option
+                     They leave out SeedVR2, and use some parts of NVIDIA's only after the next option
   --accept-nvidia-license
-                     accept NVIDIA's terms (docs/licences.md) and download those parts from NVIDIA: 5 GB. Without them
+                     accept NVIDIA's terms for TensorRT, NPP and nvidia-vfx (docs/licences.md). Without that
                      vsr does not run and other models are slower. --yes alone does not accept them
   --dry-run          show what would be downloaded and written, change nothing
   --gpu N[,N,N]      GPU to check, and the one the web app uses (default 0, or OPENUPSCALE_GPU). The web app can
@@ -242,10 +242,10 @@ draft_env() {
 ask_nvidia() {
     local answer
     ((published_runner)) && ! nvidia_accepted "$draft" || return 0
-    echo "NVIDIA's TensorRT, NPP and nvidia-vfx are not in the images. NVIDIA's terms: docs/licences.md"
-    echo "Without them the vsr models do not run and the others are slower."
+    echo "The worker image holds NVIDIA's TensorRT, NPP and nvidia-vfx, under NVIDIA's terms: docs/licences.md"
+    echo "They stay off until you accept those terms: then the vsr models do not run and the others are slower."
     answer=n
-    ((! interactive)) || read -r -p "Accept NVIDIA's terms, and download them from NVIDIA (5 GB)? [y/N] " answer
+    ((! interactive)) || read -r -p "Accept NVIDIA's terms, and turn these parts on? [y/N] " answer
     if [[ $answer == [yY]* ]]; then
         set_env "$draft" NVIDIA_LICENSE_ACCEPTED yes
     else
@@ -354,16 +354,11 @@ fi
 if ((web)) && ! { has_image "${web_images[0]}" && has_image "${web_images[1]}" && has_image "${web_images[2]}"; }; then
     build_web=1
     if ((published_runner)); then
-        downloads+=("images from Docker Hub: about 4 GB download, 8 GB on disk, with NVIDIA's CUDA libraries"
+        downloads+=("images from Docker Hub: about @DOWN@ GB download, @DISK@ GB on disk, with NVIDIA's CUDA libraries"
             "  under NVIDIA's terms, which you accept by going on (docs/licences.md)")
     else
         downloads+=("web app images: about 1 GB download, 2 GB on disk")
     fi
-fi
-fetch_nvidia=0
-if ((published_runner)) && nvidia_accepted "$draft" && ! has_nvidia_parts; then
-    fetch_nvidia=1
-    downloads+=("NVIDIA's TensorRT, NPP and nvidia-vfx, from NVIDIA: 5 GB download, 5 GB on disk")
 fi
 if ((rebuild)); then
     build_runner=$((! published_runner)) build_web=$web
@@ -414,15 +409,6 @@ for card in "${chosen[@]}"; do
     docker run --rm --gpus "device=$card" --entrypoint nvidia-smi "$runner_image" -L \
         || die "a container cannot use GPU $card: check the NVIDIA Container Toolkit ($toolkit_url)"
 done
-if ((fetch_nvidia)); then
-    # The worker does this too when it starts; here one sees it, and the command line needs no network later.
-    mkdir -p "$engine_cache"
-    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e NVIDIA_LICENSE_ACCEPTED=yes \
-        --mount "type=bind,\"src=${engine_cache//\"/\"\"}\",dst=/engines" \
-        --entrypoint python "$runner_image" /app/nvidia_parts.py start true
-    has_nvidia_parts || echo "note: without NVIDIA's parts for now; the worker tries again when it starts" >&2
-fi
-
 # Everything worked: keep the settings.
 if ((! web)) && [[ -n $models_dir ]]; then
     draft=$(mktemp "$ROOT/.env.new.XXXXXX")

@@ -1,0 +1,7 @@
+# 0.2.0: NVIDIA parts are in the image and SeedVR2 is removed.
+tests/test_nvidia_parts.py::test_a_failed_download_leaves_nothing_and_the_start_goes_on	NVIDIA's parts are in the image now, nothing is downloaded at run time
+tests/test_nvidia_parts.py::test_an_update_replaces_the_earlier_parts	NVIDIA's parts are in the image now, nothing is downloaded at run time
+tests/test_nvidia_parts.py::test_only_a_plain_yes_downloads	tests/test_nvidia_parts.py::test_only_a_plain_yes_turns_them_on
+tests/test_nvidia_parts.py::test_they_are_downloaded_once_and_found	tests/test_nvidia_parts.py::test_with_a_yes_a_program_finds_them
+tests/test_nvidia_parts.py::test_they_are_not_used_after_the_yes_is_taken_back	tests/test_nvidia_parts.py::test_the_command_that_is_run_sees_them_only_after_a_yes
+tests/test_setup.py::test_nvidias_parts_are_downloaded_once_their_terms_are_accepted	tests/test_setup.py::test_a_yes_to_nvidias_terms_is_kept_and_downloads_nothing_more

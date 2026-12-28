@@ -10,9 +10,6 @@ x-api: &api
 x-worker: &worker
   image: davidamacey/openupscale-worker:${IMAGE_TAG:-latest}
   pull_policy: missing
-  # The first start may download NVIDIA's parts, 5 GB, before the worker answers.
-  healthcheck:
-    start_period: 60m
 
 services:
   migrate: *api

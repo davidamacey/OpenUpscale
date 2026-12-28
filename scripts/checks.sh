@@ -63,10 +63,9 @@ choose_runner() {
 }
 choose_runner "$ROOT/.env"
 
-# nvidia_accepted <file>: NVIDIA's terms for the parts that the image from Docker Hub leaves out (docs/licences.md).
+# nvidia_accepted <file>: NVIDIA's terms for the parts of the image from Docker Hub that are off without them
+# (docs/licences.md).
 nvidia_accepted() { [[ ${NVIDIA_LICENSE_ACCEPTED:-$(env_value NVIDIA_LICENSE_ACCEPTED "$1")} == yes ]]; }
-# As runner/nvidia_parts.py keeps them.
-has_nvidia_parts() { compgen -G "$engine_cache/nvidia-parts/*/nvvfx" > /dev/null; }
 
 has_image() { docker image inspect "$1" > /dev/null 2>&1; }
 
@@ -83,10 +82,8 @@ check_images() {
         if ! nvidia_accepted "$ROOT/.env"; then
             warn "NVIDIA's parts are off: vsr does not run and other models are slower" \
                 "read docs/licences.md, then ./setup-openupscale.sh --accept-nvidia-license"
-        elif has_nvidia_parts; then
-            ok "NVIDIA's parts are downloaded"
         else
-            warn "NVIDIA's parts are not downloaded yet" "./setup-openupscale.sh"
+            ok "NVIDIA's terms are accepted: TensorRT, NPP and nvidia-vfx are on"
         fi
     fi
     [[ ! -d $engine_cache || -w $engine_cache ]] \

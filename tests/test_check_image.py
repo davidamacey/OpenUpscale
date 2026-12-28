@@ -14,6 +14,31 @@ import check_image
 
 SITE = "opt/venv/lib/python3.12/site-packages"
 ELF = b"\x7fELF.."
+NV = "opt/nvidia"
+TRT = f"{NV}/tensorrt_libs"
+# NVIDIA's parts, where nothing finds them until their terms are accepted.
+NVIDIA_PARTS = {
+    f"{TRT}/libnvinfer.so.11": ELF,
+    f"{TRT}/libnvinfer_plugin.so.11": ELF,
+    f"{TRT}/libnvonnxparser.so.11": ELF,
+    f"{TRT}/libnvinfer_builder_resource_sm90.so.11.5.0": ELF,
+    f"{TRT}/libnvinfer_builder_resource_ptx.so.11.5.0": ELF,
+    f"{NV}/tensorrt_bindings/tensorrt.so": ELF,
+    f"{NV}/tensorrt_cu12_libs-11.5.0.63.dist-info/METADATA": b"Name: tensorrt_cu12_libs\nLicense: Proprietary\n",
+    f"{NV}/tensorrt_cu12_libs-11.5.0.63.dist-info/licenses/LICENSE.txt": b"terms",
+    f"{NV}/tensorrt_cu12_bindings-11.5.0.63.dist-info/METADATA": b"Name: tensorrt_cu12_bindings\nLicense: Proprietary\n",
+    f"{NV}/nvvfx/__init__.py": b"",
+    f"{NV}/nvvfx/libs/libVideoFX.so": ELF,
+    f"{NV}/nvvfx/libs/libNVCVImage.so": ELF,
+    f"{NV}/nvvfx/libs/libnvidia-ngx-vsr.so.1.8.3": ELF,
+    f"{NV}/nvvfx/libs/libcudnn.so.9": ELF,
+    f"{NV}/nvidia_vfx.libs/libcudart-256e6409.so.12.9.79": ELF,
+    f"{NV}/nvidia_vfx-0.2.1.0.dist-info/METADATA": b"Name: nvidia-vfx\nLicense: LicenseRef-NvidiaProprietary\n",
+    f"{NV}/nvidia_vfx-0.2.1.0.dist-info/licenses/packaging/NVIDIA-Software-License-Agreement-2025.05.05.pdf": b"%PDF",
+    f"{NV}/nvidia/npp/lib/libnppc.so.12": ELF,
+    f"{NV}/nvidia_npp_cu12-12.4.1.87.dist-info/METADATA": b"Name: nvidia-npp-cu12\nLicense: LicenseRef-NVIDIA-Proprietary\n",
+    f"{NV}/nvidia_npp_cu12-12.4.1.87.dist-info/licenses/License.txt": b"terms",
+}
 # What every whole image has.
 GOOD = {
     f"{SITE}/torch/lib/libtorch_cuda.so": ELF + b"libcudart.so.12\0",
@@ -32,6 +57,7 @@ GOOD = {
     # A program of its own, which Python runs and does not load.
     "usr/bin/ffmpeg": ELF + b"libavcodec.so.60\0--enable-gpl",
     "usr/lib/x86_64-linux-gnu/libx264.so.164": ELF + b"x264 - core 164",
+    **NVIDIA_PARTS,
 }
 
 
@@ -63,6 +89,15 @@ def test_a_good_image_passes() -> None:
         (f"{SITE}/nvvfx/__init__.py", b"", "must not be"),
         (f"{SITE}/nvidia/npp/lib/libnppc.so.12", ELF, "must not be"),
         ("opt/comfyui/LICENSE", b"", "must not be"),
+        (f"{NV}/comfy/x.py", b"", "must not be"),
+        # For engines that run on Windows.
+        (f"{TRT}/libnvinfer_builder_resource_win_sm90.so.11.5.0", ELF, "must not be"),
+        # Allowed in their own folder only, and nothing beside them there.
+        (f"{SITE}/nvvfx/libs/libVideoFX.so", ELF, "must not be"),
+        (f"{TRT}/libnvinfer_new.so.11", ELF, "names libnvinfer_new"),
+        (f"{NV}/nvvfx/libs/libnvdlaext.so", ELF, "names libnvdlaext"),
+        (f"{NV}/tensorrt_cu12-11.5.0.63.dist-info/METADATA", b"Name: tensorrt-cu12\n", "must not be"),
+        (f"{NV}/nvidia_new-1.dist-info/METADATA", b"Name: nvidia-new\n", "not on the list"),
         ("somewhere/libnppc.so.12", ELF, "names libnppc as distributable"),
         (f"{SITE}/nvidia/cuda_cupti/lib/libnvperf_host.so", ELF, "names libnvperf_host"),
         (f"{SITE}/nvidia_new-1.dist-info/METADATA", b"Name: nvidia-new\n", "not on the list"),
@@ -86,6 +121,16 @@ def test_a_file_that_a_later_layer_deletes_is_found() -> None:
     bad = {f"{SITE}/tensorrt_libs/libnvinfer.so.11": ELF}
     gone = {f"{SITE}/tensorrt_libs/.wh.libnvinfer.so.11": b""}
     assert any("tensorrt_libs" in line for line in found({**GOOD, **bad}, gone))
+
+
+@pytest.mark.parametrize(
+    "part", ["libnvinfer.so", "libVideoFX.so", "libnppc.so", "nvidia_vfx-", "LICENSE.txt"]
+)
+def test_an_image_without_a_part_or_its_terms_is_refused(part: str) -> None:
+    without = {
+        path: data for path, data in GOOD.items() if not (path.startswith(NV) and part in path)
+    }
+    assert any("nothing like" in line for line in found(without))
 
 
 def test_a_check_that_saw_too_little_fails() -> None:

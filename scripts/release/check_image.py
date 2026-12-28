@@ -2,8 +2,11 @@
 """Refuse a worker image that holds what may not be passed on. docs/licences.md has the reasons.
 
 It looks through every layer, since a file that a later layer deletes is still published. Two things fail it: a library or
-package of NVIDIA's that is not on the list below, and GPL code that Python could load beside NVIDIA's libraries. A
+package of NVIDIA's that is not on the lists below, and GPL code that Python could load beside NVIDIA's libraries. A
 licence text inside a library proves nothing: PyAV's own FFmpeg calls itself LGPL and is linked to x264 and x265.
+
+TensorRT, NPP and nvidia-vfx are allowed in /opt/nvidia only, where nothing finds them until NVIDIA's terms are accepted
+(runner/nvidia_parts.py), and with their licence texts.
 
 Usage: scripts/release/check_image.py <image>
 """
@@ -46,10 +49,26 @@ PACKAGES = {
 NVIDIA_LIBRARY = re.compile(
     r"lib(nv(?!me)|NVCV|VideoFX|npp|nccl|cvcuda|cu(da|dnn|blas|fft|file|pti|rand|solver|sparse|tensor|dss|lass))"
 )
-# Never, whatever is in them.
-FORBIDDEN_PATH = re.compile(
-    r"(^|/)(tensorrt(_bindings|_libs|_cu\d[^/]*)?|nvvfx|nvidia_vfx[^/]*|comfyui|comfy|seedvr|nvidia/npp|libnvinfer[^/]*|libnvonnx[^/]*)(/|$)"
+# Never, whatever is in them. The last are TensorRT's files for engines that run on Windows.
+NEVER_PATH = re.compile(r"(^|/)(comfyui|comfy|seedvr|libnvinfer_builder_resource_win_[^/]*)(/|$)")
+# TensorRT, NPP and nvidia-vfx: in their own folders below /opt/nvidia, and nowhere else.
+PARTS = "opt/nvidia/"
+PART_PATH = re.compile(
+    r"opt/nvidia/(tensorrt_libs|tensorrt_bindings|tensorrt_cu12_(libs|bindings)-[^/]+\.dist-info|nvvfx|nvidia_vfx\.libs"
+    r"|nvidia_vfx-[^/]+\.dist-info|nvidia/npp|nvidia_npp_cu12-[^/]+\.dist-info)(/|$)"
 )
+NVIDIA_PATH = re.compile(
+    r"(^|/)(tensorrt(_bindings|_libs|_cu\d[^/]*)?|nvvfx|nvidia_vfx[^/]*|nvidia/npp|libnvinfer[^/]*|libnvonnx[^/]*)(/|$)"
+)
+PART_PACKAGES = {"nvidia-npp-cu12", "nvidia-vfx", "tensorrt-cu12-libs", "tensorrt-cu12-bindings"}
+# The libraries of each of those folders.
+PART_LIBRARIES = {
+    "tensorrt_libs": r"libnvinfer|libnvinfer_plugin|libnvonnxparser|libnvinfer_builder_resource_(ptx|sm\d+)",
+    "nvidia/npp/lib": r"libnpp[a-z]+",
+    "nvidia_vfx.libs": r"libcudart",
+    "nvvfx/libs": r"libNVCVImage|libVideoFX(Local)?|libcudnn|libnpp[a-z]+|libnvngxruntime|libnvidia-ngx-(vsr|truehdr)"
+    r"|libnvVFX(TrueHDR|VideoFrameGeneration|VideoSuperRes)",
+}
 # Where Python loads from. Programs that are only run, such as /usr/bin/ffmpeg, may be GPL.
 PYTHON_TREE = re.compile(r"(^|/)(site-packages|dist-packages)/|^(opt|app|usr/local)/")
 # The two sentences are in x264 and x265 themselves. "x264 - core" is also in an FFmpeg that only reads such files.
@@ -61,15 +80,23 @@ GPL_CODE = (
 # The FFmpeg program's libraries, of Ubuntu: Python has its own.
 SYSTEM_FFMPEG = re.compile(rb"libav(codec\.so\.60|format\.so\.60|filter\.so\.9)\0")
 GPL_LICENCE = re.compile(r"(?<![AL])GPL|(?<!Lesser )(?<!Affero )General Public License")
-# A check that finds none of these looked at nothing.
+# A check that finds none of these looked at nothing, or the image lacks a part or its terms.
 EXPECTED = (
-    "/torch/lib/libtorch_cuda.so",
-    "opt/ffmpeg/lib/libavcodec.so",
-    "opt/ffmpeg/share/source/ffmpeg-",
-    "opt/ffmpeg/share/licenses/COPYING.LGPLv2.1",
-    "LICENSE-EXCEPTION.md",
+    r"/torch/lib/libtorch_cuda\.so",
+    r"opt/ffmpeg/lib/libavcodec\.so",
+    r"opt/ffmpeg/share/source/ffmpeg-",
+    r"opt/ffmpeg/share/licenses/COPYING\.LGPLv2\.1",
+    r"LICENSE-EXCEPTION\.md",
+    r"opt/nvidia/tensorrt_libs/libnvinfer\.so",
+    r"opt/nvidia/nvvfx/libs/libVideoFX\.so",
+    r"opt/nvidia/nvidia/npp/lib/libnppc\.so",
+    r"opt/nvidia/tensorrt_cu12_libs-[^/]+/licenses/LICENSE\.txt",
+    r"opt/nvidia/nvidia_vfx-[^/]+/licenses/",
+    r"opt/nvidia/nvidia_npp_cu12-[^/]+/licenses/",
 )
 LOADS = """
+from importlib.util import find_spec
+if any(map(find_spec, ("tensorrt_bindings", "nvvfx"))): raise SystemExit("NVIDIA's parts are found before a yes")
 import av, cv2, numpy, spandrel, timm, torch, torchvision
 missing = {"hevc_nvenc", "h264_nvenc", "av1_nvenc", "libsvtav1", "ffv1", "rawvideo"} - av.codecs_available
 if missing: raise SystemExit(f"PyAV lacks {missing}")
@@ -89,8 +116,10 @@ def _package(path: str, data: bytes) -> Iterator[str]:
     name = (about["Name"] or "").lower().replace("_", "-")
     said = [about["License-Expression"], about["License"], *about.get_all("Classifier", [])]
     text = "\n".join(filter(None, said))
-    if (name.startswith(("nvidia", "tensorrt")) or "NVIDIA" in text.upper().split("::")[0]) and (
-        name not in PACKAGES and "Environment :: GPU :: NVIDIA" not in text
+    if (
+        (name.startswith(("nvidia", "tensorrt")) or "NVIDIA" in text.upper().split("::")[0])
+        and (name not in PACKAGES and "Environment :: GPU :: NVIDIA" not in text)
+        and not (name in PART_PACKAGES and PART_PATH.match(path))
     ):
         yield f"{path}: NVIDIA's package {name} is not on the list of what may be passed on"
     short = "\n".join(line[:200] for line in said if line for line in line.splitlines()[:2])
@@ -98,9 +127,22 @@ def _package(path: str, data: bytes) -> Iterator[str]:
         yield f"{path}: {name} is under the GPL, and Python can load it"
 
 
+def forbidden(path: str) -> re.Match[str] | None:
+    """The part of a path that must not be in the image."""
+    if part := NEVER_PATH.search(path):
+        return part
+    return None if PART_PATH.match(path) else NVIDIA_PATH.search(path)
+
+
+def _part_library(path: str, library: str) -> bool:
+    folder = path.removeprefix(PARTS).rpartition("/")[0]
+    allowed = PART_LIBRARIES.get(folder) if path.startswith(PARTS) else None
+    return bool(allowed and re.fullmatch(allowed, library))
+
+
 def problems(path: str, data: bytes) -> Iterator[str]:
     """What is wrong with one file of the image."""
-    if part := FORBIDDEN_PATH.search(path):
+    if part := forbidden(path):
         # Once for a whole folder.
         yield f"{path[: part.end()].rstrip('/')}: must not be in the image"
         return
@@ -109,7 +151,12 @@ def problems(path: str, data: bytes) -> Iterator[str]:
     name = PurePosixPath(path).name
     if NVIDIA_LIBRARY.match(name) and ".so" in name:
         library = _library(path)
-        if library not in LIBRARIES and not CUDNN.fullmatch(library):
+        allowed = (
+            _part_library(path, library)
+            if PART_PATH.match(path)
+            else library in LIBRARIES or CUDNN.fullmatch(library)
+        )
+        if not allowed:
             yield f"{path}: no licence we read names {library} as distributable"
     if PYTHON_TREE.search(path) and data.startswith(b"\x7fELF"):
         found = [mark.decode() for mark in GPL_CODE if mark in data]
@@ -125,10 +172,10 @@ def look_through(layer: IO[bytes]) -> tuple[list[str], set[str]]:
     with tarfile.open(fileobj=layer, mode="r|*") as files:
         for member in files:
             path = member.name.removeprefix("./")
-            seen.update(part for part in EXPECTED if part in path)
+            seen.update(part for part in EXPECTED if re.search(part, path))
             if member.isfile():
                 wrong += problems(path, files.extractfile(member).read())
-            elif FORBIDDEN_PATH.search(path):
+            elif forbidden(path):
                 wrong += problems(path, b"")
     return wrong, seen
 

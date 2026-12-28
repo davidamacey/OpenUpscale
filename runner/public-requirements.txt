@@ -1,6 +1,6 @@
 # What the published image holds: packages that may be passed on, each at one file. docs/licences.md has the reasons.
 # PyTorch's cuda-bindings and triton are left out: only its compiler uses them. PyAV is built in public.Dockerfile, against
-# an FFmpeg without GPL parts. TensorRT, NVIDIA's NPP and nvidia-vfx are in nvidia-requirements.txt.
+# an FFmpeg without GPL parts. TensorRT, NVIDIA's NPP and nvidia-vfx are in nvidia-requirements.txt, and apart in the image.
 torch==2.14.1+cu126 --hash=sha256:75727245346d8f92224a860bf40c56bd681edcfa0456d01d7dfcb0bf6f0cf86c
 torchvision==0.29.1+cu126 --hash=sha256:f846900988cbd64b055886c9ad7e7a44606c5710e8272921062c647f237eae34
 certifi==2026.10.18 --hash=sha256:73191c47aaa79da394e8fee2dbc2ec827432cab56311122c9e47abf79e390f62
