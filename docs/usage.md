@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | model runner and weights | 12 GB | 21 GB |
 | web app, with `--web` | about 1 GB | 2 GB |
-| or everything, with `--published` | 5 GB | 8 GB |
+| or everything, with `--published` | 4 GB | 8 GB |
 | NVIDIA's parts for that, after your yes | 5 GB | 5 GB |
 
 For scripts, add `--yes` (nothing is asked) and give the choices as options:
