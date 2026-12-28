@@ -81,8 +81,4 @@ A fast engine must give the pictures of the model it stands for. The first 8 pic
 
 ## Repeat it
 
-```bash
-MODEL_STORE_DIR=<model store> scripts/quality.py clip1.mkv clip2.mkv --engines lanczos,span,x2plus --gpu 0
-```
-
-Clips should be short, progressive, and have 1080 lines or more; `--lines 720` or `480` takes smaller ones. `--damage` sets how bad the rip is.
+On your own clips, with the method step by step: [Reproduce the measurements](reproduce.md#degrade-and-restore).

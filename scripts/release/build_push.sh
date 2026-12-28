@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the api and frontend images, pass each through the Trivy gate and tag them for Docker Hub.
-# The worker's images are never published: they hold NVIDIA's libraries (docker-compose.prod.yml).
+# The worker's images are not published: docs/licences.md says why.
 #
 # Usage: scripts/release/build_push.sh [--push] [--version=X.Y.Z]
 #   --push            also upload them; needs a commit without changes. Nothing is uploaded unless both pass

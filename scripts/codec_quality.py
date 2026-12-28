@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 from media_matrix import Case, facts, upscale
-from quality import fidelity
+from quality import fidelity, needs_vmaf
 
 ROOT = Path(__file__).resolve().parents[1]
 WORDS = ("best", "balanced", "smaller")
@@ -42,6 +42,7 @@ def main() -> int:
     parser.add_argument("--gpu", type=int, default=0)
     parser.add_argument("--out", type=Path, default=ROOT / "results" / "codecs")
     args = parser.parse_args()
+    needs_vmaf()
     rows = []
     for clip in (file.resolve() for file in args.clips):
         folder = args.out.resolve() / clip.stem

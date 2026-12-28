@@ -1,6 +1,6 @@
 """The Alembic revisions on a real PostgreSQL (the db tier).
 
-The structure follows the claude-setup migration template.
+One database for the module, one test for each promise of the revisions.
 """
 
 from __future__ import annotations

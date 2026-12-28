@@ -177,7 +177,7 @@ Then regenerate `backend/openapi.json` and the frontend types. SQL stays in the 
 - `backend/app/services/grading.py`: the arithmetic above and the agreement figures. Pure functions, no GPU.
 - `backend/app/worker/grade.py`: claims the round, runs the grader, stores rows. New task `openupscale.grade_round` on the GPU queue, sent after `ready` is committed; `render.render_round` therefore needs the dispatcher.
 - `recover.gpu` queues interrupted grading again. Time limit 30 minutes. Any failure only sets `grade_status = failed`.
-- Packages: `grader/requirements.txt`, pinned, installed in `backend/worker.Dockerfile`. This leaves `runner/` to the [speed lane](release_plan.md). Do not install pyiqa.
+- Packages: `grader/requirements.txt`, pinned, installed in `backend/worker.Dockerfile`. `runner/` stays as it is. Do not install pyiqa.
 - Weights: a `grading` group in `models/manifest.tsv` with checksums, fetched by `scripts/fetch_models.sh grading` and by the app's download action. Missing weights mean `off`.
 - No downloads while grading: load from the model store, and give torch's own loader a temporary cache folder of links. No frame leaves the machine.
 
@@ -213,7 +213,7 @@ The strongest published scores need an HD original. Take HD titles the owner has
 
 Each step ends with its check. Steps 2 and 3 can run side by side once step 1 passes.
 
-1. **Try the parts** (scratch in `.claude/tmp/`; GPU, book it first). In the worker image load each model, grade 24 frames at 1440x1080, record time and memory, check every item above marked unverified. Check: each metric orders clean, blocky, deblocked, blurred and oversharpened copies as expected on three real clips. Drop those that do not, and update this plan.
+1. **Try the parts** (needs a graphics card). In the worker image load each model, grade 24 frames at 1440x1080, record time and memory, check every item above marked unverified. Check: each metric orders clean, blocky, deblocked, blurred and oversharpened copies as expected on three real clips. Drop those that do not, and update this plan.
 2. **Grader**: `grader/`, manifest group, worker image. Check: tests below; image builds; runs with the network off.
 3. **Arithmetic and storage**: `grading.py`, `v1.json`, migration, repository. Check: fresh database and round trip; formula tests.
 4. **Worker**: baseline, task, recovery, failure path. Check: a round with a stand-in grader ends `ready`, then `done`; a crashing grader leaves the round fully usable.

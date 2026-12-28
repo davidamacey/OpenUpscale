@@ -110,7 +110,7 @@ runs on the first 8 pictures of every normal run, and an engine that fails it is
 then PyTorch, then PyTorch in full precision. `--engines span,anime` runs some, `--no-check` skips the comparison.
 NVIDIA's licence keeps timings of its VSR private: do not publish those rows.
 
-Three more scripts go wider, on clips of your own:
+Three more scripts go wider, on clips of your own ([how to run and read each one](reproduce.md)):
 
 - `scripts/media_matrix.py clip.avi --gpu 0` runs every model, codec and option, and with `--also` other files, and checks each result in full: pictures, size, length, colour tags, sound, subtitles, chapters. It ends with an error when one is wrong.
 - `scripts/quality.py good.mkv --gpu 0` shrinks and damages a good clip, and says how near each model comes to it again. Results and what they mean: [quality.md](quality.md).

@@ -1,7 +1,6 @@
-# The web app from published images (scripts/release/build_push.sh makes them) instead of a local build. In .env:
-#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
-# and pin a release with IMAGE_TAG. The workers stay local: their image holds NVIDIA's libraries, whose terms are
-# between you and NVIDIA, so each machine builds its own (./setup-openupscale.sh).
+# The api and the page from Docker Hub (scripts/release/build_push.sh makes them) instead of a local build.
+# `./setup-openupscale.sh --published` turns this on: it adds the file to COMPOSE_FILE in .env and sets IMAGE_TAG to the
+# version of the files here. The worker stays local, for its licences (docs/licences.md): setup builds it.
 # Merge rules and `!reset`: https://docs.docker.com/reference/compose-file/merge/
 
 x-api: &api

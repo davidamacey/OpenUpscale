@@ -30,8 +30,8 @@ It is a command line and, if you want it, a web app. Both run the same program, 
 | see what this version holds | [Release notes](development/release-notes.md) |
 | see what is still unproven | [What is untested](development/untested.md) |
 
-:::caution[Not released yet]
+:::caution[An early version]
 
-The version is 0.1.0 and the repository is not published. Try a preview on your own material before a long run, and read [What is untested](development/untested.md).
+Try a preview on your own material before a long run, and read [What is untested](development/untested.md).
 
 :::

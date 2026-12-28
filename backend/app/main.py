@@ -48,6 +48,7 @@ def create_app(
     built_in()
     app = FastAPI(
         title="OpenUpscale",
+        version=(settings.repo_root / "VERSION").read_text().strip(),
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         lifespan=_lifespan,

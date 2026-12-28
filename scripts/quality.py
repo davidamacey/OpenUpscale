@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import statistics
 import subprocess
 import sys
@@ -32,6 +33,35 @@ SMALL_LINES = {1080: 480, 720: 360, 480: 240}
 NEAR_LOSSLESS = ("--quality", "10")
 VMAF = {"vmaf": "vmaf_v0.6.1", "vmaf_neg": "vmaf_v0.6.1neg"}
 GRADED = ("blockiness", "sharpness", "arniqa", "uvq", "halo", "source_match", "embedding_match", "flicker")  # fmt: skip
+
+
+def needs_vmaf() -> None:
+    """Said before the work begins: the ffmpeg of Debian and Ubuntu has no libvmaf."""
+    done = subprocess.run(["ffmpeg", "-v", "error", "-filters"], capture_output=True, text=True, check=True)  # fmt: skip
+    if " libvmaf " not in done.stdout:
+        sys.exit(
+            "error: this ffmpeg has no libvmaf. Put one that has it first on PATH (docs/reproduce.md)"
+        )
+
+
+def model_store() -> str:
+    """The folder that the command line uses: MODEL_STORE_DIR of the environment or .env, else weights/."""
+    script = f'ROOT={shlex.quote(str(ROOT))}; source scripts/env_file.sh; printf %s "$model_store"'
+    done = subprocess.run(["bash", "-c", script], cwd=ROOT, capture_output=True, text=True, check=True)  # fmt: skip
+    return done.stdout
+
+
+def needs_grader(image: str, store: Path) -> None:
+    if subprocess.run(["docker", "image", "inspect", image], capture_output=True, check=False).returncode:  # fmt: skip
+        sys.exit(
+            f"error: the grader needs the web app's image {image}: ./setup-openupscale.sh --web, or --no-grader"
+        )
+    rows = (line.split("\t") for line in (ROOT / "models/manifest.tsv").read_text().splitlines())
+    missing = [row[2] for row in rows if row[1:2] == ["grading"] and not (store / row[2]).is_file()]
+    if missing:
+        sys.exit(
+            f"error: weights of the grader are missing in {store}: scripts/fetch_models.sh grading, or --no-grader"
+        )
 
 
 def ffmpeg(*arguments: object) -> str:
@@ -104,12 +134,14 @@ def main() -> int:
     parser.add_argument("--engines", default=",".join(ENGINES))
     parser.add_argument("--damage", type=int, default=6, help="quantizer of the rip, 2 to 31")
     parser.add_argument("--gpu", type=int, default=0)
-    parser.add_argument("--store", type=Path, default=os.environ.get("MODEL_STORE_DIR"), help="model store, for the grader")  # fmt: skip
+    parser.add_argument("--store", type=Path, default=model_store(), help="model store, for the grader")  # fmt: skip
     parser.add_argument("--image", default="openupscale-worker:local")
+    parser.add_argument("--no-grader", action="store_true", help="only the comparison with the good picture")  # fmt: skip
     parser.add_argument("--out", type=Path, default=ROOT / "results" / "quality")
     args = parser.parse_args()
-    if not args.store:
-        parser.error("say where the models are: --store, or MODEL_STORE_DIR")
+    needs_vmaf()
+    if not args.no_grader:
+        needs_grader(args.image, args.store)
     engines = [PLAIN, *(name for name in args.engines.split(",") if name != PLAIN)]
     print(f"on {nvidia_smi(args.gpu, 'name')} (GPU {args.gpu})")
     rows, requests = [], []
@@ -131,9 +163,9 @@ def main() -> int:
                 "baseline": str(made[PLAIN]), "coded_size": [small["width"], small["height"]],
                 "versions": {f"{clip.stem}/{source}/{engine}": str(file) for engine, file in made.items()},
             })  # fmt: skip
-    found = graded(requests, out, args)
+    found = {} if args.no_grader else graded(requests, out, args)
     for row in rows:
-        readings = found[f"{row['clip']}/{row['source']}/{row['engine']}"]
+        readings = found.get(f"{row['clip']}/{row['source']}/{row['engine']}", {})
         row |= {name: (readings.get(name) or {}).get("value") for name in GRADED}
         row["readings"] = readings
     (out / f"rows-{args.lines}.json").write_text(json.dumps(rows, indent=1))

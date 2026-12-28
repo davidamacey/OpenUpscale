@@ -28,6 +28,7 @@ const sidebars: SidebarsConfig = {
       'quality/encoding',
       'quality/clean-up',
       'quality/measuring',
+      'quality/reproduce',
       'quality/ai-grade',
       'quality/other-tools',
     ]),
@@ -37,6 +38,7 @@ const sidebars: SidebarsConfig = {
       'operations/backup',
       'operations/updating-postgres',
       'operations/security',
+      'operations/licences',
     ]),
     category('Reference', ['reference/settings', 'reference/api']),
     category('Development', [

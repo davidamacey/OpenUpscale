@@ -52,8 +52,9 @@
     </button>
   </div>
   <p class="text-body text-fg-2">
-    OpenUpscale {system.version}, licensed under the GNU AGPL, version 3. The report names your
-    graphics card, models and free space, and no folder, address or password.
+    OpenUpscale {system.version}, licensed under the GNU AGPL, version 3:
+    <a class="underline" href="https://github.com/davidamacey/OpenUpscale">source code</a>. The
+    report names your graphics card, models and free space, and no folder, address or password.
   </p>
   {#if report}<LogView text={report} />{/if}
   {#if error}

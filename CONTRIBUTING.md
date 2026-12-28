@@ -18,15 +18,15 @@ also builds and starts them (`scripts/build_images.sh --check`), without touchin
 A merge into `main` counts as done only after `.venv/bin/pre-commit run --all-files`, and the same with
 `--hook-stage pre-push` (it runs every test), pass on the merged tree. CI runs both again on a push.
 
-This is meant to be a public repository: leave LAN addresses, host names, personal names, credentials, your own media
+This is a public repository: leave LAN addresses, host names, personal names, credentials, your own media
 and timings of NVIDIA VSR (its licence keeps them private) out of code, docs, issues and logs. A contribution is
 offered under the [AGPL v3](LICENSE).
 
 ## Release
 
-1. Set `VERSION`, move the changelog's Unreleased entries under it, write `docs/releases/vX.Y.Z.md` (shown on the docs site), and commit.
+1. Set `VERSION` and the version in both `package.json` (`npm version X.Y.Z --no-git-tag-version`), write the contract (`cd backend && ../.venv/bin/python -m app.openapi`), move the changelog's Unreleased entries under it, write `docs/releases/vX.Y.Z.md` (shown on the docs site), and commit.
 2. `scripts/build_images.sh runner api worker frontend`, then `scripts/scan_images.sh`: every image, the local ones too.
-3. `scripts/release/build_push.sh` builds, scans and tags the two images that are published; add `--push` to upload.
+3. `scripts/release/build_push.sh` builds, scans and tags the two images that are published ([why only two](docs/licences.md)); add `--push` to upload.
 4. `git tag -a vX.Y.Z`, push the tag, then `gh release create`, with a link to the notes.
 
 ## Commits

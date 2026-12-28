@@ -445,7 +445,7 @@ For 1,000 hours in 30 days at 80% availability, the fleet needs 1.74× while act
 
 ## 20. The first run on the Z840
 
-> The kit is no longer in this repository. The [review](review-2026-12-24.md) says what does its work now.
+> The kit is no longer in this repository. `scripts/motion.sh`, `scripts/compare.sh` and the web app do its work now.
 
 **Unpack the companion kit into a writable directory away from the masters. Its local FFmpeg tests use short video excerpts and create a fresh results directory for each run.**
 

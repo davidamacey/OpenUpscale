@@ -1,7 +1,6 @@
 # GPU pipeline plan: fast and accurate, for every model
 
-Written 2026-12-26/27. Replaces the order in [pipeline_speed_plan.md](pipeline_speed_plan.md) (section 10 says what
-of it still holds) and carries out [fast_pipeline_brief.md](fast_pipeline_brief.md). Packages 0 to 3 are built;
+Written 2026-12-26/27. Replaces an earlier plan, of which section 10 says what still holds. Packages 0 to 3 are built;
 sections 16 to 18 say what building them showed, and where they differ from the text below they win.
 
 **How to read the numbers.** "Measured" means run on card 0 (RTX A6000) for this plan, in throwaway containers from
@@ -218,8 +217,7 @@ to spare) instead of `min_vram_mb` for each; a full card also stops taking messa
 - Blind rounds: `render_round` renders its outputs one after another on one card. Split it into one task per
   output, so three engines render at once; the round is finished by the last one. Order and timing must still not
   reach the browser (`tests/backend/test_api_blind.py`).
-- The steerable queue of the [product plan](product_gap_plan.md), package 3, also wants the `worker` column: add it
-  here once, and let that package build on it.
+- A queue that can be steered also wants the `worker` column: add it here once, and build on it.
 
 ## 8. Rust
 
@@ -236,7 +234,7 @@ Evidence:
   [ort](https://crates.io/crates/ort) is still a release candidate, and ONNX Runtime's CUDA 12 builds need 12.8);
   NVDEC for our codecs ([shiguredo_nvcodec](https://github.com/shiguredo/nvcodec-rs) has no MPEG-4 or MPEG-2);
   a safe wrapper for FFmpeg's CUDA frames; NVIDIA VSR, which exists for us only as a Python wheel; CV-CUDA.
-- The owner's own Rust engines agree: OpenTranscribe's engine uses `cudarc` with its own kernels and keeps media in
+- Two related projects agree: OpenTranscribe's engine uses `cudarc` with its own kernels and keeps media in
   an ffmpeg child; OpenProcessor's v0.8.0 plan keeps the ffmpeg child ("nothing to gain without a measurement")
   and only plans a C shim for TensorRT.
 
@@ -246,7 +244,7 @@ JSON sidecars, and a runner that is only arguments in and JSON out.
 
 Rule: after WP5, on the fastest engine, measure Python's own share (wall time minus the native stages, with the
 rings never empty). Over 10%: spike the loop in Rust on `cudarc` 0.19.10, FFmpeg through FFI and OpenProcessor's
-planned TensorRT shim, on the same engine files. Under 10%: Rust is a suite-consistency decision for the owner.
+planned TensorRT shim, on the same engine files. Under 10%: Rust is a matter of taste, not of speed.
 
 ## 9. Engines: build, cache, load
 
@@ -307,7 +305,7 @@ What of the old plan holds, and what does not:
 | CV-CUDA for resize and colour | resize yes, **colour no** |
 | PyAV `from_dlpack` unverified; PyNvVideoCodec as fallback | PyAV proven on 19.0.2 with the context option; PyNvVideoCodec **rejected** for AVI |
 | One static engine for each of the top sizes, built into the model store by a command | **one dynamic engine**, built on first use into a separate cache |
-| TensorRT "1.2 to 2x", waits for the pilot | 1.8 to 2.3x measured for SPAN and compact; not waiting (owner, brief) |
+| TensorRT "1.2 to 2x", waits for the pilot | 1.8 to 2.3x measured for SPAN and compact; not waiting |
 | NVDEC for MPEG-4 "risky, small gain" | safe **without GMC** after the file check; GMC detected per file. Also removes the copy and the FFV1 pass, and takes decoding off a host whose load is often over 100 |
 | Torch-TensorRT has only CUDA 13 wheels | a cu126 wheel exists; still not chosen |
 | Compare colour with today's output | today's output is 1.2 code values dark; compare with zimg |
@@ -330,13 +328,13 @@ What of the old plan holds, and what does not:
   stage shares, utilisation, memory, CPU cores, grade, flags, check results, `created_at`); task
   `openupscale.benchmark` on the `gpu` queue; `GET /api/benchmarks` (cursor) and `POST /api/benchmarks`; a "Speed
   and quality" section on the Models page with one row per engine and card and a speed-against-grade chart.
-  NVIDIA VSR rows show only in the owner's own app and never in exports or docs (its licence, clause 8.9). Nothing
+  NVIDIA VSR rows show only in the app on the user's own machine and never in exports or docs (its licence, clause 8.9). Nothing
   from it may reach a page of an unscored round.
 
 ## 12. Work packages
 
-Rules for all: one branch each, old path deleted in the package that replaces it, light checks in the lane and one
-GPU wave by the coordinator on the merged tree (`nvidia-smi` first, card booked over relay). Gates:
+Rules for all: one branch each, old path deleted in the package that replaces it, light checks on the branch and one
+run on the graphics card on the merged tree (`nvidia-smi` first). Gates:
 `.venv/bin/pre-commit run --all-files` and `--hook-stage pre-push`, `.venv/bin/pytest`, `scripts/gpu_smoke.sh` on an
 A6000 and the 3080 Ti, `scripts/scan_images.sh` after an image change, `npm run check` and build for frontend
 changes with the page opened in a browser. Standards: Python, shell, Docker; API, database and Svelte from WP5 on.
@@ -352,7 +350,7 @@ Every new test is seen to fail first. WP5 touches no runner file and can run bes
 | **5 Three cards** | `worker` column and own-rows recovery; heartbeat per worker; services per card; admission by NVML; `min_vram_mb`; one task per round output | migration (next free number), `backend/app/models.py`, `repositories/{jobs,rounds,grades,state}.py`, `worker/{recover,heartbeat,tasks,render}.py`, `services/{system,dispatch}.py`, `schemas.py`, `docker-compose.yml`, `setup-openupscale.sh` | two workers and one restart: the other's job is untouched; orphan requeued after a stale heartbeat; a full card is not claimed; query-plan test for the claim; fresh, round-trip and single-head migration tests | three files finish in parallel, one per card; a restart of one worker reruns only its file; finished source minutes per wall minute recorded for 1, 2 and 3 cards |
 | **6 Benchmark in the app** | section 11: matrix with all routes and outside baselines, table, task, API, page | `scripts/bench.py`, migration, `backend/app/{schemas,models}.py`, `api/`, `services/`, `repositories/`, `worker/`, `backend/openapi.json`, `frontend/src/routes/models/` | contract and blindness tests; VSR rows absent from any export; page test | the Models page shows fps, stage shares, utilisation, memory and grade per engine and card, from a run started in the app |
 | **7 More frame models** | `x4plus`, NomosUni SPAN and compact, VHS2HD; user models | `models/manifest.tsv`, `scripts/fetch_models.sh`, `backend/app/services/engines.py`, `runner/engines.py`, `docs/models.md` | manifest hashes; each engine in `gpu_smoke.sh`; licence text shipped beside each file | each new engine has benchmark rows and can enter a blind round |
-| **8 Temporal lane** | window interface; separate image; RealBasicVSR, then FlashVSR tiny, then SeedVR2 on short clips | `runner/temporal.Dockerfile`, `runner/temporal/`, compose service on A6000 workers | window edges: frame count and timestamps exact with a stand-in window model on the CPU; padding to 128 never crops | a 60 s clip through each model with frame count, timestamps and memory recorded; a time estimate for a whole episode from measurement |
+| **8 Temporal models** | window interface; separate image; RealBasicVSR, then FlashVSR tiny, then SeedVR2 on short clips | `runner/temporal.Dockerfile`, `runner/temporal/`, compose service on A6000 workers | window edges: frame count and timestamps exact with a stand-in window model on the CPU; padding to 128 never crops | a 60 s clip through each model with frame count, timestamps and memory recorded; a time estimate for a whole episode from measurement |
 | **9 By measurement only** | second stream per card; one file over two cards; lean TensorRT image; NVDEC deinterlace; review copies on `h264_nvenc`; the Rust rule of section 8 | as needed | as needed | each adopted only with a benchmark row that shows its gain |
 
 ## 13. Expected gains
@@ -380,7 +378,7 @@ The factors overlap; do not multiply them.
 - **Dynamic engines** were measured for SPAN only; other models may lose speed and need static engines.
 - **Image size** (+6.3 GB) and engine cache growth (`anime` produced a 639 MiB engine file from a 2.5 MB model).
 - **Shared cards.** Another project can take memory mid-file: one retry on another card, then fail with the reason.
-- **NVDEC of MPEG-4** differs slightly on every frame. If the owner sees a difference in the blind A/B, MPEG-4
+- **NVDEC of MPEG-4** differs slightly on every frame. If a viewer sees a difference in the blind A/B, MPEG-4
   stays on the CPU and only the output side and TensorRT gains remain for MPEG-4 rips, most of an old collection.
 - **Colour changes by 1.2 code values** against earlier outputs. Rounds judged before WP1 are not comparable with
   rounds after it; rerun, do not mix.
