@@ -28,6 +28,7 @@ const sidebars: SidebarsConfig = {
       'quality/encoding',
       'quality/clean-up',
       'quality/measuring',
+      'quality/reproduce',
       'quality/ai-grade',
       'quality/other-tools',
     ]),

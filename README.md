@@ -66,6 +66,7 @@ The same, easier to read: [davidamacey.github.io/OpenUpscale](https://davidamace
 | [docs/comparison.md](docs/comparison.md) | speed and picture beside video2x and trtvideo |
 | [docs/models.md](docs/models.md) | models on hand, how fast each is, what was checked |
 | [docs/quality.md](docs/quality.md) | picture quality of each model, measured, and what the measures cannot say |
+| [docs/reproduce.md](docs/reproduce.md) | measure it yourself: every test, on your own videos |
 | [docs/roadmap.md](docs/roadmap.md) | what is next, in order |
 | [docs/testing.md](docs/testing.md) | tests, GPU check and engine comparison |
 | [docs/design/app_plan.md](docs/design/app_plan.md) | design of the web app |

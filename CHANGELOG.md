@@ -12,6 +12,7 @@ The first public release. The pictures are the same as in 0.1.0.
 ### Added
 
 - `./setup-openupscale.sh --published` takes the web app's api and page from Docker Hub, in the version of the files here.
+- [docs/reproduce.md](docs/reproduce.md): how to repeat every measurement on your own videos.
 - [docs/licences.md](docs/licences.md): which images are published, and why the worker is built on your machine.
 - The published images name their source and licence, and the **About** box links to the source code.
 
@@ -26,6 +27,8 @@ The first public release. The pictures are the same as in 0.1.0.
 
 ### Fixed
 
+- `scripts/quality.py` finds the model store by itself, and it and `codec_quality.py` say at once when ffmpeg has no libvmaf, as that of
+  Ubuntu; `--no-grader` measures without the web app's image.
 - `doctor` and `scripts/set_passphrase.sh` looked for images built here when the web app runs on those from Docker Hub.
 
 ## [0.1.0] - 2026-12-27
