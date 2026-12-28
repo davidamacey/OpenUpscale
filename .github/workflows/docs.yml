@@ -1,4 +1,4 @@
-# Builds docs-site/ on a pull request or a push to any branch that touches it or a file that its pages show: the
+# Builds docs-site/ on a pull request or a push to main that touches it or a file that its pages show: the
 # docs-site-build hook does not build in CI, so this workflow is the check there. Publishing to GitHub Pages
 # is off until the owner switches it on: the deploy job needs the repository variable
 # DOCS_DEPLOY set to "true".
@@ -13,8 +13,8 @@ name: docs
 
 on:
   push:
-    # Every branch, no tags: path filters are not applied to a tag push.
-    branches: ["**"]
+    # A branch is built by its pull request.
+    branches: [main]
     paths:
       - "docs-site/**"
       - "docs/*.md"
