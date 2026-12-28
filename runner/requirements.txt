@@ -1,5 +1,5 @@
 # 19.1.0 cannot hand a picture on the card to PyTorch (https://github.com/PyAV-Org/PyAV/issues/2590).
-av==19.0.2
+av==19.1.0
 cvcuda-cu12==0.20.0
 einops==0.8.2
 ml-dtypes==0.7.0
