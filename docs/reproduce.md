@@ -23,6 +23,7 @@ Expect other numbers than ours: they depend on the clips and the card. What shou
   `ffmpeg -v error -filters | grep libvmaf`. A [static build](https://github.com/BtbN/FFmpeg-Builds/releases) (`linux64-gpl`) has it: unpack it and put its `bin` folder first,
   `export PATH=/path/to/ffmpeg/bin:$PATH`.
 - A quiet card for anything about speed: look at `nvidia-smi`. `--gpu N` chooses the card.
+- Time: on a busy server, with these clips, `quality.py` with five models took 9 minutes and `codec_quality.py` 15, most of it on the processor.
 - Everything is written below `results/`, which git ignores. NVIDIA's licence keeps benchmark results of its `vsr` and `vsr-ultra` private: leave those two out of what you publish.
 
 ### Clips
@@ -43,7 +44,7 @@ To see only whether the scripts work, generate them. The pictures are of no use 
 ```bash
 mkdir -p results/clips
 ffmpeg -f lavfi -i "mandelbrot=size=1920x1080:rate=24" -t 3 -c:v ffv1 -pix_fmt yuv420p results/clips/good.mkv
-ffmpeg -f lavfi -i "mandelbrot=size=640x480:rate=24" -f lavfi -i "sine=frequency=300" -t 10 \
+ffmpeg -f lavfi -i "mandelbrot=size=640x480:rate=24" -f lavfi -i "sine=frequency=300" -t 13 \
     -c:v mpeg4 -q:v 5 -c:a libmp3lame results/clips/old.avi
 ```
 
@@ -168,8 +169,8 @@ scripts/bench.py results/clips/old.avi --engines span,anime --runs 3 --gpu 0
 ```
 
 Each engine runs three times from start to finish, as a user would run it. The first line of each gives the pictures a second of the **whole run**, start-up included, and of the **loop** alone.
-On a short clip start-up weighs most; the loop is what a long video gets. A run made while the machine was busy (`--max-load`, 48 by default: lower it on a machine with few cores) does not count,
-or is marked `*` when there is no other.
+On a short clip start-up weighs most; the loop is what a long video gets. Before each run it waits up to 5 minutes (`--wait`) for a quiet machine. A run made while it was busy does not count, or is marked
+`*` when there is no other. Busy means other work on the card, or a load over 48 (`--max-load`): on most machines set that to the number of processor threads.
 
 One more run then compares every picture with the model in full precision: `pass` means at least 50 dB and no value further off than 3 of 255. The first use of a model builds its engine, which
 makes that run minutes longer: run `./openupscale.sh preview` with the model once before, or give more runs. Rows go to `results/bench/`.
