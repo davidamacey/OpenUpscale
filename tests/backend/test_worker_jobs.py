@@ -177,3 +177,29 @@ def test_job_pages_go_newest_first(client):
         "tv/Show/one.mkv",
     ]
     assert rest["next_cursor"] is None
+
+
+# 244 bytes: a file may have it, but not the longer name of its upscale.
+TOO_LONG = "\u6620" * 80 + ".mkv"
+
+
+def test_a_name_too_long_for_its_upscale_is_left_out(client, context):
+    show = context.settings.media_roots()["tv"] / "Show"
+    (show / TOO_LONG).write_bytes((show / "one.mkv").read_bytes())
+    plan = client.post("/api/jobs/plan", json=job_body("Show"))
+    assert plan.status_code == 200, plan.text
+    assert (plan.json()["new"], plan.json()["too_long"]) == (2, 1)
+    queued = client.post("/api/jobs", json=job_body("Show")).json()
+    assert (queued["batch"]["queued"], queued["too_long"]) == (2, 1)
+    alone = client.post("/api/jobs", json=job_body(f"Show/{TOO_LONG}")).json()
+    assert (alone["batch"], alone["too_long"]) == (None, 1)
+
+
+@pytest.mark.parametrize(("over", "left_out"), [(0, 0), (1, 1)])
+def test_the_longest_name_that_fits_keeps_room_for_a_number(client, context, over, left_out):
+    show = context.settings.media_roots()["tv"] / "Show"
+    ending = ".1080p.lanczos (99).mkv"
+    name = "a" * (255 - len(ending) + over) + ".mkv"
+    (show / name).write_bytes((show / "one.mkv").read_bytes())
+    plan = client.post("/api/jobs/plan", json=job_body(f"Show/{name}")).json()
+    assert (plan["new"], plan["too_long"]) == (1 - left_out, left_out)

@@ -29,3 +29,15 @@ def test_every_video_of_the_api_goes_through_unbuffered() -> None:
 def test_no_other_answer_is_spooled_either() -> None:
     server = CONFIG[CONFIG.index("server {") : CONFIG.index("location =")]
     assert "proxy_max_temp_file_size 0;" in server
+
+
+def test_the_api_is_looked_up_again_when_it_moves() -> None:
+    """A recreated container may get another address; nginx without resolve keeps the one from its start.
+    https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve"""
+    name, body = re.search(r"upstream (\S+) \{([^}]*)\}", CONFIG).groups()
+    assert "zone " in body
+    assert "server openupscale-api:8000 resolve;" in body
+    # Docker's own name server: https://docs.docker.com/engine/network/#dns-services
+    assert "resolver 127.0.0.11 " in CONFIG
+    passed = re.findall(r"proxy_pass http://([^/;]+)", CONFIG)
+    assert passed == [name] * 3

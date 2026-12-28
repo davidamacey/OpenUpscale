@@ -244,6 +244,8 @@ class Job(Public, Timed, Shared, Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     output_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    # How often its worker stopped during it (repositories/jobs.py).
+    interrupted: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class Preview(Public, Timed, Shared, Base):

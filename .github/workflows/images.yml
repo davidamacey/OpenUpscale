@@ -11,6 +11,7 @@ on:
     paths: &inputs
       - backend/**
       - frontend/**
+      - grader/**
       - models/**
       - scripts/**
       - VERSION

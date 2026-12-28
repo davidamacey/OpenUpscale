@@ -64,3 +64,23 @@ def test_the_build_script_knows_every_image_and_builds_it_as_compose_does() -> N
         if image not in ("runner", "public-runner", "public-worker")
     }
     assert built == ours
+
+
+def triggers(workflow: str) -> dict:
+    # YAML 1.1 reads the key "on" as true.
+    return yaml.safe_load((ROOT / ".github/workflows" / workflow).read_text())[True]
+
+
+def test_a_change_to_a_folder_that_an_image_copies_builds_it_in_ci() -> None:
+    lines = (ROOT / "backend/Dockerfile").read_text().splitlines()
+    sources = [s for line in lines if line.startswith("COPY ") for s in line.split()[1:-1]]
+    folders = {s.split("/")[0] for s in sources if "/" in s and not s.startswith(("--", "/"))}
+    for event in ("push", "pull_request"):
+        assert (
+            folders - {p.removesuffix("/**") for p in triggers("images.yml")[event]["paths"]}
+            == set()
+        )
+
+
+def test_a_branch_with_a_pull_request_builds_the_docs_once() -> None:
+    assert triggers("docs.yml")["push"]["branches"] == ["main"]

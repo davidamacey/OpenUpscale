@@ -9,11 +9,17 @@ from uuid import UUID
 from sqlalchemy import Select, func, or_, select, tuple_, update
 from sqlalchemy.orm import Session, joinedload
 
-from app.models import Job
+from app.models import Job, utcnow
 from app.repositories.lease import Gone
 from app.repositories.text import has, words
 
 LIVE = ("queued", "running")
+# A job that takes its worker or the machine down would otherwise start again for ever. A planned restart counts too.
+MAX_INTERRUPTIONS = 3
+STOPPED = (
+    f"the worker stopped {MAX_INTERRUPTIONS} times during this video: "
+    "see `./openupscale.sh logs worker`"
+)
 VIEWS = {"now": ("running",), "finished": ("done", "failed", "cancelled")}
 NOT_STARTED = {
     name: None
@@ -105,6 +111,11 @@ def any_live_with(session: Session, engine: str) -> bool:
     return session.scalar(query) is not None
 
 
+def waiting_roots(session: Session) -> list[str]:
+    """The media folders that waiting jobs read from. Index: ix_jobs_status_id."""
+    return list(session.scalars(select(Job.root).where(Job.status == "queued").distinct()))
+
+
 def waiting_by_recipe(session: Session) -> list:
     """(model, height, number of jobs waiting). Index: ix_jobs_status_id."""
     query = select(Job.engine, Job.height, func.count()).where(Job.status == "queued")
@@ -174,10 +185,17 @@ def set_progress(
 
 
 def requeue_stale(session: Session, gone: Gone) -> None:
-    """Index: ix_jobs_status_id."""
-    session.execute(
+    """Its work waits again, or fails when this was one time too many. Index: ix_jobs_status_id."""
+    lost = (
         update(Job)
         .where(Job.status == "running", gone.matches(Job))
-        .values(status="queued", heartbeat_at=None, **NOT_STARTED)
+        .values(heartbeat_at=None, interrupted=Job.interrupted + 1)
         .execution_options(synchronize_session=False)
     )
+    # First: what stays running is then queued again.
+    session.execute(
+        lost.where(Job.interrupted >= MAX_INTERRUPTIONS - 1).values(
+            status="failed", note=STOPPED, finished_at=utcnow()
+        )
+    )
+    session.execute(lost.values(status="queued", **NOT_STARTED))
