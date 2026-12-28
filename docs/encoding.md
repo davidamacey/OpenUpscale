@@ -24,7 +24,7 @@ The bar for Balanced is 95, the [default of ab-av1](https://github.com/alexheret
 
 ## Codecs
 
-At Balanced quality, on 1440x1080, four clips. Speed is of the encoder alone on a busy machine; the models make 1 to 105 pictures a second, so on the card the encoder is not what you wait for.
+At Balanced quality, on 1440x1080, four clips. Speed is of the encoder alone on a busy machine; the models make 1 to about 100 pictures a second, so on the card the encoder is not what you wait for.
 
 | Codec | Encoder, number | Size of before | VMAF | Pictures a second |
 | --- | --- | --- | --- | --- |

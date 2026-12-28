@@ -1,6 +1,6 @@
 # Handover
 
-For whoever works on the code next, person or agent. State of 27 December 2026. Details are in the linked documents; when this page and the code
+For whoever works on the code next, person or agent. State of 27 December 2026, version 0.1.0 ([release notes](releases/v0.1.0.md)). Details are in the linked documents; when this page and the code
 disagree, the code is right.
 
 ## Where things are
@@ -63,7 +63,9 @@ in `scripts/help.sh`; `Codec` in `backend/app/schemas.py`; its label and rules i
 | --- | --- |
 | motion repair, sizes, colour, sound, file checks | tests on generated clips |
 | every built-in model runs and its pictures pass the check | on one RTX A6000 ([pipeline](design/gpu_pipeline_plan.md#16-what-building-packages-0-to-2-showed)) |
-| speed beside other tools | one clip, one card ([comparison](comparison.md)) |
+| every model, codec, quality word, clean-up filter and kind of source, each finished file in full | `scripts/media_matrix.py` on real clips ([what was checked](models.md#what-was-checked)) |
+| speed and picture beside video2x and trtvideo | one clip, one card, three runs ([comparison](comparison.md)) |
+| how near each model comes to a known good picture | four clips, by instruments ([quality](quality.md)) |
 | size and loss of codecs | short clips ([encoding](encoding.md)) |
 | whole episodes through the queue, two cards at once, every model on an RTX 3080 Ti, a fresh installation, backup and restore | by hand on 27 December 2026 ([what was checked](models.md#what-was-checked)) |
 
@@ -82,7 +84,7 @@ end, three cards, other distributions and other cards. The list with reasons is 
 4. TensorRT alone is at the limit of the picture check with `anime`. Where a test card or the like makes it fail, the shared engine takes over on that card
    for good ([pipeline](design/gpu_pipeline_plan.md#18-start-up-x2plus-and-x4plus)).
 5. While `ALLOWED_HOSTS` is empty and sign-in is off, DNS rebinding is possible ([who can open it](usage.md#who-can-open-it)).
-6. The repository and its images are not published yet.
+6. Version 0.1.0 is prepared but not tagged, and the repository and its images are not published: [release steps](../CONTRIBUTING.md#release), from step 2.
 
 ## Open options
 

@@ -1,8 +1,20 @@
 # Way ahead
 
 The one plan for this repo, in order. Each stage ends with a gate; do not start the next one until it passes.
-Evidence: [audit](audit-2026-12-24.md) (IDs below), [research index](research/README.md). The runner and every engine
-have run on the cards since ([comparison](comparison.md), [encoding](encoding.md)); stage 3 waits for the owner's eyes.
+Evidence: [audit](audit-2026-12-24.md) (IDs below), [research index](research/README.md).
+
+**Where it stands, 27 December 2026 (version 0.1.0):**
+
+| Stage | State |
+| --- | --- |
+| 1 Trustworthy results | done but for one motion mode for each part of a file (C2) |
+| 2 Engines | done, and more: also `general`, `x4plus` and SeedVR2, and TensorRT for all but NVIDIA's and SeedVR2 |
+| 3 Pilot | **next.** The tools are built; the blind rounds need the owner's eyes |
+| 4 One season, then batch | whole episodes ran through the queue, on one card and on two at once ([what was checked](models.md#what-was-checked)); a season in one go did not |
+| 5 Extras | the web app and SeedVR2 are built; no face pass, by choice |
+| 6 Speed | done in Python: pictures stay on the card and TensorRT runs the models ([comparison](comparison.md)). Rust is not planned ([why](design/rust_engine_option.md)) |
+
+What was tested and what was not: [handover](handover.md#what-is-verified-and-what-is-not).
 
 ## Target
 
@@ -24,7 +36,7 @@ The runner in stage 2 handles timing, rotation and colour, so build those into i
 
 Status 2026-12-27: all of these are done except one motion mode per part of a file (C2); see the table in the [audit](audit-2026-12-24.md). C1 is fixed and tested on generated clips. Still unreliable: fast pans in interlaced video (read as
 progressive, or with the field order backwards), field-shifted film at low bitrates, mostly still film, and it has not
-been checked on real episodes: compare the detected motion with the picture before judging a clip.
+been checked on a range of real episodes: compare the detected motion with the picture before judging a clip.
 
 **Gate:** tests fail on each of these defects and pass after the fix, on lossy generated clips.
 
@@ -78,6 +90,9 @@ the plain resize.
 
 ## Stage 6: speed, in Rust
 
+Superseded on 2026-12-27: the Python runner does what is asked for below except run in Rust, which is
+[an option and not planned](design/rust_engine_option.md). Kept for whoever takes it up.
+
 Owner decision, 2026-12-25: once the models are chosen and work end to end, explore Rust for ingest and processing,
 with the chosen models on TensorRT, NVIDIA's own where they win, and frames kept on the GPU (NVDEC, CUDA, NVENC)
 wherever possible.
@@ -93,9 +108,10 @@ wherever possible.
 
 ## Cost
 
-March 2026, one 22-minute episode with the current engine: about 100 minutes, because it encodes twice. That is
-about two weeks of one GPU for a show of 200 episodes. Encode once, prioritise shows,
-and use slow models only where the pilot shows they earn it.
+March 2026, one 22-minute episode with video2x: about 100 minutes, or two weeks of one GPU for a show of 200 episodes.
+Now, calculated from the [measured speeds](models.md#speed-and-size) of the loop on an RTX A6000 and film at 24 pictures a second: about
+6 minutes with `span`, 15 with `general` and 53 with `x2plus`. So `span` needs about a day for the 200, and `x2plus` a week.
+Use slow models only where the pilot shows they earn it.
 
 ## Owner decisions still open
 

@@ -46,6 +46,7 @@ const sidebars: SidebarsConfig = {
       'development/adding-a-model',
       'development/untested',
       'development/rust-engine',
+      'development/release-notes',
       'development/changelog',
     ]),
   ],

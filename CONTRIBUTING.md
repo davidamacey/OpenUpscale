@@ -24,10 +24,10 @@ offered under the [AGPL v3](LICENSE).
 
 ## Release
 
-1. Set `VERSION`, move the changelog's Unreleased entries under it, and commit.
+1. Set `VERSION`, move the changelog's Unreleased entries under it, write `docs/releases/vX.Y.Z.md` (shown on the docs site), and commit.
 2. `scripts/build_images.sh runner api worker frontend`, then `scripts/scan_images.sh`: every image, the local ones too.
 3. `scripts/release/build_push.sh` builds, scans and tags the two images that are published; add `--push` to upload.
-4. `git tag -a vX.Y.Z`, push the tag, then `gh release create`.
+4. `git tag -a vX.Y.Z`, push the tag, then `gh release create`, with a link to the notes.
 
 ## Commits
 

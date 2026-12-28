@@ -19,7 +19,7 @@ Measured on 27 December 2026 on one RTX A6000: live action of 640x480 to 1440x10
 - **The loop** is reading, enlarging and encoding at once, after the first pictures.
 - `x4plus` and SeedVR2 were timed on a clip of 277 pictures (10 s), the others on 2010. So the start weighs much more in their whole runs, and their sizes are from another clip.
 - The size is that of the finished file with its sound. It follows the picture: more detail and noise take more room.
-- The machine was shared: other programs used its processors (load 25 to 58 on 48 threads), and now and then the card: the slowest runs of `anime` and `x2plus` were disturbed. The fast models gain most from a quiet machine. Earlier runs on a quieter one gave [these speeds](usage.md#what-to-expect).
+- The machine was shared: other programs used its processors (load 25 to 58 on 48 threads), and now and then the card: the slowest runs of `anime` and `x2plus` were disturbed. The fast models gain most from a quiet machine. On a quieter one the loop made 105 pictures a second with `span`, 95 with `anime`, 40 with `general`, 11 with `x2plus` and 1.5 with `x4plus`.
 - The two NVIDIA models (`vsr`, `vsr-ultra`) have no row here. They work and passed the same checks. NVIDIA's licence does not let their timings be passed on: measure your own with `scripts/bench.py`.
 - A model of your own runs in PyTorch in full precision. SPAN added that way made 32 pictures a second in the loop, a third of the built-in `span`, with the same picture.
 - 720p and 2160p with `span`: 103 and 54 pictures a second in the loop, from one run each.
@@ -39,7 +39,6 @@ Measured on 27 December 2026 on one RTX A6000: live action of 640x480 to 1440x10
 | Files | AVI, MKV, MP4, MPG; uneven frame times; two sound tracks; two DVD subtitle tracks with chapters | pass |
 | Trimmed MP4 | cut without encoding, as phones do | pass after a fix: such a file was refused at the end |
 | Web app | a job per codec, a preview with four versions, a blind round of six models, pause, move, cancel, try again, a season and a show counted before queueing | pass; the app refuses `av1` when no card can encode it |
-
 | Whole episodes | through the web app's queue: 25 minutes with `general` (36,839 pictures), 25 minutes of telecined film and 22 minutes of 624x350 with `span` | pass after two fixes: film with packets that hold no picture lost its time and was refused |
 | An RTX 3080 Ti, 12 GB | every model, each on 10 s of film | pass; SeedVR2 says how much memory it lacks and stops. `x4plus` fits, at about the A6000's speed |
 | Two cards at once | two RTX A6000 (`--gpu 0,2`): five videos, a preview, a cancelled and a repeated job | pass: one video on each card, the preview went before the waiting ones, the cancelled job left no file |

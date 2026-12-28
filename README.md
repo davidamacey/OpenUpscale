@@ -48,10 +48,12 @@ Behaviour, limits and settings: [docs/usage.md](docs/usage.md).
 
 | Doc | What |
 | --- | --- |
+| [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md) | what version 0.1.0 does, what was tested and what was not |
 | [docs/usage.md](docs/usage.md) | install options, what it does, what to expect, web app |
 | [docs/encoding.md](docs/encoding.md) | how the finished file is encoded, what each codec costs |
 | [docs/handover.md](docs/handover.md) | start here to work on the code: map, checks, how to add things, what is open |
 | [docs/sources.md](docs/sources.md) | which videos are worth upscaling, and how long it takes |
+| [docs/comparison.md](docs/comparison.md) | speed and picture beside video2x and trtvideo |
 | [docs/models.md](docs/models.md) | models on hand, how fast each is, what was checked |
 | [docs/quality.md](docs/quality.md) | picture quality of each model, measured, and what the measures cannot say |
 | [docs/roadmap.md](docs/roadmap.md) | what is next, in order |
