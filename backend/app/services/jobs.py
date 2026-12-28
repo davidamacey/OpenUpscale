@@ -28,6 +28,8 @@ from app.services.wire import aware
 STOPPING = timedelta(minutes=2)
 # Before that the speed still includes the start of the model.
 SETTLED = timedelta(seconds=30)
+# What a file system holds in one name, in bytes.
+MAX_NAME_BYTES = 255
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,12 @@ def recipe(session: Session, settings: Settings, preset_id: str, own: schemas.Ov
         cleanup=preset.cleanup if own.cleanup is None else own.cleanup,
         output_settings=written.model_dump(),
     )
+
+
+def _fits(target: str, container: str) -> bool:
+    """With room for the number of a second file of the same video."""
+    name = f"{PurePosixPath(target).name} (99).{container}"
+    return len(name.encode()) <= MAX_NAME_BYTES
 
 
 def _targets(settings: Settings, root: str, recipe: Recipe, found: list[str]) -> dict[str, str]:
@@ -156,16 +164,19 @@ def _sorted_out(
 ) -> tuple[list[tuple[str, str]], dict]:
     """(source, output file) of each job to make, and what else there is to say of the videos asked for."""
     found = selection.select(session, settings, place)
-    targets = _targets(settings, place.root, recipe, found.paths)
+    named = _targets(settings, place.root, recipe, found.paths)
+    container = recipe.output_settings["container"]
+    targets = {path: name for path, name in named.items() if _fits(name, container)}
     placed = list(_placed(session, settings, recipe, targets, place.keep_both))
     new = [(path, target) for path, target, live in placed if live is None]
     return new, {
         "label": found.label,
         "already": found.already + len(placed) - len(new),
-        "finished": found.finished + len(found.paths) - len(placed),
+        "finished": found.finished + len(targets) - len(placed),
         "hd": found.hd,
         "unmeasured": found.unmeasured,
         "skipped": found.skipped,
+        "too_long": len(named) - len(targets),
     }
 
 
@@ -197,7 +208,7 @@ def queue_videos(
     queue.wake(session, dispatcher)
     return schemas.QueuedBatch(
         batch=batches.to_wire(session, [batch])[0] if batch else None,
-        **{name: counts[name] for name in ("already", "finished", "hd", "skipped")},
+        **{name: counts[name] for name in ("already", "finished", "hd", "skipped", "too_long")},
     )
 
 

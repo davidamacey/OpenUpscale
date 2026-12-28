@@ -694,6 +694,9 @@ class LeftOut(BaseModel):
     finished: int = Field(description="videos left out because their finished file is there")
     hd: int = Field(description="videos left out because they have more than 576 lines")
     skipped: int = Field(description="videos left out because their name is not valid UTF-8")
+    too_long: int = Field(
+        description="videos left out because the name of their upscale would be longer than 255 bytes"
+    )
 
 
 class QueuedBatch(LeftOut):

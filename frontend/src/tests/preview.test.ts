@@ -177,6 +177,7 @@ describe('a preview', () => {
       finished: 0,
       hd: 0,
       skipped: 0,
+      too_long: 0,
     }));
     render(PreviewView, { id: 'p1' });
     const film = within(await screen.findByRole('article', { name: 'Film' }));

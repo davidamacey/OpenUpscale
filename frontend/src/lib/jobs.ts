@@ -15,11 +15,13 @@ export function byBatch(jobs: JobSummary[]): { batch: JobSummary['batch']; jobs:
 
 export const videos = (number: number) => `${number} ${number === 1 ? 'video' : 'videos'}`;
 
-export function queuedNote({ batch, already, finished, hd, skipped }: QueuedBatch): string {
+export function queuedNote(queued: QueuedBatch): string {
+  const { batch, already, finished, hd, skipped, too_long } = queued;
   const parts = [`Queued ${videos(batch?.queued ?? 0)}`];
   if (already) parts.push(`${already} ${already === 1 ? 'was' : 'were'} in the queue already`);
   if (finished) parts.push(`Skipped ${finished} already finished`);
   if (hd) parts.push(`Skipped ${hd} that ${hd === 1 ? 'is' : 'are'} HD already`);
   if (skipped) parts.push(`Left out ${skipped} with an unreadable file name`);
+  if (too_long) parts.push(`Left out ${too_long} with a file name too long to upscale: shorten it`);
   return parts.join('. ');
 }

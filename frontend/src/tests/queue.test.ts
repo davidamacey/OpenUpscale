@@ -44,6 +44,7 @@ const queued = (number: number) => ({
   finished: 0,
   hd: 0,
   skipped: 0,
+  too_long: 0,
 });
 const plan = (changed: Partial<QueuePlan>): QueuePlan => ({
   label: 'tv/Show',
@@ -53,6 +54,7 @@ const plan = (changed: Partial<QueuePlan>): QueuePlan => ({
   hd: 0,
   unmeasured: 0,
   skipped: 0,
+  too_long: 0,
   ...changed,
 });
 const asked = {

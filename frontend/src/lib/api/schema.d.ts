@@ -2362,6 +2362,11 @@ export interface components {
              */
             skipped: number;
             /**
+             * Too Long
+             * @description videos left out because the name of their upscale would be longer than 255 bytes
+             */
+            too_long: number;
+            /**
              * Unmeasured
              * @description how many of the new ones may be HD already: the index has not read them. 0 when every video was asked for
              */
@@ -2411,6 +2416,11 @@ export interface components {
              * @description videos left out because their name is not valid UTF-8
              */
             skipped: number;
+            /**
+             * Too Long
+             * @description videos left out because the name of their upscale would be longer than 255 bytes
+             */
+            too_long: number;
         };
         /**
          * Range

@@ -20,12 +20,18 @@
 
   const leftOut = $derived.by(() => {
     if (!plan) return [];
-    const { finished, hd, already, skipped } = plan;
+    const { finished, hd, already, skipped, too_long } = plan;
     const lines: [number, string][] = [
       [finished, finished === 1 ? 'has an upscale already' : 'have an upscale already'],
       [hd, hd === 1 ? 'is HD already' : 'are HD already'],
       [already, already === 1 ? 'is in the queue already' : 'are in the queue already'],
       [skipped, skipped === 1 ? 'has an unreadable file name' : 'have an unreadable file name'],
+      [
+        too_long,
+        too_long === 1
+          ? 'has a file name too long to upscale: shorten it'
+          : 'have file names too long to upscale: shorten them',
+      ],
     ];
     return lines.filter(([number]) => number).map((line) => line.join(' '));
   });
