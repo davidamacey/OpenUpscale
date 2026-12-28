@@ -17,7 +17,7 @@ from app import schemas
 from app.config import Settings
 from app.repositories import grades, previews, rounds, state
 from app.repositories import jobs as repo
-from app.services import cards
+from app.services import cards, media
 from app.services.dispatch import Dispatcher
 from app.services.errors import Unavailable
 
@@ -31,11 +31,26 @@ def free_disk_gb(settings: Settings) -> float:
     return round(shutil.disk_usage(settings.output_dir).free / 1e9, 1)
 
 
+def _media_away(session: Session, settings: Settings) -> str | None:
+    """A share that is gone looks like an empty folder; its jobs would fail one after the other."""
+    away = [
+        name for name in repo.waiting_roots(session) if media.is_empty(settings.media_dir / name)
+    ]
+    if not away:
+        return None
+    return (
+        f"waiting for the media folder {', '.join(sorted(away))}: it is empty or cannot be read. "
+        "If the share is mounted, restart the app"
+    )
+
+
 def blocked(session: Session, settings: Settings) -> str | None:
     """Why no job starts on any card, for people."""
     wanted = state.preferences(session)
     if wanted.queue_paused:
         return PAUSED
+    if away := _media_away(session, settings):
+        return away
     free = free_disk_gb(settings)
     if free < wanted.min_free_disk_gb:
         return (

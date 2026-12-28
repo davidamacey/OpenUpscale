@@ -137,6 +137,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         jobs.claim_next: ("gpu0", 0, now, ["seedvr2-3b"]),
         jobs.waiting: (),
         jobs.waiting_by_recipe: (),
+        jobs.waiting_roots: (),
         jobs.recent_times: (200,),
         jobs.first_position: (),
         jobs.running: (),

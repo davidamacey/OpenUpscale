@@ -85,6 +85,37 @@ def test_a_job_waits_for_space(client, fake):
     assert upscale.run_next(context) is True
 
 
+@pytest.mark.parametrize("gone", ["emptied", "missing"])
+def test_the_queue_waits_for_a_media_folder_that_is_away(client, fake, gone):
+    context, _ = fake
+    one, two = queue_videos(client, "Show")
+    folder = context.settings.media_dir / "tv"
+    away = folder.rename(folder.with_name("away"))
+    if gone == "emptied":
+        folder.mkdir()
+    assert upscale.run_next(context) is False
+    assert client.get("/api/queue").json()["hold"] == (
+        "waiting for the media folder tv: it is empty or cannot be read. "
+        "If the share is mounted, restart the app"
+    )
+    assert [shown(client, job)["status"] for job in (one, two)] == ["queued", "queued"]
+    if gone == "emptied":
+        folder.rmdir()
+    away.rename(folder)
+    assert client.get("/api/queue").json()["hold"] is None
+    assert upscale.run_next(context) is True
+    assert shown(client, one)["status"] == "done"
+
+
+def test_one_deleted_video_fails_alone(client, fake):
+    context, _ = fake
+    one, two = queue_videos(client, "Show")
+    (context.settings.media_dir / "tv/Show/one.mkv").unlink()
+    assert upscale.run_next(context) is True
+    assert upscale.run_next(context) is True
+    assert [shown(client, job)["status"] for job in (one, two)] == ["failed", "done"]
+
+
 def test_a_round_that_waits_goes_before_the_jobs(client, fake):
     context, _ = fake
     (job,) = queue_videos(client)

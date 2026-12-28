@@ -105,6 +105,11 @@ def any_live_with(session: Session, engine: str) -> bool:
     return session.scalar(query) is not None
 
 
+def waiting_roots(session: Session) -> list[str]:
+    """The media folders that waiting jobs read from. Index: ix_jobs_status_id."""
+    return list(session.scalars(select(Job.root).where(Job.status == "queued").distinct()))
+
+
 def waiting_by_recipe(session: Session) -> list:
     """(model, height, number of jobs waiting). Index: ix_jobs_status_id."""
     query = select(Job.engine, Job.height, func.count()).where(Job.status == "queued")
