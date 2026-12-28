@@ -1,13 +1,13 @@
 # syntax=docker/dockerfile:1
 # API and weight downloader. Build from the repository root:  docker compose build api
 # Alpine: Debian's ffmpeg brought a far larger tree of libraries, many with unfixed vulnerabilities.
-FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS build
+FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b AS build
 COPY backend/requirements.txt /tmp/requirements.txt
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir --only-binary=:all: -r /tmp/requirements.txt \
     && /opt/venv/bin/pip uninstall -y pip
 
-FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS runtime
+FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b AS runtime
 # Security fixes that the pinned image predates. ffmpeg for ffprobe (media information) and stills; bash,
 # curl and GNU sha256sum for the weight download. The runtime installs no Python packages: pip goes.
 RUN apk upgrade --no-cache \
