@@ -11,5 +11,7 @@
 !grader/__init__.py
 !grader/frames.py
 !grader/source.py
+!LICENSE
+!NOTICE
 !VERSION
 **/__pycache__

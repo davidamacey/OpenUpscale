@@ -19,6 +19,8 @@ downloaded. It asks when run in a terminal, and never needs a file edited by han
   --cli              command line only
   -y, --yes          never ask; needed to download from a script
   --rebuild          build the images again, after updating OpenUpscale
+  --published        take the web app's api and page from Docker Hub instead of building them; installs the web app,
+                     and stays so on reruns. The images with NVIDIA's libraries are always built here
   --dry-run          show what would be downloaded and written, change nothing
   --gpu N[,N,N]      GPU to check, and the one the web app uses (default 0, or OPENUPSCALE_GPU). The web app can
                      use up to three, like 0,2: each makes a video of its own at the same time
@@ -39,7 +41,7 @@ die() {
     exit 1
 }
 
-web="" yes=0 dry_run=0 rebuild=0 gpu="" media_root="" models_dir="" port=""
+web="" yes=0 dry_run=0 rebuild=0 published=0 gpu="" media_root="" models_dir="" port=""
 declare -A given=()
 
 while (($#)); do
@@ -49,6 +51,7 @@ while (($#)); do
         -y | --yes) yes=1 ;;
         --dry-run) dry_run=1 ;;
         --rebuild) rebuild=1 ;;
+        --published) published=1 ;;
         -h | --help) usage && exit 0 ;;
         --gpu | --models-dir | --media | --tv | --movies | --home | --pictures | --port)
             (($# >= 2)) || die "$1 needs a value"
@@ -83,7 +86,7 @@ if [[ -z $web ]]; then
     web=0
     if web_is_set_up; then
         web=1
-    elif ((${#given[@]})) || [[ -n $media_root || -n $port ]]; then
+    elif ((${#given[@]} || published)) || [[ -n $media_root || -n $port ]]; then
         web=1
     elif ((interactive)); then
         read -r -p "Also install the web app (browse, compare blind, queue)? [y/N] " answer
@@ -200,7 +203,7 @@ set_cards() { # set_cards <file> <list>
 
 # The settings as they will be, written aside: .env changes only when everything has worked.
 draft_env() {
-    local kind
+    local kind files
     draft=$(mktemp "$ROOT/.env.new.XXXXXX") # mode 600
     if web_is_set_up; then
         cat "$ROOT/.env" > "$draft"
@@ -218,6 +221,12 @@ draft_env() {
         set_env "$draft" "MEDIA_${kind^^}" "${media[$kind]}"
     done
     [[ -z $port ]] || set_env "$draft" APP_PORT "$port"
+    if ((published)) && ! uses_published "$draft"; then
+        files=$(env_value COMPOSE_FILE "$draft")
+        set_env "$draft" COMPOSE_FILE "${files:-docker-compose.yml}:docker-compose.prod.yml"
+    fi
+    # The images of the files here, also after an update.
+    ! uses_published "$draft" || set_env "$draft" IMAGE_TAG "$(< "$ROOT/VERSION")"
 }
 
 # inside <path> <folder>
@@ -308,12 +317,16 @@ build_runner=0 build_web=0
 downloads=()
 if ! has_image "$runner_image" || ! has_image "$seedvr_image"; then
     build_runner=1
-    downloads+=("model runner images: 12 GB download, 21 GB on disk")
+    downloads+=("model runner images: 12 GB download, 21 GB on disk, with NVIDIA's CUDA, TensorRT and VFX libraries"
+        "  under NVIDIA's terms, which you accept by going on (docs/licences.md)")
 fi
 find_missing_weights
 ((${#missing_weights[@]} == 0)) || downloads+=("model weights: 150 MB")
-if ((web)) && ! { has_image openupscale-api:local && has_image openupscale-worker:local \
-    && has_image openupscale-frontend:local; }; then
+web_images=()
+if ((web)); then
+    for name in api worker frontend; do web_images+=("$(web_image "$name" "$draft")"); done
+fi
+if ((web)) && ! { has_image "${web_images[0]}" && has_image "${web_images[1]}" && has_image "${web_images[2]}"; }; then
     build_web=1
     downloads+=("web app images: about 1 GB download, 2 GB on disk")
 fi
@@ -359,7 +372,14 @@ for card in "${chosen[@]}"; do
     docker run --rm --gpus "device=$card" --entrypoint nvidia-smi "$runner_image" -L \
         || die "a container cannot use GPU $card: check the NVIDIA Container Toolkit ($toolkit_url)"
 done
-((! build_web)) || "$ROOT/scripts/build_images.sh"
+if ((build_web)) && uses_published "$draft"; then
+    for name in "${web_images[0]}" "${web_images[2]}"; do
+        docker pull "$name" || die "cannot get $name from Docker Hub: run setup again without --published to build it"
+    done
+    "$ROOT/scripts/build_images.sh" worker
+elif ((build_web)); then
+    "$ROOT/scripts/build_images.sh"
+fi
 
 # Everything worked: keep the settings.
 if ((! web)) && [[ -n $models_dir ]]; then

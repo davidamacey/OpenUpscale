@@ -26,6 +26,9 @@ case "$1 $2" in
         [[ -z ${FAKE_BUILD_FAIL-} ]] || exit 1
         while [[ $1 != --tag ]]; do shift; done
         echo "$2" >> "$FAKE/images" ;;
+    "pull "*)
+        [[ -z ${FAKE_PULL_FAIL-} ]] || exit 1
+        echo "$2" >> "$FAKE/images" ;;
     "compose ps") printf '%s\\n' ${FAKE_SERVICES-} ;;
 esac
 """
@@ -56,7 +59,8 @@ class Machine:
         self.home = tmp / "home"
         for folder in (self.fake / "bin", self.home, self.repo / "models", self.repo / "runner"):
             folder.mkdir(parents=True)
-        for name in ("openupscale.sh", "setup-openupscale.sh", ".env.example", "runner/Dockerfile"):
+        for name in ("openupscale.sh", "setup-openupscale.sh", ".env.example", "VERSION",
+                     "runner/Dockerfile"):  # fmt: skip
             shutil.copy(ROOT / name, self.repo / name)
         shutil.copytree(ROOT / "scripts", self.repo / "scripts")
         for name in ("backend/Dockerfile", "backend/worker.Dockerfile", "frontend/Dockerfile"):
@@ -414,6 +418,53 @@ def test_a_media_folder_that_is_not_there_stays_unused(machine: Machine) -> None
     install_web(machine)
     assert machine.setting("MEDIA_TV") == ""
     assert "MEDIA_TV" not in machine.doctor().stdout
+
+
+def published(machine: Machine) -> list[str]:
+    version = (machine.repo / "VERSION").read_text().strip()
+    return [f"davidamacey/openupscale-{name}:{version}" for name in ("api", "frontend")]
+
+
+def test_published_images_are_downloaded_and_only_the_worker_is_built(machine: Machine) -> None:
+    result = machine.setup("--published", "--yes")
+    assert result.returncode == 0, result.stdout + result.stderr
+    log = machine.docker_log()
+    assert [
+        line.removeprefix("pull ") for line in log.splitlines() if line.startswith("pull ")
+    ] == (published(machine))
+    assert log.count("build --load") == log.count("--tag openupscale-worker:local") == 1
+    files = "docker-compose.yml:docker-compose.prod.yml"
+    assert machine.setting("COMPOSE_FILE") == files
+    assert "web app image is missing" not in machine.doctor().stdout
+
+    # An update keeps to them, in the new version.
+    (machine.repo / "VERSION").write_text("9.9.9\n")
+    again = machine.setup("--yes")
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert machine.setting("COMPOSE_FILE") == files
+    assert machine.setting("IMAGE_TAG") == "9.9.9"
+    assert f"pull {published(machine)[1]}" in machine.docker_log()
+
+
+def test_doctor_misses_a_published_image(machine: Machine) -> None:
+    assert machine.setup("--published", "--yes").returncode == 0
+    (machine.fake / "images").write_text("openupscale-api:local\nopenupscale-frontend:local\n")
+    found = machine.doctor().stdout
+    for image in (*published(machine), "openupscale-worker:local"):
+        assert f"web app image is missing: {image}" in found
+
+
+def test_a_version_that_is_not_published_says_what_to_do(machine: Machine) -> None:
+    result = machine.setup("--published", "--yes", FAKE_PULL_FAIL="1")
+    assert result.returncode != 0
+    assert "without --published" in result.stderr
+    assert not (machine.repo / ".env").exists()
+
+
+def test_setup_names_nvidias_terms_before_it_downloads(machine: Machine) -> None:
+    result = machine.setup("--cli")
+    assert "NVIDIA's terms" in result.stdout
+    assert "build" not in machine.docker_log()
 
 
 def test_a_rerun_builds_only_when_asked(machine: Machine) -> None:

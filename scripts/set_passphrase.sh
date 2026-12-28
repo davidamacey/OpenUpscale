@@ -34,7 +34,7 @@ echo
 
 # On standard input, never as an argument, which other users could read.
 hash=$(printf '%s\n' "$first" | docker run --rm -i --network none --read-only --cap-drop ALL \
-    openupscale-api:local python -m app.passphrase) || die "nothing was changed"
+    "$(web_image api)" python -m app.passphrase) || die "nothing was changed"
 [[ $hash == \$argon2* ]] || die "the image gave no hash: run ./setup-openupscale.sh --rebuild"
 
 umask 077

@@ -45,7 +45,8 @@ check_app() {
     check_secrets
     ! database_not_copied \
         || bad "the web app's database is still in PostgreSQL 17" "scripts/migrate_pg17_to_18.sh"
-    for image in openupscale-api:local openupscale-worker:local openupscale-frontend:local; do
+    for name in api worker frontend; do
+        image=$(web_image "$name")
         has_image "$image" || bad "web app image is missing: $image" "./setup-openupscale.sh --web"
     done
     # Compose's own messages can quote settings, so they are dropped.

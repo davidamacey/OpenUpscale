@@ -40,6 +40,19 @@ has_volume() { docker volume inspect "$1" > /dev/null 2>&1; }
 # Starting now would show an empty app while the data waits in the old volume.
 database_not_copied() { has_volume "$OLD_VOLUME" && ! has_volume "$NEW_VOLUME"; }
 
+# web_image <api|worker|frontend> [file]: the image that Compose uses. The api and the page come from Docker Hub when
+# docker-compose.prod.yml is in COMPOSE_FILE; the worker is always built here (docs/licences.md).
+web_image() {
+    local tag file=${2:-$ROOT/.env}
+    if [[ $1 != worker ]] && uses_published "$file"; then
+        tag=$(env_value IMAGE_TAG "$file")
+        echo "davidamacey/openupscale-$1:${tag:-latest}"
+    else
+        echo "openupscale-$1:local"
+    fi
+}
+uses_published() { [[ :$(env_value COMPOSE_FILE "$1"): == *:docker-compose.prod.yml:* ]]; }
+
 has_image() { docker image inspect "$1" > /dev/null 2>&1; }
 
 check_images() {
