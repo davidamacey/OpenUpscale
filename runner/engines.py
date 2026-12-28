@@ -6,10 +6,12 @@ and may return before it is done.
 
 from __future__ import annotations
 
+from importlib.util import find_spec
 from typing import TYPE_CHECKING, Any, Protocol
 
 import torch
 from checked import Checked
+from job import CannotRun
 from weights import (
     ALL,
     FULL_STAGES,
@@ -92,6 +94,10 @@ class NvidiaVsr:
     route = "nvidia-vfx"
 
     def __init__(self, quality: str, width: int, height: int) -> None:
+        if not find_spec("nvvfx"):
+            raise CannotRun(
+                "this needs NVIDIA's nvidia-vfx, which is not installed: see docs/licences.md"
+            )
         from nvvfx import VideoSuperRes
 
         self.size = (height, width)
@@ -146,6 +152,8 @@ def spandrel_engine(name: str, options: EngineOptions, width: int, height: int) 
         return f"fp16-first{full[runtime]}in32" if full[runtime] else "fp16"
 
     def tensorrt(kind: str, module: Callable[[], tuple[Any, int, int]]) -> Engine:
+        if not find_spec("tensorrt_bindings"):
+            raise RuntimeError("it is not installed (docs/licences.md)")
         from tensorrt_engine import LARGEST, SMALLEST, TensorRt
 
         if not TensorRt.takes(height, width):

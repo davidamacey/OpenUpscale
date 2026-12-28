@@ -159,6 +159,51 @@ def test_an_encoder_that_fails_is_replaced_and_named(tmp_path: Path) -> None:
     assert len(packets(job.target)) == 25 + 1  # and the empty one that ends a stream
 
 
+def without_gpl_encoders(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As in the image from Docker Hub, whose PyAV has no x264 and x265."""
+    left = av.codecs_available - {"libx264", "libx265"}
+    monkeypatch.setattr(av, "codecs_available", left)
+
+
+@pytest.mark.parametrize(("codec", "bits"), [("hevc", 8), ("hevc", 10), ("h264", 8)])
+def test_a_separate_ffmpeg_encodes_the_same_video(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, codec: str, bits: int
+) -> None:
+    # Pictures left out, so that a constant rate would show.
+    uneven = ("-vf", "select='not(eq(n,3)+eq(n,4)+eq(n,11))'", "-fps_mode", "passthrough")
+    source = source_clip(tmp_path / "a.mkv", *uneven, "-c:v", "ffv1")
+    kinds = {"codec": codec, "bits": bits, "quality": "best"}
+    here = run_plain(source, tmp_path / "here.mkv", **kinds)
+    without_gpl_encoders(monkeypatch)
+    apart = run_plain(source, tmp_path / "apart.mkv", **kinds)
+    assert apart["codec"] == here["codec"] == ON_CPU[codec][1]
+    assert apart["route"] == here["route"]
+    about = "stream=codec_name,width,height,pix_fmt,color_space,color_range,sample_aspect_ratio"
+    assert probe(tmp_path / "apart.mkv", about) == probe(tmp_path / "here.mkv", about)
+    times = [sorted(at for at, _ in packets(tmp_path / f"{name}.mkv") if at is not None)
+             for name in ("here", "apart")]  # fmt: skip
+    assert times[0] == times[1]
+    assert len(times[0]) == 22
+    pictures = []
+    for name in ("here", "apart"):
+        with av.open(str(tmp_path / f"{name}.mkv")) as reader:
+            pictures.append([frame.to_ndarray().astype(float) for frame in reader.decode(video=0)])
+    depth = 4 if bits == 10 else 1
+    apart_by = [np.abs(a - b).mean() / depth for a, b in zip(*pictures, strict=True)]
+    # Two releases of an encoder differ a little; a wrong colour range is 10 or more.
+    assert max(apart_by) < 1.5
+
+
+def test_a_separate_ffmpeg_that_fails_is_not_a_finished_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    without_gpl_encoders(monkeypatch)
+    monkeypatch.setitem(ON_CPU, "hevc", ("x265", "libx265", {"preset": "no such preset"}))
+    source = source_clip(tmp_path / "a.mkv", "-c:v", "ffv1")
+    with pytest.raises((RuntimeError, OSError, av.FFmpegError)):
+        run_plain(source, tmp_path / "out.mkv")
+
+
 def ways(job: Job) -> list[str]:
     """Each once: an encoder is tried again with less asked of it."""
     return list(dict.fromkeys(encoder.name for encoder in encoders(job, on_card=True)))

@@ -5,9 +5,6 @@
 # shellcheck source=scripts/env_file.sh
 source "$ROOT/scripts/env_file.sh"
 manifest=${MODEL_MANIFEST:-$ROOT/models/manifest.tsv}
-# Built by scripts/build_runner.sh. The second is the first with SeedVR2, and the web app's worker is made from it.
-runner_image=${OPENUPSCALE_RUNNER_IMAGE:-openupscale-runner:local}
-seedvr_image=${OPENUPSCALE_SEEDVR_IMAGE:-openupscale-seedvr:local}
 
 toolkit_url="https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html"
 problems=0
@@ -40,11 +37,11 @@ has_volume() { docker volume inspect "$1" > /dev/null 2>&1; }
 # Starting now would show an empty app while the data waits in the old volume.
 database_not_copied() { has_volume "$OLD_VOLUME" && ! has_volume "$NEW_VOLUME"; }
 
-# web_image <api|worker|frontend> [file]: the image that Compose uses. The api and the page come from Docker Hub when
-# docker-compose.prod.yml is in COMPOSE_FILE; the worker is always built here (docs/licences.md).
+# web_image <api|worker|frontend> [file]: the image that Compose uses. They come from Docker Hub when
+# docker-compose.prod.yml is in COMPOSE_FILE.
 web_image() {
     local tag file=${2:-$ROOT/.env}
-    if [[ $1 != worker ]] && uses_published "$file"; then
+    if uses_published "$file"; then
         tag=$(env_value IMAGE_TAG "$file")
         echo "davidamacey/openupscale-$1:${tag:-latest}"
     else
@@ -52,6 +49,21 @@ web_image() {
     fi
 }
 uses_published() { [[ :$(env_value COMPOSE_FILE "$1"): == *:docker-compose.prod.yml:* ]]; }
+
+# choose_runner <file>: sets runner_image, the image of the command line. It is built by scripts/build_runner.sh, and the
+# web app's worker is made from it. With the images from Docker Hub the worker does the work of both.
+choose_runner() {
+    runner_image=openupscale-runner:local published_runner=0
+    if uses_published "$1"; then
+        runner_image=$(web_image worker "$1") published_runner=1
+    fi
+    runner_image=${OPENUPSCALE_RUNNER_IMAGE:-$runner_image}
+}
+choose_runner "$ROOT/.env"
+
+# nvidia_accepted <file>: NVIDIA's terms for the parts of the image from Docker Hub that are off without them
+# (docs/licences.md).
+nvidia_accepted() { [[ ${NVIDIA_LICENSE_ACCEPTED:-$(env_value NVIDIA_LICENSE_ACCEPTED "$1")} == yes ]]; }
 
 has_image() { docker image inspect "$1" > /dev/null 2>&1; }
 
@@ -62,8 +74,14 @@ check_images() {
     else
         bad "the model runner image is missing" "./setup-openupscale.sh"
     fi
-    has_image "$seedvr_image" \
-        || warn "the SeedVR2 image is missing ($seedvr_image): only its two models need it" "scripts/build_runner.sh"
+    if ((published_runner)); then
+        if ! nvidia_accepted "$ROOT/.env"; then
+            warn "NVIDIA's parts are off: vsr does not run and other models are slower" \
+                "read docs/licences.md, then ./setup-openupscale.sh --accept-nvidia-license"
+        else
+            ok "NVIDIA's terms are accepted: TensorRT, NPP and nvidia-vfx are on"
+        fi
+    fi
     [[ ! -d $engine_cache || -w $engine_cache ]] \
         || warn "cannot write to $engine_cache: the models run in PyTorch, which is slower" "make the folder yours"
 }
@@ -193,28 +211,43 @@ check_nvenc() {
     fi
 }
 
-# Sets missing_weights to the core files that are not in the model store.
+# weight_groups <settings file> <web: 0 or 1>: sets weight_groups to the models this installation is to have. The web app's
+# AI grade has its own, unless it is switched off.
+weight_groups() {
+    weight_groups=(core)
+    (($2)) && [[ $(env_value AI_GRADE "$1") != off ]] || return 0
+    weight_groups+=(grading)
+    [[ $(env_value AI_GRADE_FACES "$1") != on ]] || weight_groups+=(grading-faces)
+}
+
+# find_missing_weights: after weight_groups. Sets missing_weights to the files that are not in the model store, and
+# missing_bytes to their size.
 find_missing_weights() {
-    local name group file rest
-    missing_weights=()
+    local name group file rest bytes
+    missing_weights=() missing_bytes=0
     while IFS=$'\t' read -r name group file rest; do
-        [[ $name != \#* && $group == core ]] || continue
-        [[ -f $model_store/$file ]] || missing_weights+=("$file")
+        [[ $name != \#* && " ${weight_groups[*]} " == *" $group "* ]] || continue
+        [[ -f $model_store/$file ]] && continue
+        missing_weights+=("$file")
+        bytes=${rest##*$'\t'}
+        [[ ! $bytes =~ ^[0-9]+$ ]] || missing_bytes=$((missing_bytes + bytes))
     done < "$manifest"
 }
 
 check_weights() {
-    local name group file sum rest wrong=()
+    local name group file sum rest wrong=() web=0
+    ! web_is_set_up || web=1
+    weight_groups "$ROOT/.env" "$web"
     find_missing_weights
     while IFS=$'\t' read -r name group file sum rest; do
-        [[ $name != \#* && $group == core && -f $model_store/$file ]] || continue
+        [[ $name != \#* && " ${weight_groups[*]} " == *" $group "* && -f $model_store/$file ]] || continue
         echo "$sum  $model_store/$file" | sha256sum --check --status 2> /dev/null || wrong+=("$file")
     done < "$manifest"
     if ((${#wrong[@]})); then
         bad "damaged model weights in $model_store: ${wrong[*]}" \
-            "delete them, then scripts/fetch_models.sh"
+            "delete them, then scripts/fetch_models.sh ${weight_groups[*]}"
     elif ((${#missing_weights[@]})); then
-        warn "missing model weights in $model_store: ${missing_weights[*]}" "scripts/fetch_models.sh"
+        warn "missing model weights in $model_store: ${missing_weights[*]}" "scripts/fetch_models.sh ${weight_groups[*]}"
     else
         ok "model weights are complete in $model_store"
     fi

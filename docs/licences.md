@@ -1,49 +1,66 @@
-# Licences, and what is published
+# Licences
 
-OpenUpscale is under the [AGPL v3](../LICENSE). It uses software and models of others, which keep their own licences; the short list is in [NOTICE](../NOTICE). This page says why
-some images are on Docker Hub and others are built on your machine. It is what we read and concluded on 27 December 2026, not legal advice.
+OpenUpscale is under the [AGPL 3.0](../LICENSE). It uses software and models of others, which keep their own licences; the short list is in [NOTICE](../NOTICE). This page says what
+the published images hold and under whose terms. It is what we read and concluded on 28 December 2026, not legal advice.
 
-| Image | On Docker Hub | Why |
-| --- | --- | --- |
-| `openupscale-api` | yes | Python, FFmpeg from Alpine Linux and the app: free software only |
-| `openupscale-frontend` | yes | nginx and the page |
-| `openupscale-worker`, `openupscale-runner` | no | they hold NVIDIA's libraries beside GPL software, see below |
-| `openupscale-seedvr` | no | the same, with a part of ComfyUI (GPL v3) |
+- `openupscale-api` and `openupscale-frontend`: the app and the page, Python, nginx and FFmpeg from Alpine Linux.
+- `openupscale-worker`: the app, PyTorch with NVIDIA's CUDA libraries, TensorRT, NPP, `nvidia-vfx` and FFmpeg.
 
-For the last three, `./setup-openupscale.sh` downloads each part from its own publisher (PyTorch, NVIDIA, the Python Package Index, Ubuntu, GitHub) and puts them together on
-your machine. Nothing is compiled. By downloading NVIDIA's parts you accept NVIDIA's terms for them; setup names them before it asks to continue. What you build is for your own
-use: do not upload it.
+## NVIDIA's parts need your yes
 
-## Why the worker is not published
+NVIDIA's terms bind whoever uses its software. The worker holds TensorRT, NPP and `nvidia-vfx` in `/opt/nvidia`, where no program finds them until you have said yes to those
+terms. Read them ([links](#where-to-read-them)), then either answer setup's question, or run
 
-What the licences inside the packages say:
+```bash
+./setup-openupscale.sh --accept-nvidia-license
+```
 
-- **CUDA libraries that PyTorch needs.** The CUDA Toolkit EULA lets an application with its own material functionality ship the files of its Attachment A (section 1.1.2 and
-  2.6), and cuDNN's supplement allows its runtime files (section 2). By themselves these could be in a published image, as in PyTorch's own.
-- **TensorRT.** Section 12.1 of its licence allows an application to ship two libraries, `libnvinfer` and `libnvinfer_plugin`. The package also holds the builder's libraries and
-  the ONNX parser, which we need to build an engine for your card, and which are not named.
-- **`nvidia-vfx`** (`vsr`, `vsr-ultra`). NVIDIA's software licence and product terms forbid distribution except as part of a product under their conditions, "in any
-  publicly accessible software repositories" included (section 8.5), and any use that puts the software under an open-source licence (section 8.8). The CUDA EULA has the like (section 1.2, point 5).
-- **PyAV**, which reads and writes video in the same process as the models, brings an FFmpeg with x264 and x265, which are GPL. The GNU project holds that parts made to run
-  together in one address space are [almost surely one program](https://www.gnu.org/licenses/gpl-faq.html#MereAggregation), and that a container
-  [changes nothing about that](https://www.gnu.org/licenses/gpl-faq.html#AggregateContainers). FFmpeg's own build counts the
-  [CUDA SDK as nonfree](https://github.com/FFmpeg/FFmpeg/blob/master/configure), which with the GPL gives a program that
-  [cannot be passed on](https://github.com/FFmpeg/FFmpeg/blob/master/LICENSE.md). Private use is free of all this.
+or, with plain `docker compose`, set one line in `.env` and start the app again:
 
-So an image without TensorRT and `nvidia-vfx` would still leave the last point open, and would be slower. Other projects publish such images; we found no text that clearly
-allows it, so we do not. What would settle it: an FFmpeg without GPL parts for PyAV, and a written permission in OpenUpscale's own licence to combine it with NVIDIA's libraries.
+```bash
+NVIDIA_LICENSE_ACCEPTED=yes
+```
+
+Nothing but a plain `yes` counts, and `--yes` of setup does not. Without it `vsr` and `vsr-ultra` do not run, and the other models run in PyTorch, which is slower for most. To take it
+back, write `no` and start again. The image you pull holds the parts either way.
+
+## Why the image holds them
+
+What the licences say, and where we had to judge. The texts inside the packages are in the image, in the `licenses` folder of each package.
+
+- **CUDA libraries that PyTorch needs, and NPP.** The CUDA Toolkit EULA lets an application with its own material functionality ship the files of its Attachment A (sections 1.1.2 and 2.6 of
+  [the text for 12.6](https://docs.nvidia.com/cuda/archive/12.6.3/eula/index.html)). The supplements of cuDNN, [cuSPARSELt](https://docs.nvidia.com/cuda/cusparselt/license.html) and
+  [NVSHMEM 3.4.5](https://github.com/NVIDIA/nvshmem/blob/v3.4.5-0/License.txt) allow their runtime files (section 2 of each). NCCL is under the BSD licence, CV-CUDA under Apache 2.0.
+  These libraries are part of the program and stay under NVIDIA's terms: you may not take them out and pass them on by themselves, take them apart or change them.
+- **TensorRT.** There are two texts, and they differ. The [SDK licence NVIDIA publishes](https://docs.nvidia.com/deeplearning/tensorrt/latest/reference/sla.html) makes "the runtime files .so and .dll"
+  distributable (TensorRT supplement, section 2), inside an application that adds its own material functionality and alone uses them (section 1.2). The text inside the Python package is
+  narrower: its section 12.1 names only `libnvinfer` and `libnvinfer_plugin`, and building an engine for your card needs the other libraries too. We go by the published one.
+- **`nvidia-vfx`.** The package comes under NVIDIA's [software licence](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-software-license-agreement/) with the
+  [product terms for AI products](https://www.nvidia.com/en-us/agreements/enterprise-software/product-specific-terms-for-ai-products/). These allow it to be distributed as part of a product that
+  adds value of its own, with its users bound by the terms, and otherwise forbid putting it in public repositories (section 8.5). We take OpenUpscale to be such a product. Neither text names
+  `nvidia-vfx`, and both are written around NVIDIA's paid AI products, so this is the least certain of our readings.
+- **Intel's MKL** is part of PyTorch's builds, under the Intel Simplified Software License. **OpenSSL** 1.1.1 is part of OpenCV's builds.
+- **FFmpeg inside Python.** The usual PyAV package calls its FFmpeg LGPL, and yet links it to x264 and x265, which are other people's GPL code. So
+  [the image](../runner/public.Dockerfile) builds PyAV on an FFmpeg under the LGPL 2.1, without them. NVENC is in the driver, and FFmpeg needs only free headers for it. Its source is in the image, in `/opt/ffmpeg/share/source`.
+- **The `ffmpeg` program** of Ubuntu is GPL, with x264 and x265. It is a program of its own: it is started, and gets files or a pipe. Where the card has no encoder, it encodes with them.
+
+`scripts/release/check_image.py` looks through every layer of the image before a release. It refuses a library of NVIDIA's that is not on its lists, TensorRT, NPP or `nvidia-vfx` anywhere but
+in `/opt/nvidia`, and GPL code that Python can load. No release is uploaded without it.
 
 ## Where to read them
 
-After the installation the texts are in the images, for example:
+NVIDIA's terms for what you accept: [TensorRT](https://docs.nvidia.com/deeplearning/tensorrt/latest/reference/sla.html), [NPP, with CUDA](https://docs.nvidia.com/cuda/eula/index.html), and `nvidia-vfx`:
+[software licence](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-software-license-agreement/) and
+[product terms](https://www.nvidia.com/en-us/agreements/enterprise-software/product-specific-terms-for-ai-products/).
+
+Each package in the worker has its own text beside it:
 
 ```bash
-docker run --rm --entrypoint sh openupscale-runner:local -c \
-    'cat /opt/venv/lib/python3.12/site-packages/tensorrt_cu12_libs-*.dist-info/licenses/LICENSE.txt'
+docker run --rm --entrypoint sh davidamacey/openupscale-worker -c 'ls -d /opt/venv/lib/python3.12/site-packages/*.dist-info/licenses /opt/nvidia/*.dist-info/licenses /opt/ffmpeg/share/licenses'
 ```
 
-NVIDIA's texts online: [CUDA](https://docs.nvidia.com/cuda/eula/index.html),
-[software licence](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-software-license-agreement/). The source of the FFmpeg in the published api image is that of
+Ubuntu's packages in the worker, the `ffmpeg` program with x264 and x265 among them, are unchanged. `dpkg-query -W` in the image lists their versions, and their sources are at
+[Launchpad](https://launchpad.net/ubuntu/+source/ffmpeg), under each package's name. The source of the FFmpeg in the api image is that of
 [Alpine Linux](https://gitlab.alpinelinux.org/alpine/aports/-/tree/master/community/ffmpeg).
 
 ## Models

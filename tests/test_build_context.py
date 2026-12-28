@@ -14,7 +14,7 @@ CONTEXTS = {
     "backend/worker.Dockerfile": ".",
     "frontend/Dockerfile": "frontend",
     "runner/Dockerfile": "runner",
-    "runner/seedvr.Dockerfile": "runner",
+    "runner/public.Dockerfile": "runner",
 }
 
 
@@ -45,7 +45,11 @@ def test_every_copied_file_exists(name: str) -> None:
 
 
 def test_the_build_script_knows_every_image_and_builds_it_as_compose_does() -> None:
-    recipes = re.findall(r'(\w+)\) echo "(\S+) (\S+)" ;;', (ROOT / "scripts/images.sh").read_text())
+    text = (ROOT / "scripts/images.sh").read_text()
+    lines = re.findall(r'^ +([\w| -]+)\) echo "(\S+) (\S+)" ;;', text, re.MULTILINE)
+    recipes = [
+        (image, context, file) for names, context, file in lines for image in names.split(" | ")
+    ]
     assert {file: context for _, context, file in recipes} == CONTEXTS
     services = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]
     built = {
@@ -56,6 +60,7 @@ def test_the_build_script_knows_every_image_and_builds_it_as_compose_does() -> N
     ours = {
         image: (context, file if context == "." else None, f"openupscale-{image}:local")
         for image, context, file in recipes
-        if image not in ("runner", "seedvr")
+        # The public ones are for Docker Hub, and Compose builds neither them nor the runner's.
+        if image not in ("runner", "public-runner", "public-worker")
     }
     assert built == ours

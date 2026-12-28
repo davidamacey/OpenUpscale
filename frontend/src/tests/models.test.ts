@@ -49,9 +49,9 @@ describe('the Models page', () => {
   });
 
   it('warns of a model that is very slow and needs a large card', async () => {
-    models = [...models, engine('seedvr2-3b', { cost: 'extreme', needs_gb: 22 })];
+    models = [...models, engine('big-model', { cost: 'extreme', needs_gb: 22 })];
     await open();
-    const slow = card('Engine seedvr2-3b');
+    const slow = card('Engine big-model');
     expect(slow.getByText('Very slow')).toBeVisible();
     expect(slow.getByText('Needs 22 GB of graphics memory')).toBeVisible();
     expect(card('Engine span').queryByText(/graphics memory/)).toBeNull();

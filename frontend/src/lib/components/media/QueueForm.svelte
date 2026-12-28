@@ -238,7 +238,11 @@
     {#if !overrides.engine}<span class="chip">{preset.basis_label}</span>{/if}
   </p>
 
-  {#if engine && !engine.installed}
+  {#if engine?.state === 'unavailable'}
+    <p class="text-body text-warn-text" role="status">
+      {engine.name} cannot run here: {engine.note}. Choose another model below.
+    </p>
+  {:else if engine && !engine.installed}
     <p class="text-body text-warn-text" role="status">
       {engine.name} is not downloaded.
       <a class="underline" href={resolve('/models')}>Download it on the Models page</a>, or choose
@@ -267,7 +271,9 @@
             <option value={m.id} disabled={!m.installed}>
               {m.name}{m.cost === 'extreme' ? ' (very slow)' : ''}{m.installed
                 ? ''
-                : ' (not downloaded)'}
+                : m.state === 'unavailable'
+                  ? ' (cannot run here)'
+                  : ' (not downloaded)'}
             </option>
           {/each}
         </select>

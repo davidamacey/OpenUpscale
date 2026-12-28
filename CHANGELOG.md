@@ -1,9 +1,30 @@
 # Changelog
 
 Format: [Keep a Changelog](https://keepachangelog.com/). In plain words, with what is and is not tested:
-release notes [0.1.1](docs/releases/v0.1.1.md), [0.1.0](docs/releases/v0.1.0.md).
+release notes [0.2.0](docs/releases/v0.2.0.md), [0.1.1](docs/releases/v0.1.1.md), [0.1.0](docs/releases/v0.1.0.md).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-28
+
+### Added
+
+- One command installs and starts the app, without a clone or a build: `curl ... setup-openupscale.sh | bash`.
+- The worker is on Docker Hub too. It holds NVIDIA's TensorRT, NPP and `nvidia-vfx`, used only with `NVIDIA_LICENSE_ACCEPTED=yes` in `.env` (setup asks, or
+  `--accept-nvidia-license`); without it the `vsr` models are off and the others run in PyTorch.
+- The **Models** page says which models cannot run in this installation, and why.
+- `scripts/release/check_image.py` refuses a worker image that holds what it may not.
+
+### Changed
+
+- Setup saves the database before it updates a running installation; `doctor` names `logs migrate` when that step failed, and warns of a page open to the network without sign-in. Downloads that stall now end and can be run again.
+- **Setup now takes the images from Docker Hub and installs the web app, with every model,** unless you add `--build` (or `--cli` for the command line alone). An installation keeps what it has.
+- With the images from Docker Hub, the worker replaces the one built on your machine.
+- Where Python has no x264 and x265, as in the published worker, the separate `ffmpeg` program encodes with them.
+
+### Removed
+
+- **SeedVR2** (`seedvr2-3b`, `seedvr2-7b`): it made less than one picture a second. Finished work that used it still lists and opens. Its weight files stay in the model store until you delete them.
 
 ## [0.1.1] - 2026-12-27
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Build the api and frontend images, pass each through the Trivy gate and tag them for Docker Hub.
-# The worker's images are not published: docs/licences.md says why.
+# Build the images for Docker Hub, pass each through the Trivy gate and tag them. The worker must also hold nothing that may
+# not be passed on (check_image.py): it is another image than the one built for use on this machine, docs/licences.md.
 #
 # Usage: scripts/release/build_push.sh [--push] [--version=X.Y.Z]
-#   --push            also upload them; needs a commit without changes. Nothing is uploaded unless both pass
+#   --push            also upload them; needs a commit without changes. Nothing is uploaded unless all pass
 #   --version=X.Y.Z   version tag, besides :latest (default: the VERSION file)
 set -euo pipefail
 
@@ -11,7 +11,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 repository=davidamacey
-names=(api frontend)
+# The name on Docker Hub, and the image here.
+declare -A images=(
+    [api]=openupscale-api:local
+    [frontend]=openupscale-frontend:local
+    [worker]=openupscale-public-worker:local
+)
+names=(api frontend worker)
 push=0
 version="$(< VERSION)"
 while (($#)); do
@@ -37,13 +43,14 @@ if ((push)); then
     fi
 fi
 
-scripts/build_images.sh "${names[@]}"
-scripts/scan_images.sh openupscale-api:local openupscale-frontend:local
+scripts/build_images.sh api frontend public-worker
+scripts/release/check_image.py "${images[worker]}"
+scripts/scan_images.sh "${images[@]}"
 
 tags=()
 for name in "${names[@]}"; do
     for tag in "$version" latest; do
-        docker tag "openupscale-$name:local" "$repository/openupscale-$name:$tag"
+        docker tag "${images[$name]}" "$repository/openupscale-$name:$tag"
         tags+=("$repository/openupscale-$name:$tag")
     done
 done

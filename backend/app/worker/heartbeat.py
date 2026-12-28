@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+import sys
 import threading
 from collections.abc import Callable
 
@@ -63,6 +64,17 @@ def try_encoders(context: Context) -> None:
     stored(context, lambda s: state.save_encoders(s, context.worker, found))
 
 
+def find_lacks(context: Context) -> None:
+    """The models that this installation has no program for. Only the worker's image can tell."""
+    script = context.settings.openupscale.parent / "runner" / "nvidia_parts.py"
+    done = process.run([sys.executable, str(script), "missing"], timeout_s=TRIAL_TIMEOUT_S)
+    if not done.ok:
+        LOG.warning("the missing models could not be listed: %s", done.log)
+        return
+    found = dict(line.split("\t", 1) for line in done.log.splitlines() if "\t" in line)
+    stored(context, lambda s: state.save_lacks(s, context.worker, found))
+
+
 def start(context: Context, look: Callable[[], None]) -> threading.Thread:
     """Calls look, which beats, for as long as the worker runs."""
     stop = threading.Event()
@@ -73,6 +85,7 @@ def start(context: Context, look: Callable[[], None]) -> threading.Thread:
             try:
                 look()
                 if not tried:
+                    find_lacks(context)
                     try_encoders(context)
                     tried = True
             except (SQLAlchemyError, KombuError, OSError, ValueError):

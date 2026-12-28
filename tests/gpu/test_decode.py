@@ -1,5 +1,6 @@
 """Decoding on the graphics card. Runs inside the runner image: scripts/gpu_tests.sh"""
 
+import subprocess
 from pathlib import Path
 
 import av
@@ -17,6 +18,16 @@ SIZE = {"width": WIDTH, "height": HEIGHT}
 
 def coded(path: Path, codec: str, **options: str) -> Path:
     """Moving pictures, each with its number in blocks along the top, in groups of 24."""
+    if codec not in av.codecs_available:
+        # The published worker has x264 and x265 only in the ffmpeg program.
+        plain = coded(path.with_name("plain.mkv"), "ffv1")
+        given = [word for name, value in options.items() for word in (f"-{name}", value)]
+        subprocess.run(
+            ["ffmpeg", "-nostdin", "-v", "error", "-i", plain, "-c:v", codec, "-g", "24", "-bf", "2",
+             *given, "-b:v", "2M", path],
+            check=True,
+        )  # fmt: skip
+        return path
     noise = np.random.default_rng(0)
     down, across = np.mgrid[0:HEIGHT, 0:WIDTH]
     with av.open(str(path), "w") as writer:

@@ -35,6 +35,7 @@ JobView = Literal["now", "waiting", "finished"]
 Cost = Literal["light", "medium", "heavy", "extreme"]
 ModelState = Literal[
     "built-in",
+    "unavailable",
     "missing",
     "waiting",
     "downloading",
@@ -268,7 +269,7 @@ class Engine(BaseModel):
     installed: bool = Field(description="it can be used now")
     size_bytes: int = Field(description="of the download; 0 for one that is built in")
     bytes_done: int
-    note: str | None = Field(description="why it failed, or was not removed")
+    note: str | None = Field(description="why it failed, was not removed or cannot run here")
     removable: bool = Field(description="its file was downloaded by this app")
 
 

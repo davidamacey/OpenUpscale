@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import subprocess
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -10,6 +11,8 @@ import av
 from av.codec.hwaccel import HWAccel
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from job import Job, Source
 
 LOG = logging.getLogger("openupscale.runner")
@@ -105,6 +108,36 @@ def encoders(job: Job, on_card: bool) -> list[Encoder]:
     ]
 
 
+class Program:
+    """The ffmpeg program with an encoder that this process does not have: x264 and x265 are under the GPL, and the image
+    from Docker Hub keeps them apart from NVIDIA's libraries (docs/licences.md)."""
+
+    def __init__(self, encoder: Encoder, target: Path) -> None:
+        colours = ["-colorspace", "bt709", "-color_range", "tv"]
+        options = [part for name, value in encoder.options.items() for part in (f"-{name}", value)]
+        self._child = subprocess.Popen(
+            ["ffmpeg", "-nostdin", "-v", "error", "-y", *colours, "-f", "nut", "-copyts", "-i", "pipe:0",
+             "-map", "0:v:0", "-vf", "setsar=1", "-c:v", encoder.codec, "-pix_fmt", encoder.pixel_format, *options, *colours,
+             "-fps_mode", "passthrough", "-enc_time_base", "demux", str(target)],
+            stdin=subprocess.PIPE,
+        )  # fmt: skip
+        self.input = self._child.stdin
+
+    def close(self) -> None:
+        """Without its end of file the program would wait for ever."""
+        if not self.input.closed:
+            try:
+                self.input.close()
+            except BrokenPipeError:
+                LOG.warning("ffmpeg ended early")
+        self._child.wait()
+
+    def finish(self) -> None:
+        self.close()
+        if self._child.returncode:
+            raise RuntimeError(f"ffmpeg could not encode the video: exit {self._child.returncode}")
+
+
 class VideoFile:
     """Opens with the first picture, with the first encoder that takes it."""
 
@@ -117,18 +150,36 @@ class VideoFile:
         self.reasons: list[str] = []
         self._writer: Any = None
         self._stream: Any = None
+        self._program: Program | None = None
         # Pictures whose packet is not out yet, by time.
         self._reading: dict[int, Picture] = {}
 
     def close(self) -> None:
-        if self._writer:
-            self._writer.close()
+        writer, self._writer = self._writer, None
+        try:
+            if writer:
+                writer.close()
+        except (av.FFmpegError, OSError) as error:
+            # Its other end is gone, and that has been said.
+            if not self._program:
+                raise
+            LOG.warning("ffmpeg ended early: %s", error)
+        finally:
+            if self._program:
+                self._program.close()
 
     def _open(self, encoder: Encoder) -> None:
-        self._writer = av.open(str(self.job.target), "w")
+        codec, options = encoder.codec, encoder.options
+        self._program = None
+        if codec in av.codecs_available:
+            self._writer = av.open(str(self.job.target), "w")
+        else:
+            self._program = Program(encoder, self.job.target)
+            self._writer = av.open(self._program.input, "w", format="nut")
+            codec, options = "rawvideo", {}
         hwaccel = HWAccel("cuda", device="0", options=SHARED_CONTEXT) if encoder.on_card else None
         self._stream = self._writer.add_stream(
-            encoder.codec, rate=self.source.rate, options=encoder.options, hwaccel=hwaccel
+            codec, rate=self.source.rate, options=options, hwaccel=hwaccel
         )
         context = self._stream.codec_context
         context.width, context.height = self.job.width, self.job.height
@@ -159,9 +210,8 @@ class VideoFile:
             try:
                 self._open(encoder)
                 self._encode(picture, pts, encoder)
-            except (av.FFmpegError, RuntimeError, ValueError) as error:
-                self._writer.close()
-                self._writer = None
+            except (av.FFmpegError, OSError, RuntimeError, ValueError) as error:
+                self.close()
                 self.reasons.append(f"{encoder.name}: {error}")
                 LOG.warning("cannot encode with %s", self.reasons[-1])
                 continue
@@ -175,3 +225,7 @@ class VideoFile:
         """Write what the encoder still holds."""
         self._mux(self._stream.encode(None))
         self._reading.clear()
+        if self._program:
+            self._writer.close()
+            self._writer = None
+            self._program.finish()

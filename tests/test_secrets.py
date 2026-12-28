@@ -122,7 +122,7 @@ def test_doctor_names_missing_and_open_secrets(machine: Machine) -> None:
 def test_doctor_says_whether_the_network_needs_to_sign_in(machine: Machine) -> None:
     assert "without sign-in" not in machine.doctor().stdout
     edit_env(machine, "APP_BIND", "APP_BIND=0.0.0.0")
-    assert "ok    web app is open to your network without sign-in" in machine.doctor().stdout
+    assert "WARN  web app is open to your network without sign-in" in machine.doctor().stdout
     (machine.repo / "secrets/household_passphrase_argon2").write_text("hash")
     assert "asks for the household passphrase" in machine.doctor().stdout
 

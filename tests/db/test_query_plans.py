@@ -134,7 +134,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         jobs.live_by_targets: ([f"tv/{n}.mkv" for n in range(1, 501)],),
         jobs.live_paths: ("tv", [f"{n}.mkv" for n in range(1, 501)]),
         jobs.page: (job.public_id, 25),
-        jobs.claim_next: ("gpu0", 0, now, ["seedvr2-3b"]),
+        jobs.claim_next: ("gpu0", 0, now, ["x4plus"]),
         jobs.waiting: (),
         jobs.waiting_by_recipe: (),
         jobs.recent_times: (200,),
@@ -154,7 +154,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         rounds.key_of: (round_.public_id,),
         rounds.any_rendering: (),
         rounds.waiting_outputs: (),
-        rounds.any_waiting: (["seedvr2-3b"],),
+        rounds.any_waiting: (["x4plus"],),
         rounds.waiting_engine: (stranger,),
         rounds.unscored_videos: (0.0, 3.0),
         rounds.states: ([round_.public_id, *(uuid4() for _ in range(99))],),
@@ -197,8 +197,8 @@ def calls(session: Session) -> dict[Callable, tuple]:
         model_files.claim_next: (now,),
         model_files.requeue_stale: (old,),
         previews.get: (preview.public_id,),
-        previews.waiting_ids: (["seedvr2-3b"],),
-        previews.waiting_for: (["seedvr2-3b"],),
+        previews.waiting_ids: (["x4plus"],),
+        previews.waiting_for: (["x4plus"],),
         previews.any_live_with: ("span",),
         previews.claim: (stranger, "gpu0", now),
         previews.renew: (-1, "gpu0", now),
@@ -228,6 +228,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         state.worker: ("gpu0",),
         state.save_worker: ("gpu0", 0, None, now),
         state.save_encoders: ("gpu0", []),
+        state.save_lacks: ("gpu0", {}),
     }
 
 

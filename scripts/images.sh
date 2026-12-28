@@ -4,13 +4,14 @@
 
 INPUTS_LABEL=org.openupscale.inputs
 
-# image_recipe <runner|seedvr|api|worker|frontend>: "<context> <Dockerfile>", as in docker-compose.yml.
+# The two public images are the worker for Docker Hub and what it is built on (docs/licences.md).
+# image_recipe <runner|api|worker|frontend|public-runner|public-worker>: "<context> <Dockerfile>", as in docker-compose.yml.
 image_recipe() {
     case $1 in
         runner) echo "runner runner/Dockerfile" ;;
-        seedvr) echo "runner runner/seedvr.Dockerfile" ;;
         api) echo ". backend/Dockerfile" ;;
-        worker) echo ". backend/worker.Dockerfile" ;;
+        worker | public-worker) echo ". backend/worker.Dockerfile" ;;
+        public-runner) echo "runner runner/public.Dockerfile" ;;
         frontend) echo "frontend frontend/Dockerfile" ;;
         *) echo "error: no image is called $1" >&2 && return 1 ;;
     esac
@@ -51,9 +52,9 @@ inputs_label() {
 
 # expected_label <image>: what its label says when it, and the runner images below the worker, are current.
 expected_label() {
-    if [[ $1 == worker ]]; then
-        echo "$(image_inputs worker).$(image_inputs runner)"
-    else
-        image_inputs "$1"
-    fi
+    case $1 in
+        worker) echo "$(image_inputs worker).$(image_inputs runner)" ;;
+        public-worker) echo "$(image_inputs public-worker).$(image_inputs public-runner)" ;;
+        *) image_inputs "$1" ;;
+    esac
 }

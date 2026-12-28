@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import timedelta
 from functools import cache
 
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -12,6 +13,7 @@ from app import schemas
 from app.config import REPO_ROOT, Settings
 from app.models import ModelFile
 from app.repositories import model_files
+from app.repositories import state as worker_state
 from app.services import own_models, weights
 from app.services.errors import Invalid
 
@@ -21,6 +23,10 @@ READY = ("ready", "built-in")
 WORST_FIRST: tuple[schemas.ModelState, ...] = (
     "failed", "damaged", "removing", "downloading", "waiting", "checking", "missing", "ready",
 )  # fmt: skip
+
+
+# Workers that were seen this long before the last one are gone.
+TOGETHER = timedelta(seconds=60)
 
 
 class Described(BaseModel):
@@ -61,8 +67,19 @@ def catalogue() -> Mapping[str, Described]:
     return {row["id"]: Described(**row) for row in weights.read_table(CATALOGUE)}
 
 
+def lacking(session: Session) -> dict[str, str]:
+    """The models that no worker's installation can run, each with the reason."""
+    workers = worker_state.workers(session)
+    last = max((worker.seen_at for worker in workers), default=None)
+    found = [worker.lacks or {} for worker in workers if last - worker.seen_at < TOGETHER]
+    if not found:
+        return {}
+    return {name: why for name, why in found[0].items() if all(name in lacks for lacks in found)}
+
+
 def listing(session: Session, settings: Settings) -> list[schemas.Engine]:
     files, rows = weights.manifest(settings), model_files.listing(session)
+    lacks = lacking(session)
     found = []
     for engine in catalogue().values():
         items = [files[name] for name in engine.weights if name in files]
@@ -70,6 +87,8 @@ def listing(session: Session, settings: Settings) -> list[schemas.Engine]:
         state = min(states.values(), key=WORST_FIRST.index, default="missing")
         if not engine.weights:
             state = "built-in"
+        if engine.id in lacks:
+            state = "unavailable"
         noted = (rows[name].note for name, its in states.items() if its == state and name in rows)
         found.append(
             schemas.Engine(
@@ -78,9 +97,12 @@ def listing(session: Session, settings: Settings) -> list[schemas.Engine]:
                 installed=state in READY,
                 size_bytes=sum(item.size_bytes for item in items),
                 bytes_done=_bytes_done(items, states, rows) if state == "downloading" else 0,
-                note=next(filter(None, noted), None)
-                if state in ("ready", "damaged", "failed")
-                else None,
+                note=lacks.get(engine.id)
+                or (
+                    next(filter(None, noted), None)
+                    if state in ("ready", "damaged", "failed")
+                    else None
+                ),
                 removable=state in ("ready", "damaged")
                 and any(name in rows and rows[name].managed for name in states),
             )
@@ -116,5 +138,7 @@ def require_installed(session: Session, settings: Settings, wanted: list[str]) -
             raise Invalid(f"unknown engine: {name}")
         if engine.state == "damaged":
             raise Invalid(f"a file of {engine.name} is damaged: download it again")
+        if engine.state == "unavailable":
+            raise Invalid(f"{engine.name} cannot run here: {engine.note}")
         if not engine.installed:
             raise Invalid(f"{engine.name} is not downloaded yet")

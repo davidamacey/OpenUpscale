@@ -39,13 +39,39 @@ def test_engines_report_what_is_installed(client):
         "span": True,
         "x2plus": False,
         "x4plus": False,
-        "seedvr2-3b": False,
-        "seedvr2-7b": False,
         "anime": False,
         "general": False,
         "vsr": True,
         "vsr-ultra": True,
     }
+
+
+def test_a_model_that_the_worker_has_no_program_for_is_not_offered(client, context, monkeypatch):
+    """As in the image from Docker Hub before NVIDIA's terms are accepted."""
+    monkeypatch.setenv("NVIDIA_LICENSE_ACCEPTED", "no")
+    monkeypatch.setattr(heartbeat, "QUERY", ["echo", "GPU-7, NVIDIA RTX A6000, 12, 49140"])
+    heartbeat.beat(context)
+    heartbeat.find_lacks(context)
+    cards = {e["id"]: e for e in client.get("/api/engines").json()}
+    for name in ("vsr", "vsr-ultra"):
+        assert (cards[name]["state"], cards[name]["installed"]) == ("unavailable", False)
+    assert "NVIDIA_LICENSE_ACCEPTED=yes" in cards["vsr"]["note"]
+    assert cards["span"]["state"] == "ready"
+    with context.sessions.begin() as session:
+        kept = state.workers(session)[0].lacks
+        state.save_lacks(session, "gpu0", kept | {"x2plus": "left out"})
+    refused = client.post("/api/engines/x2plus/download")
+    assert refused.status_code == 409
+    assert "cannot run here" in refused.text
+    with context.sessions.begin() as session:
+        state.save_lacks(session, "gpu0", kept)
+    # A second card whose worker has them can still take such work.
+    second = on_card(context, 2)
+    heartbeat.beat(second)
+    with context.sessions.begin() as session:
+        state.save_lacks(session, "gpu2", {})
+    cards = {e["id"]: e for e in client.get("/api/engines").json()}
+    assert cards["vsr"]["state"] == "built-in"
 
 
 def test_a_background_action_is_queued_once_and_reports(client, context, queue, monkeypatch):

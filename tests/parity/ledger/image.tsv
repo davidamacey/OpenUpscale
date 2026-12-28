@@ -1,0 +1,34 @@
+# 0.2.0: NVIDIA parts are in the image and SeedVR2 is removed.
+tests/test_nvidia_parts.py::test_a_failed_download_leaves_nothing_and_the_start_goes_on	NVIDIA's parts are in the image now, nothing is downloaded at run time
+tests/test_nvidia_parts.py::test_an_update_replaces_the_earlier_parts	NVIDIA's parts are in the image now, nothing is downloaded at run time
+tests/test_nvidia_parts.py::test_only_a_plain_yes_downloads	tests/test_nvidia_parts.py::test_only_a_plain_yes_turns_them_on
+tests/test_nvidia_parts.py::test_they_are_downloaded_once_and_found	tests/test_nvidia_parts.py::test_with_a_yes_a_program_finds_them
+tests/test_nvidia_parts.py::test_they_are_not_used_after_the_yes_is_taken_back	tests/test_nvidia_parts.py::test_the_command_that_is_run_sees_them_only_after_a_yes
+tests/test_setup.py::test_nvidias_parts_are_downloaded_once_their_terms_are_accepted	tests/test_setup.py::test_a_yes_to_nvidias_terms_is_kept_and_downloads_nothing_more
+tests/test_runner_seedvr_child.py::/dev/fd/63:test_a_read_goes_on_until_it_has_everything	SeedVR2 is removed in 0.2.0
+tests/test_runner_seedvr_child.py::/dev/fd/63:test_every_window_is_answered_until_the_input_ends	SeedVR2 is removed in 0.2.0
+tests/test_runner_seedvr_child.py::/dev/fd/63:test_a_window_that_was_cut_off_is_not_run	SeedVR2 is removed in 0.2.0
+tests/test_runner_seedvr_child.py::/dev/fd/63:test_a_wrong_number_of_pictures_is_an_error	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::/dev/fd/63:test_every_picture_comes_out_once_in_order_beside_its_own_result	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::/dev/fd/63:test_a_window_begins_with_the_last_pictures_of_the_one_before	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::/dev/fd/63:test_nothing_is_run_for_pictures_that_have_their_result_already	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::/dev/fd/63:test_one_window_goes_over_into_the_next_without_a_step	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::/dev/fd/63:test_only_a_window_is_read_ahead	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::/dev/fd/63:test_the_fade_is_whole_at_both_ends	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::/dev/fd/63:test_a_window_fits_the_memory_and_has_the_length_the_model_wants	SeedVR2 is removed in 0.2.0
+tests/test_setup.py::test_the_image_with_seedvr2_is_built_on_the_runner_and_missed_when_it_is_gone	tests/test_setup.py::test_the_runner_image_is_built_and_missed_when_it_is_gone
+tests/test_run_control.py::test_seedvr2_runs_in_its_own_image_and_is_said_to_be_slow	tests/test_run_control.py::test_a_model_runs_in_the_runner_image
+tests/test_images.py::test_the_worker_is_made_from_the_image_that_has_every_model	tests/test_images.py::test_the_worker_is_made_from_the_runner_image
+tests/test_images.py::test_the_check_of_the_runner_builds_both_of_its_images_and_removes_them	tests/test_images.py::test_the_check_of_the_runner_builds_its_image_and_removes_it
+tests/backend/test_big_models.py::test_it_is_said_to_be_very_slow_and_is_in_no_default	SeedVR2 is removed in 0.2.0
+tests/test_runner_seedvr_child.py::test_a_read_goes_on_until_it_has_everything	SeedVR2 is removed in 0.2.0
+tests/test_runner_seedvr_child.py::test_a_window_that_was_cut_off_is_not_run	SeedVR2 is removed in 0.2.0
+tests/test_runner_seedvr_child.py::test_a_wrong_number_of_pictures_is_an_error	SeedVR2 is removed in 0.2.0
+tests/test_runner_seedvr_child.py::test_every_window_is_answered_until_the_input_ends	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::test_a_window_begins_with_the_last_pictures_of_the_one_before	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::test_a_window_fits_the_memory_and_has_the_length_the_model_wants	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::test_every_picture_comes_out_once_in_order_beside_its_own_result	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::test_nothing_is_run_for_pictures_that_have_their_result_already	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::test_one_window_goes_over_into_the_next_without_a_step	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::test_only_a_window_is_read_ahead	SeedVR2 is removed in 0.2.0
+tests/test_runner_windows.py::test_the_fade_is_whole_at_both_ends	SeedVR2 is removed in 0.2.0

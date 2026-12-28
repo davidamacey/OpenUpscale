@@ -1,6 +1,6 @@
 # Handover
 
-For whoever works on the code next, person or agent. State of 27 December 2026, version 0.1.1 ([release notes](releases/v0.1.1.md)). Details are in the linked documents; when this page and the code
+For whoever works on the code next, person or agent. State of 28 December 2026, version 0.2.0 ([release notes](releases/v0.2.0.md)). Details are in the linked documents; when this page and the code
 disagree, the code is right.
 
 ## Where things are
@@ -84,7 +84,6 @@ end, three cards, other distributions and other cards. The list with reasons is 
 4. TensorRT alone is at the limit of the picture check with `anime`. Where a test card or the like makes it fail, the shared engine takes over on that card
    for good ([pipeline](design/gpu_pipeline_plan.md#18-start-up-x2plus-and-x4plus)).
 5. While `ALLOWED_HOSTS` is empty and sign-in is off, DNS rebinding is possible ([who can open it](usage.md#who-can-open-it)).
-6. The worker's images cannot be published as they are: [licences](licences.md) says what would have to change.
 
 ## Open options
 

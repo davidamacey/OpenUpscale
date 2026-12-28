@@ -8,7 +8,6 @@ There is no best model for everything. Start from the kind of source, preview, a
 | drawn animation | `anime` | made for it, and fast |
 | interlaced TV, camcorder, home video | `vsr`, or `span` under 360 lines | takes away blocks and ringing while it enlarges |
 | noisy sources | `general` | also removes noise |
-| a short, badly damaged scene | `seedvr2-3b` | redraws the picture, and can invent detail |
 | archive or evidence, where nothing may be added | `lanczos` | a plain resize, which invents nothing |
 
 These starting points come from reading and from what each model was made for. They are not results: the [pilot](../development/untested.md) that would prove them on held-out clips has not been done.
@@ -19,9 +18,8 @@ These starting points come from reading and from what each model was made for. T
 - **SPAN** (`span`) is a small, fast network for single pictures, trained on live action.
 - **Real-ESRGAN** (`anime`, `general`, `x2plus`, `x4plus`) is a family of networks for single pictures. The first two are small and fast. The other two are large and slow, show more detail, and can make up texture.
 - **NVIDIA Video Super Resolution** (`vsr`, `vsr-ultra`) is NVIDIA's own effect, under NVIDIA's terms. It is meant for compressed video of at least 360 lines.
-- **SeedVR2** (`seedvr2-3b`, `seedvr2-7b`) is a video diffusion model. It looks at up to 57 pictures at once and draws them again in one step. It is for scenes, not episodes.
 
-All but SeedVR2 work on one picture at a time, so fine detail can flicker between pictures. Judge in motion, not on stills.
+They work on one picture at a time, so fine detail can flicker between pictures. Judge in motion, not on stills.
 
 ## What a model cannot do
 

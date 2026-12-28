@@ -16,7 +16,7 @@ flowchart TB
   join --> check[Check] --> file[Finished file]
 ```
 
-Decoding, the model and encoding run at the same time. The picture stays on the card from the colour conversion to the encoder, and is encoded once. SeedVR2 takes another route: windows of up to 57 pictures, each sharing 8 with the next.
+Decoding, the model and encoding run at the same time. The picture stays on the card from the colour conversion to the encoder, and is encoded once.
 
 ## Motion
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Download the weights in models/manifest.tsv into the model store and verify their checksums.
-# Usage: scripts/fetch_models.sh [group or name ...]   (default: core; also: grading, grading-faces, seedvr2)
+# Usage: scripts/fetch_models.sh [group or name ...]   (default: core; also: grading, grading-faces)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -9,6 +9,9 @@ source "$ROOT/scripts/env_file.sh"
 store=$model_store
 manifest=${MODEL_MANIFEST:-$ROOT/models/manifest.tsv}
 wanted=" ${*:-core} "
+
+# A server that stops sending ends the try; curl --retry then goes on from there.
+stall=(--connect-timeout 20 --speed-limit 1000 --speed-time "${OPENUPSCALE_STALL_SECONDS:-60}")
 
 matches() { echo "$1  $2" | sha256sum --check --status; } # <checksum> <file>
 
@@ -26,7 +29,7 @@ while IFS=$'\t' read -r name group file sum url _; do
     if [[ ! -f $part ]] || ! matches "$sum" "$part"; then
         echo "downloading $name"
         code=0
-        curl -fSL --retry 3 --continue-at - -o "$part" "$url" || code=$?
+        curl -fSL --retry 3 "${stall[@]}" --continue-at - -o "$part" "$url" || code=$?
         if ((code)); then
             # 22: the server refused, as it does when a damaged part is already as long as the file.
             ((code != 22)) || rm -f -- "$part"

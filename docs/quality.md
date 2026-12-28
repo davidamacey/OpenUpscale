@@ -16,8 +16,6 @@ Means of the three clips; higher is better in every column. "Clean" says how a m
 | `general` | 32.3 | 0.942 | 83 | 61 | 33.2 | 0.959 | 95 | 72 |
 | `x2plus` | 33.9 | 0.945 | 71 | 63 | 35.0 | 0.962 | 85 | 76 |
 | `x4plus` | 33.3 | 0.944 | 75 | 65 | 34.1 | 0.958 | 89 | 77 |
-| `seedvr2-3b` | 33.3 | 0.935 | 69 | 62 | 32.6 | 0.926 | 73 | 64 |
-| `seedvr2-7b` | 33.9 | 0.943 | 72 | 65 | 34.5 | 0.950 | 76 | 70 |
 
 One drawn clip from a DVD, shrunk to 240 lines and enlarged to 480, since no HD drawing was at hand. One clip only:
 
@@ -29,8 +27,6 @@ One drawn clip from a DVD, shrunk to 240 lines and enlarged to 480, since no HD 
 | `general` | 29.6 | 0.928 | 90 | 67 | 29.8 | 0.935 | 97 | 72 |
 | `x2plus` | 32.2 | 0.937 | 82 | 72 | 33.2 | 0.953 | 92 | 80 |
 | `x4plus` | 31.1 | 0.932 | 83 | 72 | 32.1 | 0.947 | 89 | 79 |
-| `seedvr2-3b` | 31.3 | 0.921 | 72 | 61 | 31.1 | 0.919 | 74 | 62 |
-| `seedvr2-7b` | 31.7 | 0.932 | 75 | 66 | 31.1 | 0.936 | 80 | 68 |
 
 ### What it shows
 
@@ -38,7 +34,6 @@ One drawn clip from a DVD, shrunk to 240 lines and enlarged to 480, since no HD 
 - On clean small pictures the plain resize is the nearest by PSNR and SSIM. A model adds something there, and what it adds is a guess.
 - `general`, `x2plus`, `x4plus` and `anime` move further from the original than the plain resize does by PSNR, also where the picture looks sharper.
 - On the drawn clip `span` is again the model that stays nearest. `anime` was made for drawings and draws the lines sharper, which VMAF likes and PSNR does not.
-- SeedVR2 is among the furthest from it. It draws the picture again: in the clip that was looked at, the face was crisp, and not quite the same face.
 
 ### What each measure can and cannot say
 
@@ -63,8 +58,6 @@ The [AI grade](testing.md#the-ai-grade) of a blind round is made from these. Her
 | `general` | 1.34 | 0.41 | 4.29 | 0.030 | 0.96 | 0.0052 |
 | `x2plus` | 1.27 | 0.32 | 4.10 | 0.012 | 0.97 | 0.0054 |
 | `x4plus` | 1.28 | 0.40 | 4.27 | 0.018 | 0.96 | 0.0056 |
-| `seedvr2-3b` | 1.24 | 0.37 | 4.20 | 0.029 | 0.93 | 0.0091 |
-| `seedvr2-7b` | 1.28 | 0.36 | 4.21 | 0.023 | 0.95 | 0.0084 |
 
 - **Blocks**: the 8-pixel grid of old compression; 1 is none. **ARNIQA** and **UVQ**: two learned scores of how good a picture looks, without knowing the original; higher is better.
 - **Halo**: lines along edges that the source does not have. **Kept**: how much of the source is still recognised in the result, 1 is all. **Flicker**: change between pictures that the source does not have. For halo and flicker lower is better.

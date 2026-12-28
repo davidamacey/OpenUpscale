@@ -19,11 +19,6 @@ SPANDREL_WEIGHTS = {
     "general": "realesr-general-x4v3.pth",
     "x4plus": "RealESRGAN_x4plus.pth",
 }
-SEEDVR_WEIGHTS = {
-    "seedvr2-3b": "seedvr2_3b_fp16.safetensors",
-    "seedvr2-7b": "seedvr2_7b_fp16.safetensors",
-}
-SEEDVR_VAE = "seedvr2_ema_vae_fp16.safetensors"
 # A model that the owner added (add_model.py), in own/ beside the others. The same in scripts/own_models.sh and in
 # backend/app/services/own_models.py. Being part of a path, it allows neither dots nor slashes.
 OWN = re.compile(r"own-[a-z0-9]+(-[a-z0-9]+)*")

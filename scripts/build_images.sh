@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the web app's images and check that each one starts.
-# Usage: scripts/build_images.sh [--check] [api|worker|frontend|runner ...]   (default: the web app's three)
-# "runner" is the model runner's two images, with SeedVR2 and without.
+# Usage: scripts/build_images.sh [--check] [api|worker|frontend|runner|public-worker ...]   (default: the web app's three)
+# "runner" is the model runner's image. "public-worker" is the worker for Docker Hub.
 #   --check  build under a tag of its own that is removed again, and only what differs from the :local image. For the
 #            merge gate and CI: the images that the running app uses stay as they are.
 # BUILD_CACHE, such as type=gha, keeps the layers outside this machine:
@@ -29,7 +29,7 @@ images=("$@")
 command -v docker > /dev/null || die "Docker is not installed"
 
 # The base of the worker: ours when it was built just now, else the one that is there.
-seedvr_tag=${OPENUPSCALE_SEEDVR_IMAGE:-openupscale-seedvr:local}
+runner_tag=${OPENUPSCALE_RUNNER_IMAGE:-openupscale-runner:local}
 made=()
 remove_checked() {
     ((! check || ${#made[@]} == 0)) || docker image rm "${made[@]}" > /dev/null
@@ -40,10 +40,16 @@ build() { # build <image> <tag>
     local context file label cache=() args=()
     read -r context file <<< "$(image_recipe "$1")"
     label=$(image_inputs "$1")
-    if [[ $1 == worker ]]; then
-        label+=.$(inputs_label "$seedvr_tag")
-        args=(--build-arg "RUNNER_IMAGE=$seedvr_tag")
-    fi
+    case $1 in
+        worker)
+            label+=.$(inputs_label "$runner_tag")
+            args=(--build-arg "RUNNER_IMAGE=$runner_tag")
+            ;;
+        public-worker)
+            label+=.$(inputs_label "openupscale-public-runner:$tag")
+            args=(--build-arg "RUNNER_IMAGE=openupscale-public-runner:$tag")
+            ;;
+    esac
     [[ -z ${BUILD_CACHE:-} ]] \
         || cache=(--cache-from "$BUILD_CACHE,scope=$1" --cache-to "$BUILD_CACHE,scope=$1,mode=max")
     docker build --load --file "$ROOT/$file" --label "$INPUTS_LABEL=$label" "${args[@]}" "${cache[@]}" \
@@ -54,20 +60,20 @@ build() { # build <image> <tag>
 starts() { # starts <image> <tag>
     local run=(docker run --rm --network none --read-only --tmpfs /tmp)
     case $1 in
-        runner | seedvr) "${run[@]}" "$2" --help > /dev/null ;;
+        runner) "${run[@]}" "$2" --help > /dev/null ;;
         api) "${run[@]}" "$2" python -c "import app.main, app.worker.tasks" ;;
-        worker) "${run[@]}" "$2" python -c "import app.worker.tasks" ;;
+        public-runner) "${run[@]}" "$2" --help > /dev/null ;;
+        worker | public-worker) "${run[@]}" "$2" python -c "import app.worker.tasks" ;;
         frontend) "${run[@]}" --add-host openupscale-api:127.0.0.1 "$2" nginx -t ;;
     esac
 }
 
 is_current() { # is_current <image>
     [[ $(inputs_label "openupscale-$1:local") == "$(expected_label "$1")" ]] || return 1
-    [[ $1 != runner ]] || is_current seedvr
 }
 
+if [[ " ${images[*]} " == *" public-worker "* ]]; then images=(public-runner "${images[@]}"); fi
 for image in "${images[@]}"; do
-    [[ $image != seedvr ]] || image=runner
     image_recipe "$image" > /dev/null
     target=openupscale-$image:$tag
     if ((check)) && is_current "$image"; then
@@ -81,14 +87,10 @@ for image in "${images[@]}"; do
     fi
     echo "== $image"
     if [[ $image == runner ]]; then
-        if ((check)); then
-            seedvr_tag=openupscale-seedvr:$tag
-        else
-            target=${OPENUPSCALE_RUNNER_IMAGE:-$target}
-        fi
-        OPENUPSCALE_RUNNER_IMAGE=$target OPENUPSCALE_SEEDVR_IMAGE=$seedvr_tag "$ROOT/scripts/build_runner.sh"
-        made+=("$seedvr_tag")
-        starts seedvr "$seedvr_tag" || die "$seedvr_tag was built and does not start"
+        ((check)) || target=$runner_tag
+        OPENUPSCALE_RUNNER_IMAGE=$target "$ROOT/scripts/build_runner.sh"
+        # The worker of this run is made from the one built just now.
+        runner_tag=$target
     else
         build "$image" "$target"
     fi

@@ -28,7 +28,7 @@ from job import CannotRun, EngineOptions, Job, Source
 from measure import Progress, Stopwatch
 from on_cpu import OnCpu
 from overlap import run_overlapped
-from weights import OWN, SEEDVR_WEIGHTS
+from weights import OWN
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterator
@@ -44,7 +44,6 @@ ENGINES = (
     "x4plus",
     "vsr",
     "vsr-ultra",
-    *SEEDVR_WEIGHTS,
 )
 # Names under which video2x offered the same weights, still in saved jobs and rounds.
 ALIASES = {"realesr-animevideov3": "anime", "realesrgan-plus": "x4plus"}
@@ -185,10 +184,6 @@ def card_available() -> bool:
 
 def choose_route(job: Job, options: EngineOptions) -> Route:
     if card_available():
-        if job.engine in SEEDVR_WEIGHTS:
-            from seedvr import InWindows
-
-            return InWindows(job, options)
         from on_card import OnCard
 
         return OnCard(job, options)
