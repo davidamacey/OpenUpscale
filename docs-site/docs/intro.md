@@ -27,6 +27,7 @@ It is a command line and, if you want it, a web app. Both run the same program, 
 | pick a model | [Choosing a model](models/choosing.md) |
 | make files smaller or better | [The finished file](quality/finished-file.md) |
 | fix something | [Troubleshooting](operations/troubleshooting.md) |
+| see what this version holds | [Release notes](development/release-notes.md) |
 | see what is still unproven | [What is untested](development/untested.md) |
 
 :::caution[Not released yet]
