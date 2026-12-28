@@ -41,3 +41,22 @@ def test_the_api_is_looked_up_again_when_it_moves() -> None:
     assert "resolver 127.0.0.11 " in CONFIG
     passed = re.findall(r"proxy_pass http://([^/;]+)", CONFIG)
     assert passed == [name] * 3
+
+
+def test_a_location_with_headers_of_its_own_still_sends_the_host() -> None:
+    """nginx inherits proxy_set_header only into a level that sets none. The api compares a change's Origin with Host, so
+    a lost Host refuses every change that passes such a location over plain HTTP.
+    https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header"""
+    own = [
+        body
+        for body in re.findall(r"location [^{]+\{([^}]*)\}", CONFIG)
+        if "proxy_set_header" in body
+    ]
+    assert own
+    for body in own:
+        for header in (
+            "Host $http_host",
+            "X-Real-IP $remote_addr",
+            "X-Forwarded-For $proxy_add_x_forwarded_for",
+        ):
+            assert f"proxy_set_header {header};" in body
