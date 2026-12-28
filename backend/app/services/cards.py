@@ -46,7 +46,12 @@ def _hold(row: WorkerState, gpu: dict | None, needed_mb: int) -> str | None:
     if not row.enabled:
         return f"card {row.card} is switched off"
     if gpu is None:
-        return f"card {row.card} does not answer"
+        # A container can lose its card while it runs, and has to be made anew:
+        # https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/troubleshooting.html
+        return (
+            f"card {row.card} does not answer: run nvidia-smi on this machine; if it works there, "
+            "`./openupscale.sh stop` and `start`"
+        )
     free = gpu["memory_total_mb"] - gpu["memory_used_mb"]
     if free >= needed_mb:
         return None

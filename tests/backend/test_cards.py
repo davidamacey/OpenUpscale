@@ -186,7 +186,10 @@ def test_a_card_that_does_not_answer_takes_nothing(client, context, control, mon
     tasks.next_job()
     assert shown(client, job)["status"] == "queued"
     found = card(client)
-    assert found["hold"] == "card 0 does not answer"
+    assert found["hold"] == (
+        "card 0 does not answer: run nvidia-smi on this machine; if it works there, "
+        "`./openupscale.sh stop` and `start`"
+    )
     assert found["name"] == "NVIDIA RTX A6000", "what it said last is still known"
 
 
