@@ -1,0 +1,6 @@
+# What it is not clear that others may pass on: each user's machine downloads it from NVIDIA, after its owner has accepted
+# NVIDIA's terms (nvidia_parts.py, docs/licences.md). The same releases as in requirements.txt.
+nvidia-npp-cu12==12.4.1.87 --hash=sha256:a586435420f08a804ebe83c09f2757d53fdee65364f2129e36d7476ab66c6197
+nvidia-vfx==0.2.1.0 --hash=sha256:ade6f9191d43cf9d94d9e950cc11e38c3a790788f85b4565df8ceb578baf37e8
+tensorrt-cu12-bindings==11.5.0.63 --hash=sha256:91b3e63b2f0deff4092290fad3670c98a9811d9a92a28c6555167bc99495c748
+tensorrt-cu12-libs==11.5.0.63 --hash=sha256:58eff23337662b3e9a7d7c38fd000d6b1eafc35eef42f5ae4086b25e9f9195c5
