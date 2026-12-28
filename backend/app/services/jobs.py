@@ -247,7 +247,7 @@ def retry(session: Session, dispatcher: Dispatcher, job_id: UUID) -> schemas.Job
     if job.heartbeat_at and utcnow() - aware(job.heartbeat_at) < STOPPING:
         raise Conflict("the job is still being stopped, try again in a moment")
     job.status, job.log, job.note, job.heartbeat_at = "queued", "", None, None
-    job.position = 0
+    job.position, job.interrupted = 0, 0
     for name, value in repo.NOT_STARTED.items():
         setattr(job, name, value)
     try:

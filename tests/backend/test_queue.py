@@ -107,6 +107,32 @@ def test_the_queue_waits_for_a_media_folder_that_is_away(client, fake, gone):
     assert shown(client, one)["status"] == "done"
 
 
+def test_a_job_that_keeps_stopping_the_worker_fails_at_the_third_time(client, fake, queue):
+    context, _ = fake
+    one, two = queue_videos(client, "Show")
+
+    def die() -> None:
+        """The machine goes down during the job, and the worker's next start finds it."""
+        with context.sessions.begin() as session:
+            assert repo.claim_next(session, context.worker, context.card, utcnow())
+        recover.gpu(context, queue, utcnow() + timedelta(seconds=1))
+
+    for _ in range(2):
+        die()
+        assert shown(client, one)["status"] == "queued"
+    die()
+    failed = shown(client, one)
+    assert (failed["status"], failed["note"]) == (
+        "failed",
+        "the worker stopped 3 times during this video: see `./openupscale.sh logs worker`",
+    )
+    assert failed["finished_at"] is not None
+    assert shown(client, two)["status"] == "queued"
+    assert client.post(f"/api/jobs/{one['id']}/retry").status_code == 200
+    die()
+    assert shown(client, one)["status"] == "queued"
+
+
 def test_one_deleted_video_fails_alone(client, fake):
     context, _ = fake
     one, two = queue_videos(client, "Show")
