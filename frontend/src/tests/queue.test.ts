@@ -436,3 +436,10 @@ describe('the Queue page', () => {
     expect(screen.getByRole('button', { name: 'Resume the queue' })).toBeVisible();
   });
 });
+
+describe('the queue page', () => {
+  it('says that photos can run beside a video', () => {
+    render(QueuePage);
+    expect(screen.getByText(/one video at a time/)).toHaveTextContent('Photos can run beside it');
+  });
+});
