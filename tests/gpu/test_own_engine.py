@@ -7,6 +7,7 @@ from pathlib import Path
 
 import add_model
 import numpy as np
+import photo_models
 import pytest
 import torch
 import upscale_frames as runner
@@ -43,6 +44,19 @@ def test_an_added_model_makes_the_pictures_of_the_same_built_in_one(tmp_path, st
         made[name] = pictures(job.target)
     assert report["engine"] == "span"
     assert min(psnr(a, b) for a, b in zip(*made.values(), strict=True)) > 50
+
+
+@pytest.mark.parametrize("media", ["photo", "both"])
+def test_an_added_model_enlarges_a_photo(tmp_path, store, tensors, media):
+    save_file(tensors, tmp_path / "mine.safetensors")
+    engine = add_model.add(tmp_path / "mine.safetensors", store, "Mine", *ABOUT, media)
+    rgb = np.random.default_rng(2).random((96, 120, 3), np.float32)
+    own, built_in = (
+        photo_models.photo_model(name, models)(rgb, 4, True)
+        for name, models in ((engine, tmp_path), ("span", OPTIONS.models))
+    )
+    assert own.shape == (384, 480, 3)
+    np.testing.assert_allclose(own, built_in, atol=1e-4)
 
 
 def test_what_is_no_working_model_is_refused(tmp_path, store, tensors):
