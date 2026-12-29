@@ -86,10 +86,12 @@ def key_of(session: Session, public_id: UUID) -> tuple[int, str, str] | None:
     return tuple(row) if row else None
 
 
-def any_rendering(session: Session) -> bool:
+def any_rendering(session: Session, media: str | None = None) -> bool:
     """Being rendered or waiting for it. Index: ix_rounds_status_id."""
-    query = select(Round.id).where(Round.status == "rendering").limit(1)
-    return session.scalar(query) is not None
+    query = select(Round.id).where(Round.status == "rendering")
+    if media:
+        query = query.where(Round.media == media)
+    return session.scalar(query.limit(1)) is not None
 
 
 def unscored_videos(session: Session, start_s: float, end_s: float) -> list[tuple[str, str]]:
@@ -109,12 +111,12 @@ def unscored_videos(session: Session, start_s: float, end_s: float) -> list[tupl
 
 
 def _waiting() -> Select:
-    """Index: ix_rounds_status_id, uq_clips_round_id_position, uq_outputs_clip_id_label."""
+    """Of videos; photos have their own lane (repositories/photos.py). Index: ix_rounds_status_id, uq_clips_round_id_position, uq_outputs_clip_id_label."""
     return (
         select(Output.public_id)
         .join(Clip, Output.clip_id == Clip.id)
         .join(Round, Clip.round_id == Round.id)
-        .where(Round.status == "rendering", Output.status == "queued")
+        .where(Round.status == "rendering", Round.media == "video", Output.status == "queued")
     )
 
 
@@ -179,10 +181,12 @@ def clip_for_original(session: Session, public_id: UUID) -> tuple | None:
 
 
 def waiting_originals(session: Session) -> list[UUID]:
-    """Rounds to judge with an original still to be made. Index: ix_clips_original_queued."""
+    """Rounds of videos to judge with an original still to be made. Index: ix_clips_original_queued."""
     waiting = select(Clip.round_id).where(Clip.original_status == "queued").distinct()
     keys = list(session.scalars(waiting))
-    query = select(Round.public_id).where(Round.id.in_(keys), Round.status.in_(JUDGED))
+    query = select(Round.public_id).where(
+        Round.id.in_(keys), Round.status.in_(JUDGED), Round.media == "video"
+    )
     return list(session.scalars(query.order_by(Round.id.desc())))
 
 
@@ -197,11 +201,11 @@ def set_original(session: Session, clip_id: int, status: str) -> None:
 
 
 def claim_output(session: Session, public_id: UUID, worker: str, now: datetime) -> bool:
-    """Compare-and-set, so a task delivered twice renders once. Index: uq_outputs_public_id."""
+    """Of a video. Compare-and-set, so a task delivered twice renders once. Index: uq_outputs_public_id."""
     rendering = (
         select(Clip.id)
         .join(Round, Clip.round_id == Round.id)
-        .where(Clip.id == Output.clip_id, Round.status == "rendering")
+        .where(Clip.id == Output.clip_id, Round.status == "rendering", Round.media == "video")
     )
     result = session.execute(
         update(Output)
@@ -264,7 +268,7 @@ def set_error(session: Session, round_key: int, error: str) -> None:
 
 
 def requeue_stale(session: Session, gone: Gone) -> list[UUID]:
-    """Queue again the outputs that nobody works on any more. Index: ix_rounds_status_id, then
+    """Queue again the outputs that nobody works on any more, and which of them are of videos. Index: ix_rounds_status_id, then
     uq_clips_round_id_position and uq_outputs_clip_id_label."""
     clips = (
         select(Clip.id).join(Round, Clip.round_id == Round.id).where(Round.status == "rendering")
@@ -273,10 +277,13 @@ def requeue_stale(session: Session, gone: Gone) -> list[UUID]:
         update(Output)
         .where(Output.clip_id.in_(clips), Output.status == "running", gone.matches(Output))
         .values(status="queued", heartbeat_at=None)
-        .returning(Output.public_id)
+        .returning(Output.public_id, Output.clip_id)
         .execution_options(synchronize_session=False)
     )
-    return list(session.scalars(query))
+    found = {output_id: clip for output_id, clip in session.execute(query)}
+    videos = select(Clip.id).where(Clip.id.in_(set(found.values())), Clip.media == "video")
+    keys = set(session.scalars(videos)) if found else set()
+    return [output_id for output_id, clip in found.items() if clip in keys]
 
 
 def results_query() -> Select:

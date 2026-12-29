@@ -14,13 +14,25 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from app.models import Job, MediaFile, OutputGrade, Preset, Preview, Profile, Round, TaskRun, utcnow
+from app.models import (
+    Job,
+    MediaFile,
+    Output,
+    OutputGrade,
+    Preset,
+    Preview,
+    Profile,
+    Round,
+    TaskRun,
+    utcnow,
+)
 from app.repositories import (
     batches,
     grades,
     jobs,
     library,
     model_files,
+    photos,
     presets,
     previews,
     rounds,
@@ -28,6 +40,7 @@ from app.repositories import (
     state,
 )
 from app.repositories.lease import Gone
+from app.schemas_photo_values import Area
 from sqlalchemy import Engine, create_engine, event, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -59,6 +72,12 @@ SELECT gen_random_uuid(), n % 5000 + 1, 'tv', n || '.mkv', 'span', 480, 'auto',
        CASE WHEN n % 2000 = 0 THEN 'queued' WHEN n % 2000 = 1 THEN 'running' ELSE 'done' END,
        'tv/' || n || '.mkv', ''
 FROM generate_series(1, 50000) n;
+INSERT INTO jobs (public_id, media, root, path, engine, scale, photo_settings, status, target, log, pixels,
+                  worker, started_at, finished_at, output_bytes)
+SELECT gen_random_uuid(), 'photo', 'home', n || '.jpg', 'x4plus', 2, '{"clean": null}',
+       CASE WHEN n % 1000 = 0 THEN 'queued' ELSE 'done' END, 'home/' || n || '.2x.jpg', '', 12000000,
+       'gpu0', now(), now(), 1
+FROM generate_series(1, 20000) n;
 INSERT INTO media_files (public_id, root, path, size_bytes, mtime_ns, height, upscaled, show, title,
                          season, episode, search, sort)
 SELECT gen_random_uuid(), CASE WHEN n % 10 = 0 THEN 'movies' ELSE 'tv' END, 'Show ' || n % 200 || '/' || n || '.mkv',
@@ -142,13 +161,14 @@ def calls(session: Session) -> dict[Callable, tuple]:
         jobs.page: (job.public_id, 25),
         jobs.claim_next: ("gpu0", 0, now, ["x4plus"]),
         jobs.waiting: (),
+        jobs.any_waiting: ("photo",),
         jobs.waiting_by_recipe: (),
-        jobs.waiting_roots: (),
+        jobs.waiting_media: (),
         jobs.recent_times: (200,),
         jobs.first_position: (),
-        jobs.running: (),
+        jobs.running_videos: (),
         jobs.states: ([job.public_id, *(uuid4() for _ in range(99))],),
-        jobs.any_live_with: ("span",),
+        jobs.medium_with: ("scunet", "noise"),
         jobs.renew: (stranger, "gpu0", now),
         jobs.requeue_stale: (gone,),
         batches.get: (stranger,),
@@ -203,10 +223,22 @@ def calls(session: Session) -> dict[Callable, tuple]:
         model_files.get: ("span",),
         model_files.claim_next: (now,),
         model_files.requeue_stale: (old,),
+        photos.claim_previews: ("gpu0", now, ["x4plus"], 1),
+        photos.claim_outputs: ("gpu0", now, ["x4plus"], 4),
+        photos.claim_jobs: ("gpu0", 0, now, ["x4plus"], 4),
+        photos.previews: ([preview.public_id],),
+        photos.outputs: ([output.public_id],),
+        photos.jobs: ([job.public_id],),
+        photos.renew: (Job, [stranger], "gpu0", now),
+        photos.give_back: (Output, [stranger], "gpu0"),
+        photos.waiting_original: (),
+        photos.unscored: (Area(x=0, y=0, w=9, h=9),),
+        photos.recent: (200,),
+        photos.waiting_by_recipe: (),
         previews.get: (preview.public_id,),
         previews.waiting_ids: (["x4plus"],),
         previews.waiting_for: (["x4plus"],),
-        previews.any_live_with: ("span",),
+        previews.any_live_with: ("scunet", "noise"),
         previews.claim: (stranger, "gpu0", now),
         previews.renew: (-1, "gpu0", now),
         previews.set_frame_rate: (-1, 25.0),
@@ -248,6 +280,7 @@ def every_query() -> set[Callable]:
         jobs,
         library,
         model_files,
+        photos,
         presets,
         previews,
         rounds,

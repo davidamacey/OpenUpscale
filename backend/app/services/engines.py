@@ -16,7 +16,7 @@ from app.models import ModelFile
 from app.repositories import model_files
 from app.repositories import state as worker_state
 from app.schemas_photo_values import Media as Medium
-from app.schemas_photo_values import PhotoKind
+from app.schemas_photo_values import PhotoClean, PhotoKind
 from app.services import own_models, weights
 from app.services.errors import Invalid
 
@@ -28,6 +28,8 @@ WORST_FIRST: tuple[schemas.ModelState, ...] = (
 )  # fmt: skip
 
 
+# The model that does each clean-up of a photo, as in runner/photo_jobs.py.
+CLEANERS: dict[PhotoClean, str] = {"jpeg": "dejpg", "noise": "scunet"}
 # Workers that were seen this long before the last one are gone.
 TOGETHER = timedelta(seconds=60)
 

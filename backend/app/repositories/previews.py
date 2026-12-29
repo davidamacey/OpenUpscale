@@ -6,7 +6,7 @@ from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, delete, select, update
+from sqlalchemy import ColumnElement, and_, delete, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Preview, PreviewOutput
@@ -28,10 +28,12 @@ def get(session: Session, public_id: UUID, *, lock: bool = False) -> Preview | N
     return session.scalar(query.execution_options(populate_existing=True))
 
 
-def waiting_ids(session: Session, without: Collection[str] = ()) -> list[UUID]:
+def waiting_ids(
+    session: Session, without: Collection[str] = (), media: str = "video"
+) -> list[UUID]:
     """In the order they were asked for, but none that has to run one of these models. Index:
     ix_previews_status_id, then uq_preview_outputs_preview_id_position."""
-    query = select(Preview.public_id).where(Preview.status == "queued")
+    query = select(Preview.public_id).where(Preview.status == "queued", Preview.media == media)
     if without:
         query = query.where(~Preview.outputs.any(_to_run(without)))
     return list(session.scalars(query.order_by(Preview.id)))
@@ -42,22 +44,25 @@ def _to_run(engines: Collection[str]) -> ColumnElement[bool]:
 
 
 def waiting_for(session: Session, engines: Collection[str]) -> list[str]:
-    """Which of these models previews wait for. Index: as waiting_ids."""
+    """Which of these models previews of videos wait for. Index: as waiting_ids."""
     query = (
         select(PreviewOutput.engine)
         .join(Preview, PreviewOutput.preview_id == Preview.id)
-        .where(Preview.status == "queued", _to_run(engines))
+        .where(Preview.status == "queued", Preview.media == "video", _to_run(engines))
     )
     return list(session.scalars(query.distinct()))
 
 
-def any_live_with(session: Session, engine: str) -> bool:
-    """A preview with this model waits or is made. Index: ix_previews_status_id, then
+def any_live_with(session: Session, engine: str, clean: str | None = None) -> bool:
+    """A preview with this model waits or is made; clean: the clean-up of photos that it does. Index: ix_previews_status_id, then
     uq_preview_outputs_preview_id_position."""
+    uses = PreviewOutput.engine == engine
+    if clean:
+        uses = or_(uses, PreviewOutput.photo_settings["clean"].as_string() == clean)
     query = (
         select(PreviewOutput.id)
         .join(Preview, PreviewOutput.preview_id == Preview.id)
-        .where(Preview.status.in_(LIVE), PreviewOutput.engine == engine)
+        .where(Preview.status.in_(LIVE), uses)
     )
     return session.scalar(query.limit(1)) is not None
 

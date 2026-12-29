@@ -233,13 +233,13 @@ def _waits_for(session: Session, preview: Preview) -> str | None:
     """What the cards are doing meanwhile. Of a round only that there is one."""
     if preview.status != "queued" or cards.any_idle(session):
         return None
-    if running := jobs_repo.running(session):
+    if running := jobs_repo.running_videos(session):
         known = [found.left_s for job in running if (found := jobs.progress(job))]
         # The first card that is free takes it.
         left = None if None in known else min(known, default=None)
         about = f", in about {max(1, round(left / 60))} min" if left is not None else ""
         return f"It starts after the video that is being upscaled{about}."
-    if rounds.any_rendering(session):
+    if rounds.any_rendering(session, "video"):
         return "It starts after the blind round that is being rendered."
     held = cards.hold(session)
     return f"Nothing starts yet: {held}." if held else None

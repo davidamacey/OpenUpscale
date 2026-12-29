@@ -164,7 +164,7 @@ def _claim(context: Context) -> UUID | None:
     def ready(session: Session) -> bool:
         return (
             not queue.goes_first(session, without)
-            and queue.blocked(session, context.settings) is None
+            and queue.blocked(session, context.settings, "video") is None
         )
 
     if not stored(context, ready):

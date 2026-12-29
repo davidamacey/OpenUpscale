@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 from app import schemas_photo_values as values
 from app.models import Clip, Job, Output, Round
+from app.services import engines
 from conftest import ROOT
 
 sys.path.extend([str(ROOT), str(ROOT / "runner")])
@@ -56,7 +57,8 @@ def photo_round(context) -> str:
 def test_the_choices_are_those_of_the_program_that_makes_the_photos():
     assert get_args(values.PhotoFormat) == formats.OUTPUT_FORMATS
     assert get_args(values.PhotoScale) == photo_jobs.SCALES
-    assert set(get_args(values.PhotoClean)) == set(photo_jobs.CLEANERS)
+    assert photo_jobs.CLEANERS == engines.CLEANERS
+    assert set(get_args(values.PhotoClean)) == set(engines.CLEANERS)
 
 
 def test_the_list_of_jobs_holds_both_media_and_can_show_one(client, both):

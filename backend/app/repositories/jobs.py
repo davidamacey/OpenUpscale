@@ -6,7 +6,7 @@ from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, func, or_, select, tuple_, update
+from sqlalchemy import Select, case, func, or_, select, tuple_, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Job, utcnow
@@ -16,10 +16,11 @@ from app.repositories.text import has, words
 LIVE = ("queued", "running")
 # A job that takes its worker or the machine down would otherwise start again for ever. A planned restart counts too.
 MAX_INTERRUPTIONS = 3
-STOPPED = (
-    f"the worker stopped {MAX_INTERRUPTIONS} times during this video: "
+STOPPED = {
+    medium: f"the worker stopped {MAX_INTERRUPTIONS} times during this {medium}: "
     "see `./openupscale.sh logs worker`"
-)
+    for medium in ("video", "photo")
+}
 VIEWS = {"now": ("running",), "finished": ("done", "failed", "cancelled")}
 NOT_STARTED = {
     name: None
@@ -100,31 +101,45 @@ def waiting(session: Session) -> int:
     return session.scalar(select(func.count()).select_from(Job).where(Job.status == "queued"))
 
 
+def any_waiting(session: Session, media: str) -> bool:
+    """Index: ix_jobs_waiting_video or ix_jobs_waiting_photo."""
+    query = select(Job.id).where(Job.status == "queued", Job.media == media).limit(1)
+    return session.scalar(query) is not None
+
+
 def states(session: Session, public_ids: list[UUID]) -> dict[UUID, tuple]:
     """(status, heartbeat) of those that exist. Index: uq_jobs_public_id."""
     query = select(Job.public_id, Job.status, Job.heartbeat_at).where(Job.public_id.in_(public_ids))
     return {row[0]: tuple(row[1:]) for row in session.execute(query)}
 
 
-def running(session: Session) -> list[Job]:
+def running_videos(session: Session) -> list[Job]:
     """At most one for each card. Index: ix_jobs_status_id."""
-    return list(session.scalars(select(Job).where(Job.status == "running").order_by(Job.id)))
+    query = select(Job).where(Job.status == "running", Job.media == "video").order_by(Job.id)
+    return list(session.scalars(query))
 
 
-def any_live_with(session: Session, engine: str) -> bool:
-    """A job with this model waits or runs. Index: ix_jobs_status_id."""
-    query = select(Job.id).where(Job.status.in_(LIVE), Job.engine == engine).limit(1)
-    return session.scalar(query) is not None
+def medium_with(session: Session, engine: str, clean: str | None) -> str | None:
+    """What waits or runs with this model, a video or a photo; clean: the clean-up that it does. Index:
+    ix_jobs_status_id."""
+    uses = Job.engine == engine
+    if clean:
+        uses = or_(uses, Job.photo_settings["clean"].as_string() == clean)
+    query = select(Job.media).where(Job.status.in_(LIVE), uses)
+    return session.scalar(query.limit(1))
 
 
-def waiting_roots(session: Session) -> list[str]:
-    """The media folders that waiting jobs read from. Index: ix_jobs_status_id."""
-    return list(session.scalars(select(Job.root).where(Job.status == "queued").distinct()))
+def waiting_media(session: Session) -> list:
+    """(medium, media folder) of the waiting jobs. Index: ix_jobs_status_id."""
+    query = select(Job.media, Job.root).where(Job.status == "queued").distinct()
+    return list(session.execute(query))
 
 
 def waiting_by_recipe(session: Session) -> list:
-    """(model, height, number of jobs waiting). Index: ix_jobs_status_id."""
-    query = select(Job.engine, Job.height, func.count()).where(Job.status == "queued")
+    """(model, height, number of videos waiting). Index: ix_jobs_status_id."""
+    query = select(Job.engine, Job.height, func.count()).where(
+        Job.status == "queued", Job.media == "video"
+    )
     return list(session.execute(query.group_by(Job.engine, Job.height)))
 
 
@@ -213,7 +228,9 @@ def requeue_stale(session: Session, gone: Gone) -> None:
     # First: what stays running is then queued again.
     session.execute(
         lost.where(Job.interrupted >= MAX_INTERRUPTIONS - 1).values(
-            status="failed", note=STOPPED, finished_at=utcnow()
+            status="failed",
+            note=case(STOPPED, value=Job.media),
+            finished_at=utcnow(),
         )
     )
     session.execute(lost.values(status="queued", **NOT_STARTED))

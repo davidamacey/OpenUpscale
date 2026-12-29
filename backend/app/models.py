@@ -337,6 +337,8 @@ class Preview(Public, Timed, Shared, OfMedium, WithArea, Base):
     # Of the whole video, for the estimates.
     duration_s: Mapped[float | None]
     motion: Mapped[str | None] = mapped_column(String(16))
+    # Of the whole photo, for the estimates; NULL for a video.
+    pixels: Mapped[int | None] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(String(16))
     # Of the copies for the browser; 0 until the excerpt is cut, and for a photo.
     frame_rate: Mapped[float]
