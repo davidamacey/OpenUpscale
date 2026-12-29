@@ -115,7 +115,9 @@ def test_no_seams_and_no_drift_with_a_real_model(name, picture):
 
 def test_a_tile_that_does_not_fit_is_said_and_the_next_one_works():
     model = photo_models.photo_model("x4plus", MODELS)
-    photo_models.hold_to(1)
+    # A gigabyte more than the process holds already: what tests before this one left is not the same in every run.
+    torch.cuda.empty_cache()
+    photo_models.hold_to(torch.cuda.memory_reserved() / 2**30 + 1)
     with pytest.raises(tiles.NoRoom):
         model(np.zeros((1024, 1024, 3), np.float32), 2, False)
     grey = np.full((128, 128, 3), 0.5, np.float32)
