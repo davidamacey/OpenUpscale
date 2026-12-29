@@ -115,7 +115,9 @@ note_odd_shape() { # note_odd_shape <file> <width>
 }
 
 check_model() { # check_model <name>
-    [[ $1 =~ ^($engines)$ ]] || has_own_model "$1" || die "unknown model: $1"
+    [[ $1 =~ ^($engines)$ ]] && return
+    has_own_model "$1" || die "unknown model: $1"
+    own_model_is_for video "$1" || die "$1 is for photos only"
 }
 
 # resolve_motion <file>  ->  "<mode> <parity>", detecting whatever was left on auto
@@ -419,7 +421,7 @@ main() {
     while (($#)); do
         case $1 in
             -o | --height | --gpu | --model | --models | --motion | --parity | --seconds | --quality | --start | \
-                --aspect | --codec | --bits | --container | --audio | --clean | --name | --licence | --source)
+                --aspect | --codec | --bits | --container | --audio | --clean | --name | --licence | --source | --media)
                 (($# >= 2)) || die "$1 needs a value"
                 case $1 in
                     -o) out_dir=$2 ;;
@@ -441,6 +443,7 @@ main() {
                     --name) own_name=$2 ;;
                     --licence) own_licence=$2 ;;
                     --source) own_source=$2 ;;
+                    --media) own_media=$2 ;;
                 esac
                 shift 2
                 ;;

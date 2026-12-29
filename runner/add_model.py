@@ -29,6 +29,8 @@ WIDTH, HEIGHT = 720, 576
 MAX_CARD_GB = 4.5
 # The enlarged picture shrunk again, against the test picture; both from 0 to 1.
 MAX_DIFFERENCE = 0.1
+# What a model can be added for, and what is then kept in its record.
+MEDIA = {"video": ["video"], "photo": ["photo"], "both": ["video", "photo"]}
 # Pictures a second on the test, and what the app calls that.
 COSTS = ((25, "light"), (8, "medium"), (0.5, "heavy"), (0, "extreme"))
 
@@ -68,10 +70,11 @@ def cost_of(fps: float) -> str:
     return next(cost for least, cost in COSTS if fps >= least)
 
 
-def try_out(weights: Path) -> dict:
-    """Load the model as a run does, and enlarge a picture with it."""
+def try_out(weights: Path, media: str) -> dict:
+    """Load the model as a run does, and enlarge a picture with it: a whole one of a video, or one tile of a photo."""
     import torch
     from engines import Own
+    from photo_models import OWN_TILE, own_margin
 
     if not torch.cuda.is_available():
         raise Refused("trying the model needs an NVIDIA card")
@@ -80,8 +83,13 @@ def try_out(weights: Path) -> dict:
     torch.cuda.reset_peak_memory_stats()
     try:
         engine = Own(weights)
+        height, width = HEIGHT, WIDTH
+        if media != "video":
+            own_margin(engine.model)
+        if media == "photo":
+            height = width = OWN_TILE
         down, across = torch.meshgrid(
-            torch.linspace(0, 1, HEIGHT), torch.linspace(0, 1, WIDTH), indexing="ij"
+            torch.linspace(0, 1, height), torch.linspace(0, 1, width), indexing="ij"
         )
         waves = 0.5 + 0.3 * torch.sin(40 * across) * torch.cos(30 * down)
         picture = torch.stack((down, across, waves))[None].cuda()
@@ -93,26 +101,26 @@ def try_out(weights: Path) -> dict:
         torch.cuda.synchronize()
         fps = 3 / (time.perf_counter() - began)
     except torch.cuda.OutOfMemoryError:
-        raise Refused(f"it does not fit the card's memory at {WIDTH}x{HEIGHT}") from None
+        raise Refused(f"it does not fit the card's memory at {width}x{height}") from None
     except Exception as error:
         # Whatever a stranger's file sets off in the libraries, it is refused.
         raise Refused(f"it could not be loaded and run: {error}") from error
     scale = engine.scale
-    if made.shape != (1, 3, HEIGHT * scale, WIDTH * scale) or not made.isfinite().all():
+    if made.shape != (1, 3, height * scale, width * scale) or not made.isfinite().all():
         raise Refused("it did not make a proper picture")
-    small = torch.nn.functional.interpolate(made.float(), size=(HEIGHT, WIDTH), mode="area")
+    small = torch.nn.functional.interpolate(made.float(), size=(height, width), mode="area")
     if (small - picture).abs().mean().item() > MAX_DIFFERENCE:
         raise Refused("its picture does not look like the one it was given")
     used_gb = torch.cuda.max_memory_reserved() / (1 << 30)
     if used_gb > MAX_CARD_GB:
         raise Refused(
-            f"it takes {used_gb:.1f} GB of graphics memory at {WIDTH}x{HEIGHT}: "
+            f"it takes {used_gb:.1f} GB of graphics memory at {width}x{height}: "
             f"{MAX_CARD_GB} is the most"
         )
     return {"architecture": engine.architecture, "scale": scale, "fps": round(fps, 2), "cost": cost_of(fps)}  # fmt: skip
 
 
-def add(source: Path, store: Path, name: str, licence: str, page: str) -> str:
+def add(source: Path, store: Path, name: str, licence: str, page: str, media: str = "video") -> str:
     """The id of the model, which is in the store then. A refused one leaves nothing there."""
     check_words(name, licence, page)
     engine = own_id(name)
@@ -124,8 +132,8 @@ def add(source: Path, store: Path, name: str, licence: str, page: str) -> str:
         kept = Path(folder) / "model.safetensors"
         with kept.open("wb") as target:
             sha256, size = copy(source, target)
-        found = try_out(kept)
-        row = {"name": name, "licence": licence, "source": page, "sha256": sha256, "size_bytes": size}  # fmt: skip
+        found = try_out(kept, media)
+        row = {"name": name, "licence": licence, "source": page, "sha256": sha256, "size_bytes": size, "media": MEDIA[media]}  # fmt: skip
         written = Path(folder) / "about.json"
         written.write_text(json.dumps(row | found, indent=1) + "\n")
         try:
@@ -149,16 +157,17 @@ def main() -> int:
     parser.add_argument("--store", type=Path, required=True)
     for name in MAX_TEXT:
         parser.add_argument(f"--{name}", required=True)
+    parser.add_argument("--media", choices=MEDIA, default="video")
     args = parser.parse_args()
     try:
-        engine = add(args.input, args.store, args.name, args.licence, args.source)
+        engine = add(args.input, args.store, args.name, args.licence, args.source, args.media)
     except (Refused, OSError) as error:
         sys.stderr.write(f"error: the model was not added: {error}\n")
         return 1
     about = json.loads((args.store / f"{engine}.json").read_text())
     sys.stdout.write(
         f"added {engine}: {about['architecture']}, {about['scale']}x, "
-        f"{about['fps']} pictures a second at {WIDTH}x{HEIGHT}\n"
+        f"{about['fps']} pictures of the test a second, for {' and '.join(about['media'])}\n"
     )
     return 0
 

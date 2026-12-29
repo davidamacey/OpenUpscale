@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -30,6 +31,8 @@ class OwnModel(BaseModel):
     scale: int = Field(ge=1, le=16)
     cost: schemas.Cost
     size_bytes: int = Field(gt=0)
+    # Those from before 0.3.0 do not say it.
+    media: tuple[Literal["video", "photo"], ...] = ("video",)
 
 
 def _read(about: Path) -> OwnModel | None:

@@ -118,10 +118,10 @@ EOF
             ;;
         add-model)
             cat << 'EOF'
-./openupscale.sh add-model <file.safetensors> --name NAME --licence TEXT --source URL [--gpu N]
+./openupscale.sh add-model <file.safetensors> --name NAME --licence TEXT --source URL [--media M] [--gpu N]
 
 Adds an upscaling model that Spandrel can read, for example one from openmodeldb.info. It is tried on a test picture
-first and kept only if that works. Then use it as --model own-name, in compare, and in the web app, where it appears
+first and kept only if that works. --media says what for: video (default), photo or both. Then use it as --model own-name, in compare, and in the web app, where it appears
 by itself. Only .safetensors, up to 1 GB: other formats can run code when opened. To remove one, delete its two files
 from own/ in the model store.
 

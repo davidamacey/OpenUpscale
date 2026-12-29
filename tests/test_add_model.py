@@ -35,7 +35,7 @@ def store(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def works(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(add_model, "try_out", lambda _file: dict(FOUND))
+    monkeypatch.setattr(add_model, "try_out", lambda _file, _media: dict(FOUND))
 
 
 def cli(tmp_path: Path, *args: object) -> subprocess.CompletedProcess[str]:
@@ -56,7 +56,7 @@ def test_a_model_that_works_is_kept_with_what_is_known_of_it(model, store, works
 
 
 def test_a_model_that_fails_leaves_nothing(model, store, monkeypatch):
-    def fail(_file: Path) -> dict:
+    def fail(_file: Path, _media: str) -> dict:
         raise add_model.Refused("it did not make a proper picture")
 
     monkeypatch.setattr(add_model, "try_out", fail)
@@ -127,3 +127,22 @@ def test_the_command_line_refuses_before_it_starts_a_container(tmp_path, model, 
                "--source", ABOUT[1])  # fmt: skip
     assert done.returncode == 1
     assert said in done.stderr
+
+
+def test_a_model_is_for_videos_unless_the_owner_says_otherwise(model, store, works):
+    for name, given, kept in (("One", (), ["video"]), ("Two", ("photo",), ["photo"]),
+                              ("Three", ("both",), ["video", "photo"])):  # fmt: skip
+        engine = add_model.add(model, store, name, *ABOUT, *given)
+        assert json.loads((store / f"{engine}.json").read_text())["media"] == kept
+
+
+def test_the_command_line_takes_no_unknown_medium(tmp_path, model):
+    about = ("--name", "Mine", "--licence", "MIT", "--source", ABOUT[1])
+    done = cli(tmp_path, "add-model", model, *about, "--media", "sound")
+    assert (done.returncode, "video, photo or both" in done.stderr) == (1, True)
+
+
+def test_a_model_for_photos_only_is_refused_for_a_video(tmp_path, model, store, works):
+    add_model.add(model, store, "Mine", *ABOUT, "photo")
+    done = cli(tmp_path, "upscale", tmp_path / "none.mkv", "--model", "own-mine")
+    assert "own-mine is for photos only" in done.stderr
