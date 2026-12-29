@@ -1,5 +1,6 @@
 *
 !backend/requirements.txt
+!backend/photo-requirements.txt
 !backend/alembic.ini
 !backend/app
 !backend/migrations
