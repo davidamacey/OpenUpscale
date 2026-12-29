@@ -3,7 +3,7 @@ pytest==9.2.0
 ruff==0.17.8
 av==19.1.0
 numpy==2.5.5
-opencv-python-headless==4.13.0.92
+opencv-python-headless==5.1.0.95
 # photos/ and its tests; the images pin the same versions. ExifTool is a system package
 # (libimage-exiftool-perl). This pillow-heif wheel carries x265, which no published image may.
 pyvips==3.2.0
