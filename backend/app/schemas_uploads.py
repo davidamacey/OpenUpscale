@@ -87,3 +87,11 @@ class UploadFile(BaseModel):
     status: UploadStatus
     note: str | None = Field(description="why it was refused")
     url: str = Field(description="where the rest of it is sent")
+
+
+class BatchFiles(BaseModel):
+    """What can be downloaded of a batch."""
+
+    files: int
+    bytes: int
+    missing: int = Field(description="finished, but no longer in the output folder")

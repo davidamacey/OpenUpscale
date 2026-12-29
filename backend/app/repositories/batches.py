@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import Row, func, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Batch, Job
@@ -52,6 +53,14 @@ def media(session: Session, keys: list[int]) -> dict[int, str]:
     of_one = select(Job.media).where(Job.batch_id == Batch.id).limit(1).scalar_subquery()
     query = select(Batch.id, of_one).where(Batch.id.in_(keys))
     return {key: found for key, found in session.execute(query)}
+
+
+def results(session: Session, key: int) -> Sequence[Row]:
+    """(media, root, path, target) of its finished jobs. Index: ix_jobs_batch_id_status."""
+    query = select(Job.media, Job.root, Job.path, Job.target)
+    return session.execute(
+        query.where(Job.batch_id == key, Job.status == "done").order_by(Job.id)
+    ).all()
 
 
 def cancel(session: Session, key: int, now: datetime) -> None:
