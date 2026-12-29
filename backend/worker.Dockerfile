@@ -19,7 +19,7 @@ RUN --mount=type=bind,from=pip,target=/pip python /pip/pip.whl/pip install --no-
     && python -c "import cv2, PIL.Image, timm, torchmetrics, torchvision"
 ENV PYTHONUNBUFFERED=1 HOME=/tmp OPENUPSCALE_RUNNER=local OPENUPSCALE_GPU=0
 COPY LICENSE NOTICE /usr/share/doc/openupscale/
-COPY openupscale.sh /app/openupscale.sh
+COPY VERSION openupscale.sh /app/
 COPY scripts /app/scripts
 COPY runner /app/runner
 COPY grader /app/grader

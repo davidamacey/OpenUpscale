@@ -128,6 +128,25 @@ def test_every_image_that_runs_python_on_files_has_the_photo_package(name: str) 
         assert '--build-context "photos=$ROOT/photos"' in (ROOT / builder).read_text()
 
 
+def test_the_photo_program_knows_the_version_it_writes_into_a_photo() -> None:
+    """In the runner of the worker: openupscale.sh and the web app both read /app/VERSION."""
+    assert "VERSION" in copied(ROOT / "backend/worker.Dockerfile")
+
+
+@pytest.mark.parametrize(
+    ("service", "dockerfile"),
+    [("api", "backend/Dockerfile"), ("worker", "backend/worker.Dockerfile")],
+)
+def test_in_development_the_code_of_a_service_is_that_of_the_repository(
+    service: str, dockerfile: str
+) -> None:
+    folders = {source for source in copied(ROOT / dockerfile) if (ROOT / source).is_dir()}
+    override = yaml.safe_load((ROOT / "docker-compose.override.yml").read_text())["services"]
+    mounted = [volume.split(":")[0].removeprefix("./") for volume in override[service]["volumes"]]
+    assert "photos" in folders
+    assert [f for f in folders if not any(f == m or f.startswith(f"{m}/") for m in mounted)] == []
+
+
 def triggers(workflow: str) -> dict:
     # YAML 1.1 reads the key "on" as true.
     return yaml.safe_load((ROOT / ".github/workflows" / workflow).read_text())[True]
