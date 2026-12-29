@@ -9,7 +9,7 @@ import photo_rows as rows
 import pytest
 from app.models import Job, Preferences, Profile, utcnow
 from app.services import photo_files, photos
-from conftest import install, on_card
+from conftest import install, on_card, queue_videos
 from PIL import Image
 from sqlalchemy import event, func, select
 
@@ -127,6 +127,16 @@ def test_a_photo_is_queued_with_what_was_chosen(client, settings, context):
     assert (job["engine"], job["scale"], job["photo_settings"]) == ("webphoto", 4, chosen)
     assert (job["pixels"], job["preset"]) == (64 * 48, "Photo from the web")
     assert targets(context) == ["home/Trip/a.4x.webphoto.jpg"]
+
+
+def test_a_batch_says_whether_it_is_of_photos_or_videos_also_when_it_is_over(client, settings):
+    queue_videos(client)
+    rows.photo(settings)
+    batch = ask(client, "jobs")["batch"]
+    assert batch["media"] == "photo"
+    assert client.post(f"/api/batches/{batch['id']}/cancel").json()["media"] == "photo"
+    listed = client.get("/api/batches").json()["items"]
+    assert [found["media"] for found in listed][:2] == ["photo", "video"]
 
 
 def test_a_folder_is_queued_once_whatever_was_named(client, settings, context):

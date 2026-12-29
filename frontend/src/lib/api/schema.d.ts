@@ -1229,7 +1229,7 @@ export interface components {
         };
         /**
          * Batch
-         * @description How many of its jobs have each status.
+         * @description How many of its jobs have each status. All of them are of one medium.
          */
         Batch: {
             /** Cancelled */
@@ -1250,6 +1250,11 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "video" | "photo";
             /** Queued */
             queued: number;
             /** Running */

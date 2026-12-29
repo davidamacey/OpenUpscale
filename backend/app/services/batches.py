@@ -15,11 +15,13 @@ from app.services.wire import aware
 
 
 def to_wire(session: Session, rows: list[Batch]) -> list[schemas.Batch]:
-    counts = repo.counts(session, [row.id for row in rows])
+    keys = [row.id for row in rows]
+    counts, media = repo.counts(session, keys), repo.media(session, keys)
     return [
         schemas.Batch(
             id=row.public_id,
             label=row.label,
+            media=media[row.id],
             created_at=aware(row.created_at),
             **{name: counts[row.id].get(name, 0) for name in get_args(schemas.JobStatus)},
         )

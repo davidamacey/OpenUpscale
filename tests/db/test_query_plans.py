@@ -174,6 +174,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         batches.get: (stranger,),
         batches.page: (None, 26, True),
         batches.counts: ([1, 2, 3],),
+        batches.media: ([1, 2, 3],),
         batches.cancel: (1, now),
         state.preferences: (),
         rounds.get: (round_.public_id,),
