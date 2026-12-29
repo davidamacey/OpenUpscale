@@ -116,21 +116,24 @@ def _facts(path: Path, format_: str) -> Facts:
     if pages > 1:
         what = "an animation" if format_ == "webp" else "several pages or pictures"
         raise Refused(f"it has {what} in one file, not one picture")
-    if image.format not in ("uchar", "ushort"):
-        raise Refused(f"only pictures of 8 or 16 bits are taken, not {image.format} values")
     kind = _KINDS.get(image.interpretation)
+    # libvips gives Lab as numbers of its own (labq, labs), which are turned into sRGB.
+    if image.format not in ("uchar", "ushort") and kind != "lab":
+        raise Refused(f"only pictures of 8 or 16 bits are taken, not {image.format} values")
     if kind is None:
         raise Refused(f"its colour layout is not supported ({image.interpretation})")
+    if kind == "lab" and image.coding == "none" and image.bands > 3:
+        raise Refused("a Lab picture with transparency is not supported")
     orientation = image.get("orientation") if "orientation" in fields else 1
     turned = orientation in (5, 6, 7, 8)
     return Facts(
         format=format_,
         width=image.height if turned else image.width,
         height=image.width if turned else image.height,
-        depth=16 if image.format == "ushort" else 8,
+        depth=16 if image.format == "ushort" or kind == "lab" else 8,
         channels=1 if kind == "grey" else 3,
         kind=kind,
-        alpha=image.hasalpha(),
+        alpha=kind != "lab" and image.hasalpha(),
         orientation=orientation,
         colour=_colour_tags(path, format_, image, png),
         notes=_left_out(image.get("xmp-data") if "xmp-data" in fields else b""),

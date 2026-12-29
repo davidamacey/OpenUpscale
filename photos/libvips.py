@@ -21,9 +21,12 @@ def load(path: str, format_: str) -> pyvips.Image:
 
     The loader is called by name, so that the content picks it and no `[options]` at the end of a file
     name are obeyed, as Image.new_from_file would. fail_on="truncated" refuses a file that is cut off.
+    An uncompressed TIFF that is cut off gets past that level, and is filled with black: "error" for TIFF.
     """
     loader = "heifload" if format_ in ("avif", "heic") else f"{format_}load"
-    return getattr(pyvips.Image, loader)(path, fail_on="truncated")
+    return getattr(pyvips.Image, loader)(
+        path, fail_on="error" if format_ == "tiff" else "truncated"
+    )
 
 
 __all__ = ["load", "pyvips"]

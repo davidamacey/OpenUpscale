@@ -62,7 +62,7 @@ def exif_bytes(orientation: int) -> bytes:
 
 
 def oriented(path: Path, orientation: int, upright: np.ndarray | None = None) -> Path:
-    """A JPEG, PNG, TIFF, WebP or HEIC (by the name) that shows `upright` through its orientation."""
+    """A JPEG, PNG, TIFF, WebP, AVIF or HEIC (by the name) that shows `upright` through its orientation."""
     pixels = stored_for(arrow() if upright is None else upright, orientation)
     image = Image.fromarray(pixels)
     if path.suffix == ".heic":
@@ -73,6 +73,7 @@ def oriented(path: Path, orientation: int, upright: np.ndarray | None = None) ->
     options = {
         ".jpg": {"quality": 98, "subsampling": 0},
         ".webp": {"lossless": True},
+        ".avif": {"quality": 100, "subsampling": "4:4:4"},
     }.get(path.suffix, {})
     image.save(path, exif=exif_bytes(orientation), **options)
     return path
@@ -206,6 +207,16 @@ def heic_nclx(path: Path, primaries: int, transfer: int, value: tuple = (200, 60
         matrix_coefficients=6,
         full_range_flag=1,
     )
+    return path
+
+
+def avif_nclx(path: Path, primaries: int, transfer: int, value: tuple = (200, 60, 40)) -> Path:
+    """An AVIF whose `colr` box gives these numbers. Pillow writes the box; the numbers are set here."""
+    Image.new("RGB", (16, 16), value).save(path, quality=100, subsampling="4:4:4")
+    data = bytearray(path.read_bytes())
+    at = data.index(b"colrnclx") + 8
+    data[at : at + 4] = struct.pack(">HH", primaries, transfer)
+    path.write_bytes(bytes(data))
     return path
 
 
