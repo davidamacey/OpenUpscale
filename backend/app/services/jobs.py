@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from datetime import timedelta
-from itertools import batched, count
 from pathlib import PurePosixPath
 from uuid import UUID
 
@@ -18,9 +15,10 @@ from app.config import Settings
 from app.models import Batch, Job, utcnow
 from app.repositories import batches as batches_repo
 from app.repositories import jobs as repo
-from app.services import batches, cards, engines, media, options, presets, queue, selection
+from app.services import batches, cards, engines, media, options, placing, presets, queue, selection
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, NotFound
+from app.services.placing import Target
 from app.services.selection import Place
 from app.services.wire import aware
 
@@ -28,8 +26,6 @@ from app.services.wire import aware
 STOPPING = timedelta(minutes=2)
 # Before that the speed still includes the start of the model.
 SETTLED = timedelta(seconds=30)
-# What a file system holds in one name, in bytes.
-MAX_NAME_BYTES = 255
 
 
 @dataclass(frozen=True)
@@ -62,72 +58,19 @@ def recipe(session: Session, settings: Settings, preset_id: str, own: schemas.Ov
     )
 
 
-def _fits(target: str, container: str) -> bool:
-    """With room for the number of a second file of the same video."""
-    name = f"{PurePosixPath(target).name} (99).{container}"
-    return len(name.encode()) <= MAX_NAME_BYTES
-
-
-def _targets(settings: Settings, root: str, recipe: Recipe, found: list[str]) -> dict[str, str]:
-    """Source path to the output file it will become, relative to the output folder and without its
-    extension.
-
-    The engine and a chosen motion, shape or clean-up are in the name, so the result of another choice is never taken for
-    this one. Videos that differ only in extension keep it in the name, so they do not overwrite each other.
-    """
+def _targets(settings: Settings, root: str, recipe: Recipe, found: list[str]) -> dict[str, Target]:
+    """The engine and a chosen motion, shape or clean-up are in the name, so the result of another choice is never
+    taken for this one."""
     base = media.root_dir(settings, root)
-    shared: Counter[str] = Counter()
-    for folder in {PurePosixPath(path).parent for path in found}:
-        shared.update(
-            str(folder / PurePosixPath(sibling.name).stem)
-            for sibling in (base / folder).iterdir()
-            if media.VIDEO_RE.search(sibling.name)
-        )
-    result = {}
-    for path in found:
-        source = PurePosixPath(path)
-        stem = source.stem if shared[str(source.parent / source.stem)] < 2 else source.name
-        motion = "" if recipe.motion == "auto" else f".{recipe.motion}"
-        aspect = "" if recipe.aspect == "source" else f".{recipe.aspect.replace(':', 'x')}"
-        cleanup = f".{'-'.join(recipe.cleanup)}" if recipe.cleanup else ""
-        name = f"{stem}.{recipe.height}p.{recipe.engine}{motion}{aspect}{cleanup}"
-        result[path] = str(PurePosixPath(root, source.parent, name))
-    return result
-
-
-def _live(session: Session, targets: list[str]) -> dict[str, Job]:
-    found = {}
-    for some in batched(targets, selection.LOOKED_UP_AT_ONCE):
-        found |= repo.live_by_targets(session, list(some))
-    return found
-
-
-def _placed(
-    session: Session,
-    settings: Settings,
-    recipe: Recipe,
-    targets: dict[str, str],
-    keep_both: bool,
-) -> Iterator[tuple[str, str, Job | None]]:
-    """(source, output file, the job that is making it already). A video whose finished file is there is left
-    out, or with keep_both gets the first name that is free."""
-    container = recipe.output_settings["container"]
-    for number in count(1):
-        ending = f"{f' ({number})' if number > 1 else ''}.{container}"
-        live = _live(session, [f"{name}{ending}" for name in targets.values()])
-        again = {}
-        for path, name in targets.items():
-            target = f"{name}{ending}"
-            job = live.get(target)
-            if keep_both and job and job.output_settings != recipe.output_settings:
-                again[path] = name
-            elif job or not (settings.output_dir / target).exists():
-                yield path, target, job
-            elif keep_both:
-                again[path] = name
-        if not again:
-            return
-        targets = again
+    motion = "" if recipe.motion == "auto" else f".{recipe.motion}"
+    aspect = "" if recipe.aspect == "source" else f".{recipe.aspect.replace(':', 'x')}"
+    cleanup = f".{'-'.join(recipe.cleanup)}" if recipe.cleanup else ""
+    said = f"{recipe.height}p.{recipe.engine}{motion}{aspect}{cleanup}"
+    ending = f".{recipe.output_settings['container']}"
+    return {
+        path: Target(str(PurePosixPath(root, PurePosixPath(path).parent, f"{stem}.{said}")), ending)
+        for path, stem in placing.stems(base, found, media.VIDEO_RE).items()
+    }
 
 
 def _asked(
@@ -165,9 +108,12 @@ def _sorted_out(
     """(source, output file) of each job to make, and what else there is to say of the videos asked for."""
     found = selection.select(session, settings, place)
     named = _targets(settings, place.root, recipe, found.paths)
-    container = recipe.output_settings["container"]
-    targets = {path: name for path, name in named.items() if _fits(name, container)}
-    placed = list(_placed(session, settings, recipe, targets, place.keep_both))
+    targets = {path: target for path, target in named.items() if target.fits}
+
+    def same(job: Job) -> bool:
+        return job.output_settings == recipe.output_settings
+
+    placed = list(placing.placed(session, settings, targets, place.keep_both, same))
     new = [(path, target) for path, target, live in placed if live is None]
     return new, {
         "label": found.label,
@@ -200,11 +146,7 @@ def queue_videos(
             log="",
         )
         repo.add(session, job)
-    try:
-        session.commit()
-    except IntegrityError as error:
-        session.rollback()
-        raise Conflict("the same file was queued at the same moment, try again") from error
+    placing.commit(session)
     queue.wake(session, dispatcher)
     return schemas.QueuedBatch(
         batch=batches.to_wire(session, [batch])[0] if batch else None,

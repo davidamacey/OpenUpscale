@@ -12,8 +12,7 @@ from app.config import Settings
 from app.repositories import jobs, library
 from app.services import media
 from app.services.errors import Invalid, ServiceError
-
-LOOKED_UP_AT_ONCE = 500
+from app.services.placing import LOOKED_UP_AT_ONCE
 
 
 @dataclass(frozen=True)
