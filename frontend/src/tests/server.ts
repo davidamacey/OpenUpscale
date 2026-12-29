@@ -5,10 +5,14 @@ import type {
   Choice,
   Engine,
   Job,
+  MediaEntry,
   Options,
   Output,
   OutputSettings,
   Page,
+  PhotoInfo,
+  PhotoOptions,
+  PhotoPlan,
   Preferences,
   Preset,
   Queue,
@@ -117,6 +121,29 @@ export const OPTIONS: Options = {
   job_stages: choices('preparing', 'repairing', 'upscaling', 'writing'),
   job_statuses: choices('queued', 'running', 'done', 'failed', 'cancelled'),
 };
+const inOrder = <C>(list: C[], add: (choice: C, i: number) => object) =>
+  list.map((choice, i) => ({ ...choice, ...add(choice, i) }));
+export const PHOTO_OPTIONS = {
+  kinds: inOrder(choices('photo', 'old-photo', 'drawing'), (_, i) => ({
+    engine: ['webphoto', 'webphoto', 'lines'][i],
+  })),
+  scales: choices(2, 4),
+  formats: choices('same', 'jpeg', 'png'),
+  cleans: choices('jpeg', 'noise').map((choice) => ({ ...choice, default: false })),
+  extensions: ['.jpg', '.png'],
+  limits: {
+    source_pixels: 200_000_000,
+    source_bytes: 1_000_000_000,
+    result_pixels: 800_000_000,
+    jpeg_side: 65_500,
+  },
+} as PhotoOptions;
+export const PHOTO_ENGINES: Engine[] = [
+  engine('webphoto', { media: ['photo'], scale: 4 }),
+  engine('lines', { media: ['photo'], scale: 4, size_bytes: 30_000_000 }),
+  engine('dejpg', { media: ['photo'], scale: 1, step: 'clean' }),
+];
+
 export const WRITTEN: OutputSettings = {
   codec: 'hevc',
   quality: 'balanced',
@@ -160,6 +187,8 @@ export function resetServer(): void {
     'GET /system': () => SYSTEM,
     'GET /preferences': () => PREFERENCES,
     'GET /options': () => OPTIONS,
+    'GET /photos/options': () => PHOTO_OPTIONS,
+    'GET /photos/presets': () => [],
     'GET /engines': () => ENGINES,
     'GET /presets': () => PRESETS,
     'GET /profiles': () => [],
@@ -237,6 +266,71 @@ export const readyRound = (changed: Partial<Round> = {}): Round => ({
   ],
   ...changed,
 });
+
+export const photo = (name: string, changed: Partial<MediaEntry> = {}): MediaEntry => ({
+  name,
+  path: name,
+  is_dir: false,
+  size_bytes: 4e6,
+  thumb_url: null,
+  title: null,
+  subtitle: null,
+  summary: null,
+  poster: false,
+  ...changed,
+});
+export const PHOTO_INFO: PhotoInfo = {
+  width: 4000,
+  height: 3000,
+  size_bytes: 4e6,
+  format: 'JPEG',
+  bits: 8,
+  colour: 'Display P3',
+  alpha: false,
+  notes: [],
+};
+export const photoPlan = (changed: Partial<PhotoPlan> = {}): PhotoPlan => ({
+  label: 'pictures',
+  new: 1,
+  unread: 0,
+  time_s: { low: 60, high: 120 },
+  size_bytes: { low: 8e6, high: 16e6 },
+  already: 0,
+  finished: 0,
+  skipped: 0,
+  too_long: 0,
+  refused: 0,
+  refusals: [],
+  ...changed,
+});
+
+/** A round of one area of a photo, ready to be judged. */
+export function readyPhotoRound(changed: Partial<Round> = {}): Round {
+  const round = readyRound({
+    media: 'photo',
+    source_kind: 'drawing',
+    height: null,
+    motion: null,
+    scale: 2,
+    ...changed,
+  });
+  round.clips = round.clips.map((clip) => ({
+    ...clip,
+    source: 'pictures/a.jpg',
+    start_s: null,
+    seconds: null,
+    area: { x: 100, y: 50, w: 1024, h: 768 },
+    frame_rate: 0,
+    original: { status: 'done', video_url: null },
+    original_picture_url: '/api/clips/c1/original/picture',
+    outputs: clip.outputs.map((o) => ({
+      ...o,
+      video_url: null,
+      picture_url: `/api/outputs/${o.id}/picture`,
+    })),
+  }));
+  return round;
+}
 
 /** The same round after scoring: the server names the engines. */
 export function scoredRound(): Round {

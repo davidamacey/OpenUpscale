@@ -1,11 +1,16 @@
 /** One function per endpoint. */
 import { http } from './client';
+import { areaText } from '#lib/photoArea.js';
 import type * as T from './types';
 
 const get = async <R>(url: string, params?: object) => (await http.get<R>(url, { params })).data;
 const post = async <R>(url: string, body?: unknown) => (await http.post<R>(url, body)).data;
 const put = async <R>(url: string, body: unknown) => (await http.put<R>(url, body)).data;
 const id = encodeURIComponent;
+
+/** The address of a finished photo or its source: whole at the size of a screen, or a part at full size. */
+export const jobPicture = (jobId: string, of: 'result' | 'source', area: T.Area | null) =>
+  `/api/jobs/${id(jobId)}/picture?of=${of}${area ? `&area=${areaText(area)}` : ''}`;
 
 export const api = {
   session: () => get<T.Session>('/session'),
@@ -33,6 +38,7 @@ export const api = {
   mediaScan: (root: string, path: string) => get<T.MediaScan>('/media/scan', { root, path }),
   startMediaScan: (root: string, path: string) => post<T.MediaScan>('/media/scan', { root, path }),
   createRound: (body: T.RoundRequest) => post<T.Round>('/rounds', body),
+  createPhotoRound: (body: T.PhotoRoundRequest) => post<T.Round>('/photos/rounds', body),
   rounds: (cursor: string | null, filters?: object) =>
     get<T.Page<T.RoundSummary>>('/rounds', { ...filters, cursor, limit: 25 }),
   round: (roundId: string) => get<T.Round>(`/rounds/${id(roundId)}`),
@@ -48,6 +54,16 @@ export const api = {
   cancelPreview: (previewId: string) => post<T.Preview>(`/previews/${id(previewId)}/cancel`),
   queuePreview: (previewId: string, outputId: string) =>
     post<T.QueuedBatch>(`/previews/${id(previewId)}/outputs/${id(outputId)}/queue`, {}),
+  photoOptions: () => get<T.PhotoOptions>('/photos/options'),
+  browsePhotos: (root: string, path: string, cursor: string | null) =>
+    get<T.PhotoFolder>('/photos/browse', { root, path, cursor, limit: 100 }),
+  photoInfo: (root: string, path: string) => get<T.PhotoInfo>('/photos/info', { root, path }),
+  planPhotos: (body: T.PhotoJobsRequest) => post<T.PhotoPlan>('/photos/plan', body),
+  queuePhotos: (body: T.PhotoJobsRequest) => post<T.QueuedPhotos>('/photos/jobs', body),
+  previewPhoto: (body: T.PhotoPreviewRequest) => post<T.Preview>('/photos/previews', body),
+  photoPresets: () => get<T.PhotoPreset[]>('/photos/presets'),
+  createPhotoPreset: (body: T.PhotoPresetRequest) => post<T.PhotoPreset>('/photos/presets', body),
+  deletePhotoPreset: (presetId: string) => http.delete<void>(`/photos/presets/${id(presetId)}`),
   presets: () => get<T.Preset[]>('/presets'),
   createPreset: (body: T.PresetRequest) => post<T.Preset>('/presets', body),
   updatePreset: (presetId: string, body: T.PresetRequest) =>
@@ -68,6 +84,8 @@ export const api = {
   savePreferences: (body: T.Preferences) => put<T.Preferences>('/preferences', body),
   queue: () => get<T.Queue>('/queue'),
   pauseQueue: (paused: boolean) => put<T.Queue>('/queue', { paused }),
+  /** The newest of all, finished ones too. */
+  batches: () => get<T.Page<T.Batch>>('/batches', { limit: 100 }),
   activeBatches: () => get<T.Page<T.Batch>>('/batches', { active: true, limit: 100 }),
   cancelBatch: (batchId: string) => post<T.Batch>(`/batches/${id(batchId)}/cancel`),
 };

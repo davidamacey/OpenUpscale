@@ -1,6 +1,6 @@
 <!-- The jobs that a search or a status finds, newest first. -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import JobCard from './JobCard.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import ErrorState from '../ui/ErrorState.svelte';
@@ -11,9 +11,23 @@
   import { isActive } from '#lib/jobs.js';
   import { PagedList } from '#lib/pagedList.svelte.js';
   import { poll } from '#lib/poll.js';
+  import type { IconName } from '../ui/iconRegistry';
   import type { JobSummary } from '#lib/api/types.js';
 
-  let { filters, nameOf }: { filters: object; nameOf: (engine: string) => string } = $props();
+  let {
+    filters,
+    nameOf,
+    empty = { icon: 'list', title: 'Nothing matches' },
+    children: shown,
+  }: {
+    filters: object;
+    nameOf: (engine: string) => string;
+    empty?: { icon: IconName; title: string; description?: string };
+    /** Shows them another way than one card each. */
+    children?: Snippet<[JobSummary[], (changed: JobSummary) => void]>;
+  } = $props();
+
+  const update = (changed: JobSummary) => list.update([changed]);
 
   const list = new PagedList<JobSummary>(
     (cursor) => api.jobs(cursor, filters),
@@ -48,9 +62,13 @@
 {#if !loaded && !error}
   <Skeleton />
 {:else if loaded && !list.items.length}
-  <EmptyState icon="list" title="Nothing matches" />
+  <EmptyState {...empty} />
 {/if}
-{#each list.items as job (job.id)}
-  <JobCard {job} engine={nameOf(job.engine)} onchanged={(changed) => list.update([changed])} />
-{/each}
+{#if shown}
+  {@render shown(list.items, update)}
+{:else}
+  {#each list.items as job (job.id)}
+    <JobCard {job} engine={nameOf(job.engine)} onchanged={update} />
+  {/each}
+{/if}
 <LoadMore {list} />

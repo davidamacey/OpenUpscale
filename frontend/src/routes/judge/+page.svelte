@@ -15,9 +15,10 @@
   import { errorText } from '#lib/api/client.js';
   import { labels } from '#lib/choices.js';
   import { formatDate } from '#lib/format.js';
+  import { kindLabel, kindsOf } from '#lib/kinds.js';
   import { PagedList } from '#lib/pagedList.svelte.js';
   import { poll } from '#lib/poll.js';
-  import { optionsStore } from '#lib/stores/options.svelte.js';
+  import { optionsStore, photoOptionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import { UrlFilters } from '#lib/urlFilters.svelte.js';
   import type {
@@ -27,16 +28,23 @@
     Profile,
     Result,
     RoundSummary,
-    SourceKind,
+    AnyKind,
   } from '#lib/api/types.js';
 
-  const kinds = labels(optionsStore.all.source_kinds);
+  const MEDIA = { video: 'Videos', photo: 'Photos' };
   const statuses = labels(optionsStore.all.round_statuses);
   const filters = new UrlFilters('/judge', {
     q: null,
     status: Object.keys(statuses),
-    source_kind: Object.keys(kinds),
+    source_kind: null,
+    media: Object.keys(MEDIA),
   });
+  const kinds = $derived(
+    labels([
+      ...(filters.values.media === 'photo' ? [] : kindsOf('video')),
+      ...(filters.values.media === 'video' ? [] : kindsOf('photo')),
+    ])
+  );
   const rounds = new PagedList<RoundSummary>(
     (cursor) => api.rounds(cursor, filters.values),
     (round) => round.id,
@@ -71,6 +79,8 @@
         api.profiles(),
         api.agreement(),
         api.presets(),
+        // Without them only the kinds of photos lack their words.
+        photoOptionsStore.load(),
       ]);
       engines = e;
       results = r;
@@ -83,11 +93,11 @@
     }
   }
 
-  async function choose(kind: SourceKind, engine: string) {
+  async function choose(kind: AnyKind, engine: string) {
     try {
       const profile = await api.setProfile(kind, { engine, round_id: null });
       profiles = [...profiles.filter((p) => p.source_kind !== kind), profile];
-      toast.success(`Saved the model for ${kinds[kind].toLowerCase()}`);
+      toast.success(`Saved the model for ${kindLabel(kind).toLowerCase()}`);
     } catch (err) {
       toast.error(errorText(err));
       // Emptied first, so that the select goes back to what the server holds.
@@ -140,9 +150,16 @@
         <h2 class="text-title font-semibold">Rounds</h2>
         <div class="flex flex-wrap items-center gap-2" role="search">
           <SearchBox
-            label="Search rounds and their videos"
+            label="Search rounds and their files"
             value={filters.values.q ?? ''}
             onsearch={(text) => filters.set('q', text)}
+          />
+          <FilterSelect
+            label="Videos or photos"
+            all="Videos and photos"
+            options={MEDIA}
+            value={filters.values.media}
+            onchange={(value) => filters.set('media', value)}
           />
           <FilterSelect
             label="Status"
@@ -171,7 +188,7 @@
                   <span class="min-w-0 flex-1 basis-full text-body break-words sm:basis-0">
                     {round.name}
                   </span>
-                  <span class="chip">{kinds[round.source_kind]}</span>
+                  <span class="chip">{kindLabel(round.source_kind)}</span>
                   {#if round.held_out}<span class="chip">Held out</span>{/if}
                   <span class="chip {TONE[round.status]}">{statuses[round.status]}</span>
                   <span class="text-meta text-fg-3">{formatDate(round.created_at)}</span>

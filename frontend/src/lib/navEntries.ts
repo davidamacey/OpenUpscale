@@ -2,9 +2,10 @@ import type { RouteId } from '$app/types';
 import type { IconName } from './components/ui/iconRegistry';
 
 interface NavGroup {
-  label: string;
+  /** None for what the app is about. */
+  label: string | null;
   items: {
-    href: Exclude<RouteId, '/judge/[id]' | '/previews/[id]'>;
+    href: Exclude<RouteId, `${string}[id]`>;
     label: string;
     icon: IconName;
   }[];
@@ -12,13 +13,19 @@ interface NavGroup {
 
 export const NAV: NavGroup[] = [
   {
-    label: 'Compare',
+    label: null,
     items: [
       { href: '/videos', label: 'Videos', icon: 'film' },
+      { href: '/photos', label: 'Photos', icon: 'image' },
+    ],
+  },
+  {
+    label: 'Work',
+    items: [
+      { href: '/queue', label: 'Queue', icon: 'list' },
       { href: '/judge', label: 'Judge', icon: 'columns-2' },
     ],
   },
-  { label: 'Upscale', items: [{ href: '/queue', label: 'Queue', icon: 'list' }] },
   {
     label: 'System',
     items: [

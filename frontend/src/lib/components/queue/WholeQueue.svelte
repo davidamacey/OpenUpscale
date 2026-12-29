@@ -1,8 +1,8 @@
 <!-- The queue without a search: what runs now, what waits in its order, and what is finished. -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import CancelBatch from './CancelBatch.svelte';
   import JobCard from './JobCard.svelte';
-  import ConfirmDialog from '../ConfirmDialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import ErrorState from '../ui/ErrorState.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -73,12 +73,6 @@
     reload();
   }
 
-  function cancelBatch() {
-    const id = cancelling?.id;
-    cancelling = null;
-    if (id) void change(() => api.cancelBatch(id));
-  }
-
   onMount(() => poll(() => load().then(() => true), 3000));
 </script>
 
@@ -97,7 +91,7 @@
     </p>
     <button type="button" class="btn" onclick={() => change(() => api.pauseQueue(!queue?.paused))}>
       <Icon name={queue.paused ? 'play' : 'pause'} />
-      {queue.paused ? 'Resume the queue' : 'Pause after this video'}
+      {queue.paused ? 'Resume the queue' : 'Pause after this file'}
     </button>
     {#if queue.paused}
       <p class="basis-full text-meta text-fg-3">Blind rounds and the smoke test still run.</p>
@@ -112,7 +106,7 @@
     <section class="space-y-3">
       <h2 class="text-title font-semibold">Now</h2>
       {@render cards(running)}
-      <p class="text-meta text-fg-3">Cancelling loses what is done of a video so far.</p>
+      <p class="text-meta text-fg-3">Cancelling loses what is done of a file so far.</p>
     </section>
   {/if}
 
@@ -154,12 +148,5 @@
 {/if}
 
 {#if cancelling}
-  <ConfirmDialog
-    title="Cancel {cancelling.label}?"
-    message="{cancelling.queued} waiting and {cancelling.running} running videos are cancelled. Finished files stay."
-    confirmLabel="Cancel them"
-    cancelLabel="Keep them"
-    onconfirm={cancelBatch}
-    oncancel={() => (cancelling = null)}
-  />
+  <CancelBatch batch={cancelling} oncancelled={reload} onclose={() => (cancelling = null)} />
 {/if}

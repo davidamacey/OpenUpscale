@@ -1,17 +1,23 @@
 import { addClip, loadClips, saveClips } from '#lib/basket.js';
-import type { ClipRequest } from '#lib/api/types.js';
+import type { ClipRequest, PhotoClipRequest } from '#lib/api/types.js';
 
-class BasketStore {
-  clips = $state<ClipRequest[]>(loadClips(localStorage));
+class BasketStore<C> {
+  readonly #key: string;
+  clips = $state<C[]>([]);
 
-  #set(clips: ClipRequest[]): void {
+  constructor(key: string) {
+    this.#key = key;
+    this.clips = loadClips<C>(localStorage, key);
+  }
+
+  #set(clips: C[]): void {
     this.clips = clips;
-    saveClips(localStorage, $state.snapshot(clips));
+    saveClips(localStorage, this.#key, $state.snapshot(clips));
   }
 
   /** An error message when the clip could not be added. */
-  add(clip: ClipRequest): string | null {
-    const next = addClip(this.clips, clip);
+  add(clip: C): string | null {
+    const next = addClip($state.snapshot(this.clips) as C[], clip);
     if (typeof next === 'string') return next;
     this.#set(next);
     return null;
@@ -26,4 +32,5 @@ class BasketStore {
   }
 }
 
-export const basket = new BasketStore();
+export const basket = new BasketStore<ClipRequest>('openupscale:clips');
+export const photoBasket = new BasketStore<PhotoClipRequest>('openupscale:photo-areas');

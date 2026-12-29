@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Round } from './api/types';
-import { draftFor, loadDraft, toScores, unranked } from './scoring';
+import { draftFor, loadDraft, toScores, unmarked } from './scoring';
 
 const round = {
   id: 'r1',
@@ -13,7 +13,7 @@ const round = {
 describe('scoring', () => {
   it('will not send a round with an output left out', () => {
     const draft = draftFor(round, { a: { rank: 1, severe: false, note: '' } });
-    expect(unranked(round, draft)).toBe(3);
+    expect(unmarked(round, draft)).toBe(3);
     expect(() => toScores(round, draft)).toThrow(/rank/);
   });
 

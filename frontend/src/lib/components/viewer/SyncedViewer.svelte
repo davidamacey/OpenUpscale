@@ -1,36 +1,44 @@
 <!--
-  Every output of one clip, played from one transport, for a blind round and for a preview. The videos stay
-  mounted when the layout or the shown output changes, so nothing restarts. Outputs are known here by label
-  only. The original is beside them to compare with; it is no output and is not scored.
+  Every output of one clip, for a blind round and for a preview: videos played from one transport, or photos.
+  They stay mounted when the layout or the shown output changes, so nothing restarts. Outputs are known here
+  by label only. The original is beside them to compare with; it is no output and is not scored.
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import Icon from '../ui/Icon.svelte';
+  import ImagePane from './ImagePane.svelte';
   import VideoPane from './VideoPane.svelte';
   import ViewerControls from './ViewerControls.svelte';
+  import ZoomControls from './ZoomControls.svelte';
   import { rangeFill } from '#lib/actions/rangeFill.js';
   import { dialogOpen } from '#lib/dialogs.js';
   import { DEFAULT_FPS } from '#lib/viewer/frames.js';
   import { commandFor, type Command } from '#lib/viewer/keys.js';
   import { Transport } from '#lib/viewer/transport.js';
   import { FIT, panBy, zoomAt, zoomTransform } from '#lib/viewer/zoom.js';
-  import type { Clip, Output } from '#lib/api/types.js';
+  import type { Size } from '#lib/viewer/size.js';
+  import type { Clip, Media, Output } from '#lib/api/types.js';
 
   type Layout = 'one' | 'side' | 'wipe';
-  type Viewed = Pick<Clip, 'id' | 'frame_rate' | 'original'> & {
-    outputs: Pick<Output, 'id' | 'label' | 'video_url'>[];
+  type Viewed = Pick<Clip, 'id' | 'frame_rate' | 'original' | 'original_picture_url'> & {
+    outputs: Pick<Output, 'id' | 'label' | 'video_url' | 'picture_url'>[];
   };
 
   let {
     label,
+    media = 'video',
     clip,
-    broken = $bindable(),
+    reduced = false,
+    broken = $bindable({}),
     start = {},
   }: {
     label: string;
+    media?: Media;
     clip: Viewed;
-    /** By output ID, and by clip ID for the original: the video could not be played. */
-    broken: Record<string, boolean>;
+    /** The pictures are smaller copies of the files, so their pixels say nothing. */
+    reduced?: boolean;
+    /** By output ID, and by clip ID for the original: it could not be shown. */
+    broken?: Record<string, boolean>;
     /** How it opens: by default the first output alone, and a wipe from the original. */
     start?: { shown?: number; layout?: Layout; against?: string };
   } = $props();
@@ -42,10 +50,24 @@
     ['wipe', 'Wipe', 'square-split-horizontal'],
   ] as const;
 
+  /** What a photo cannot do. */
+  const PLAYING: Command['do'][] = ['toggle', 'loop', 'step', 'skip'];
+
   const outputs = $derived(clip.outputs);
-  const original = $derived(clip.original.video_url);
+  const still = $derived(media === 'photo');
+  const Pane = $derived(still ? ImagePane : VideoPane);
+  const original = $derived(still ? clip.original_picture_url : clip.original.video_url);
   const videos: Record<string, HTMLVideoElement> = {};
-  let ratio = $state(16 / 9);
+  /** Of the outputs. They all have the same. */
+  let size = $state<Size | null>(null);
+  const ratio = $derived(size ? size.width / size.height : 16 / 9);
+  /** A photo is not enlarged by the browser, which would say nothing about the model. */
+  const widest = $derived(
+    still && size
+      ? `min(calc(70dvh * ${ratio}), max(20rem, ${size.width}px))`
+      : `calc(70dvh * ${ratio})`
+  );
+  let panes: HTMLElement;
   let shown = $state(untrack(() => start.shown ?? 0));
   let layout = $state<Layout>(untrack(() => start.layout ?? 'one'));
   /** With one at a time: the original instead of the output. */
@@ -89,6 +111,7 @@
   }
 
   onMount(() => {
+    if (still) return;
     let frame = requestAnimationFrame(function step() {
       refresh();
       frame = requestAnimationFrame(step);
@@ -111,6 +134,12 @@
     };
     node.addEventListener('click', back);
     return () => node.removeEventListener('click', back);
+  }
+
+  /** One pixel of a result on one of the screen. */
+  function actualPixels() {
+    const width = panes.querySelector('figure')?.clientWidth;
+    if (size && width) zoom = zoomAt(FIT, size.width / devicePixelRatio / width);
   }
 
   function run(command: Command) {
@@ -166,7 +195,7 @@
     if (e.key === ' ' && target.closest('button, a, input, summary')) return;
     if (e.key.startsWith('Arrow') && target.closest('input')) return;
     const command = commandFor(e.key, outputs.length);
-    if (!command) return;
+    if (!command || (still && PLAYING.includes(command.do))) return;
     e.preventDefault();
     run(command);
   }
@@ -206,7 +235,7 @@
         </button>
       {/if}
     </div>
-    {#if original}
+    {#if original && !reduced}
       <label class="flex items-center gap-2 text-body">
         <input type="checkbox" bind:checked={truePixels} />
         Original in its own size
@@ -231,15 +260,16 @@
 
   <!-- One grid cell for all in flip mode, so switching is only a change of opacity. -->
   <div
+    bind:this={panes}
     class="mx-auto grid gap-2 {layout === 'side'
       ? outputs.length + (original ? 1 : 0) > 2
         ? 'lg:grid-cols-2 2xl:grid-cols-3'
         : 'lg:grid-cols-2'
       : ''}"
-    style:max-width={layout === 'side' ? undefined : `calc(70dvh * ${ratio})`}
+    style:max-width={layout === 'side' ? undefined : widest}
   >
     {#if original}
-      <VideoPane
+      <Pane
         label="Original"
         url={original}
         {ratio}
@@ -247,7 +277,7 @@
         active={(layout === 'wipe' && left === clip.id) || alone}
         clip={partOf(clip.id, false)}
         {truePixels}
-        showSize
+        showSize={!reduced}
         transform={zoomTransform(zoom)}
         zoomed={zoom.scale > 1}
         failed={broken[clip.id] ?? false}
@@ -260,9 +290,9 @@
       />
     {/if}
     {#each outputs as output, i (output.id)}
-      <VideoPane
+      <Pane
         label={output.label}
-        url={output.video_url}
+        url={still ? output.picture_url : output.video_url}
         {ratio}
         stacked={layout !== 'side'}
         active={(i === shown && !alone) || (layout === 'wipe' && left === output.id)}
@@ -271,8 +301,8 @@
         zoomed={zoom.scale > 1}
         failed={broken[output.id] ?? false}
         onvideo={(video) => (videos[output.id] = video)}
-        onloaded={(shape) => {
-          if (shape) ratio = shape;
+        onloaded={(found) => {
+          if (found) size = found;
           loaded();
         }}
         onerror={() => (broken[output.id] = true)}
@@ -285,12 +315,15 @@
       <div class="pointer-events-none relative z-10 col-start-1 row-start-1">
         <div
           role="presentation"
-          class="pointer-events-auto absolute inset-y-0 flex w-8 -translate-x-1/2 cursor-ew-resize touch-none justify-center"
+          class="pointer-events-auto absolute inset-y-0 flex w-11 -translate-x-1/2 cursor-ew-resize touch-none items-center justify-center"
           style:left="{split * 100}%"
           onpointerdown={wipe}
           onpointermove={wipe}
         >
-          <span class="h-full w-0.5 bg-accent"></span>
+          <span class="absolute inset-y-0 w-0.5 bg-accent"></span>
+          <span class="relative rounded-full border-2 border-accent bg-surface-0 p-1.5">
+            <Icon name="move-horizontal" size={14} />
+          </span>
         </div>
       </div>
     {/if}
@@ -319,17 +352,27 @@
     </div>
   {/if}
 
-  <ViewerControls
-    {...now}
-    {loop}
-    {muted}
-    scale={zoom.scale}
-    {fps}
-    {run}
-    onseek={(time) => {
-      transport.seek(time);
-      refresh();
-    }}
-    onmute={() => (muted = !muted)}
-  />
+  {#if still}
+    <div class="flex">
+      <ZoomControls scale={zoom.scale} {run}>
+        {#if !reduced}
+          <button type="button" class="btn" onclick={actualPixels}>True pixels</button>
+        {/if}
+      </ZoomControls>
+    </div>
+  {:else}
+    <ViewerControls
+      {...now}
+      {loop}
+      {muted}
+      scale={zoom.scale}
+      {fps}
+      {run}
+      onseek={(time) => {
+        transport.seek(time);
+        refresh();
+      }}
+      onmute={() => (muted = !muted)}
+    />
+  {/if}
 </section>

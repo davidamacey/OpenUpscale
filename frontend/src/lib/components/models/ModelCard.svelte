@@ -4,8 +4,8 @@
   import Icon from '../ui/Icon.svelte';
   import { labelOf } from '#lib/choices.js';
   import { formatBytes } from '#lib/format.js';
-  import { isMoving, STATES, stateText, usedFor } from '#lib/models.js';
-  import { optionsStore } from '#lib/stores/options.svelte.js';
+  import { isMoving, STATES, stateText, photoKinds, usedFor } from '#lib/models.js';
+  import { optionsStore, photoOptionsStore } from '#lib/stores/options.svelte.js';
   import type { Engine, Preset, SourceKind } from '#lib/api/types.js';
 
   let {
@@ -33,7 +33,11 @@
   };
   const uses = $derived(usedFor(engine, presets));
   const names = (kinds: SourceKind[]) =>
-    kinds.map((kind) => labelOf(optionsStore.all.source_kinds, kind)).join(', ');
+    kinds.map((kind) => labelOf(optionsStore.all.source_kinds, kind));
+  const suggested = $derived([
+    ...names(uses.suggested),
+    ...photoKinds(engine, photoOptionsStore.data),
+  ]);
   const size = $derived(formatBytes(engine.size_bytes));
   let removing = $state(false);
 </script>
@@ -64,6 +68,7 @@
   </dl>
   <div class="flex flex-wrap gap-1">
     <span class="chip {engine.cost === 'extreme' ? 'chip-warn' : ''}">{COST[engine.cost]}</span>
+    {#if engine.step === 'clean'}<span class="chip">Cleans first</span>{/if}
     {#if engine.scale > 1}<span class="chip">{engine.scale}x</span>{/if}
     {#if engine.needs_gb}
       <span class="chip">Needs {engine.needs_gb} GB of graphics memory</span>
@@ -71,12 +76,15 @@
     {#if engine.min_lines}<span class="chip">From {engine.min_lines} lines</span>{/if}
   </div>
   {#if uses.judged.length}
-    <p class="text-meta text-success-text">Judged best by you for {names(uses.judged)}</p>
+    <p class="text-meta text-success-text">
+      Judged best by you for {names(uses.judged).join(', ')}
+    </p>
   {/if}
-  {#if uses.suggested.length}
-    <p class="text-meta text-fg-2">Suggested for {names(uses.suggested)}</p>
+  {#if suggested.length}
+    <p class="text-meta text-fg-2">Suggested for {suggested.join(', ')}</p>
   {/if}
   <p class="text-meta text-fg-3">{engine.licence}</p>
+  {#if engine.credit}<p class="text-meta break-words text-fg-3">{engine.credit}</p>{/if}
   <p class="flex gap-3 text-meta">
     <a class="underline" href={engine.page} target="_blank" rel="external noreferrer">
       About this model

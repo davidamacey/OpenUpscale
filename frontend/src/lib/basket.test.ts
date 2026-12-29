@@ -17,7 +17,7 @@ describe('round basket', () => {
   });
 
   it('survives a broken stored value', () => {
-    expect(loadClips({ getItem: () => '{nope' })).toEqual([]);
-    expect(loadClips({ getItem: () => '{}' })).toEqual([]);
+    expect(loadClips({ getItem: () => '{nope' }, 'clips')).toEqual([]);
+    expect(loadClips({ getItem: () => '{}' }, 'clips')).toEqual([]);
   });
 });

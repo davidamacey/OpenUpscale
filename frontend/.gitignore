@@ -1,3 +1,5 @@
 node_modules/
 build/
 .svelte-kit/
+# Source code, not media: the root file leaves out every folder of this name.
+!src/**/results/

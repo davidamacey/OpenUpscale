@@ -1,5 +1,4 @@
-/** The excerpts picked on Videos, waiting to become a blind round. Kept across reloads. */
-import type { ClipRequest } from './api/types';
+/** What was picked for a blind round: excerpts of videos, or areas of photos. Kept across reloads. */
 
 /** The contract's limits; a test compares them with backend/openapi.json. */
 export const MAX_CLIPS = 8;
@@ -8,28 +7,24 @@ export const MAX_ENGINES = 6;
 export const MIN_SECONDS = 2;
 export const MAX_SECONDS = 60;
 
-const KEY = 'openupscale:clips';
+type Stored = Pick<Storage, 'getItem'>;
 
-export function loadClips(storage: Pick<Storage, 'getItem'>): ClipRequest[] {
+export function loadClips<C>(storage: Stored, key: string): C[] {
   try {
-    const value: unknown = JSON.parse(storage.getItem(KEY) ?? '[]');
-    return Array.isArray(value) ? (value as ClipRequest[]).slice(0, MAX_CLIPS) : [];
+    const value: unknown = JSON.parse(storage.getItem(key) ?? '[]');
+    return Array.isArray(value) ? (value as C[]).slice(0, MAX_CLIPS) : [];
   } catch {
     return [];
   }
 }
 
-export function saveClips(storage: Pick<Storage, 'setItem'>, clips: ClipRequest[]): void {
-  storage.setItem(KEY, JSON.stringify(clips));
+export function saveClips(storage: Pick<Storage, 'setItem'>, key: string, clips: unknown[]): void {
+  storage.setItem(key, JSON.stringify(clips));
 }
 
 /** The list with the clip added; an error message when it cannot be. */
-export function addClip(clips: ClipRequest[], clip: ClipRequest): ClipRequest[] | string {
+export function addClip<C>(clips: C[], clip: C): C[] | string {
   if (clips.length >= MAX_CLIPS) return `A round holds at most ${MAX_CLIPS} clips`;
-  const same = (c: ClipRequest) =>
-    c.root === clip.root &&
-    c.path === clip.path &&
-    c.start_s === clip.start_s &&
-    c.seconds === clip.seconds;
-  return clips.some(same) ? 'That excerpt is already in the round' : [...clips, clip];
+  const same = (other: C) => JSON.stringify(other) === JSON.stringify(clip);
+  return clips.some(same) ? 'That is already in the round' : [...clips, clip];
 }

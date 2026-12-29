@@ -1,23 +1,29 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
   import { resolve } from '$app/paths';
-  import Modal from '#lib/components/Modal.svelte';
   import FileDetails from '#lib/components/media/FileDetails.svelte';
+  import FolderPath from '#lib/components/media/FolderPath.svelte';
   import IndexStatus from '#lib/components/media/IndexStatus.svelte';
   import MediaList from '#lib/components/media/MediaList.svelte';
   import QueueForm from '#lib/components/media/QueueForm.svelte';
   import ViewSwitch from '#lib/components/media/ViewSwitch.svelte';
+  import FoundJobs from '#lib/components/queue/FoundJobs.svelte';
+  import QueueStrip from '#lib/components/queue/QueueStrip.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import ErrorState from '#lib/components/ui/ErrorState.svelte';
   import FilterSelect from '#lib/components/ui/FilterSelect.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
+  import PickBar from '#lib/components/ui/PickBar.svelte';
   import SearchBox from '#lib/components/ui/SearchBox.svelte';
+  import SectionTabs from '#lib/components/ui/SectionTabs.svelte';
+  import Step from '#lib/components/ui/Step.svelte';
+  import WorkPanel from '#lib/components/ui/WorkPanel.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
   import { labels } from '#lib/choices.js';
   import { loadView, saveView, type MediaView } from '#lib/gallery.js';
+  import { rememberSection } from '#lib/lastSection.js';
   import { basket } from '#lib/stores/basket.svelte.js';
   import { optionsStore } from '#lib/stores/options.svelte.js';
   import { UrlFilters } from '#lib/urlFilters.svelte.js';
@@ -34,10 +40,20 @@
   let view = $state<MediaView>(loadView(localStorage));
   let error = $state('');
 
-  /** Tailwind's `lg`: the details fit beside the list. */
-  const wide = new MediaQuery('min-width: 64rem', true);
+  /** The steps after the pick, over the list on a phone. */
+  let drawer = $state(false);
+  let strip = $state<QueueStrip>();
+  const address = new UrlFilters('/videos', { view: ['results'] });
+  const results = $derived(address.values.view === 'results');
+  const nameOf = (id: string) => engines.find((engine) => engine.id === id)?.name ?? id;
+  const target = $derived(
+    file
+      ? (file.entry.title ?? file.entry.name)
+      : `Every video in ${[root, path].filter(Boolean).join('/')}`
+  );
 
   const resolutions = labels(optionsStore.all.resolutions);
+  const FINISHED = { media: 'video', view: 'finished' };
   const UPSCALED = { true: 'Has an upscale', false: 'Has none' };
   const filters = $derived(
     new UrlFilters('/videos', {
@@ -61,16 +77,15 @@
     file && ('id' in file.entry ? file.entry.id : searching ? null : file.entry.path)
   );
 
-  const crumbs = $derived(
-    path
-      .split('/')
-      .filter(Boolean)
-      .map((name, i, all) => ({ name, path: all.slice(0, i + 1).join('/') }))
-  );
-
   function open(next: string) {
     path = next;
     file = null;
+  }
+
+  function onqueued() {
+    void strip?.refresh();
+    drawer = false;
+    scrollTo({ top: 0 });
   }
 
   function show(next: MediaView) {
@@ -95,7 +110,10 @@
     }
   }
 
-  onMount(() => void load());
+  onMount(() => {
+    rememberSection(localStorage, '/videos');
+    void load();
+  });
 </script>
 
 {#snippet details({ root, entry }: { root: string; entry: MediaEntry | MediaHit })}
@@ -109,9 +127,10 @@
           season={'season' in entry ? entry.season : null}
           lines={info.height}
           duration={info.duration_s}
-          {engines}
+          bind:engines
           {preferred}
           bind:presets
+          {onqueued}
         />
       {/snippet}
     </FileDetails>
@@ -119,23 +138,45 @@
 {/snippet}
 
 <PageShell title="Videos">
-  <PageHeader title="Videos" description="The mounted folders. Sources are only ever read.">
+  <PageHeader
+    title="Videos"
+    description="Pick one, choose how, look at a few seconds first, and queue."
+  >
     {#snippet actions()}
-      <a href={resolve('/judge')} class="btn">Clips for the next round: {basket.clips.length}</a>
+      {#if basket.clips.length}
+        <a href={resolve('/judge')} class="btn">
+          Clips for the next round: {basket.clips.length}
+        </a>
+      {/if}
     {/snippet}
   </PageHeader>
 
-  {#if error}
+  <SectionTabs path="/videos" {results} />
+  <QueueStrip bind:this={strip} media="video" />
+
+  {#if results}
+    <div class="space-y-4">
+      <FoundJobs
+        filters={FINISHED}
+        {nameOf}
+        empty={{
+          icon: 'film',
+          title: 'No finished videos yet',
+          description: 'Pick a video or a folder and queue it. Each appears here when it is done.',
+        }}
+      />
+    </div>
+  {:else if error}
     <ErrorState message={error} onretry={load} />
   {:else if roots && !roots.length}
     <EmptyState
       icon="folder"
       title="No media folders"
-      description="No media folder has anything in it. Set them in the .env file and restart."
+      description="No media folder has anything in it. Set them in the .env file and start the app again. Videos are only ever read there."
     />
   {:else if roots}
-    <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div class="min-w-0 space-y-3">
+    <div class="grid items-start gap-4 pb-20 lg:grid-cols-[minmax(0,1fr)_25rem] lg:pb-0">
+      <Step number={1} title="Pick a video or a folder">
         <div class="flex flex-wrap items-center gap-2" role="search">
           <SearchBox
             label="Search title, show, S07E03"
@@ -167,23 +208,7 @@
         <IndexStatus onfinished={() => (searched += 1)} />
         <div class="flex flex-wrap items-center gap-1">
           {#if !searching}
-            <select
-              class="select w-auto"
-              aria-label="Media folder"
-              bind:value={root}
-              onchange={() => open('')}
-            >
-              {#each roots as name (name)}
-                <option value={name}>{name}</option>
-              {/each}
-            </select>
-            <button type="button" class="btn-sm btn-ghost" onclick={() => open('')}>Top</button>
-            {#each crumbs as crumb (crumb.path)}
-              <span class="text-fg-3" aria-hidden="true">/</span>
-              <button type="button" class="btn-sm btn-ghost" onclick={() => open(crumb.path)}>
-                {crumb.name}
-              </button>
-            {/each}
+            <FolderPath {roots} bind:root {path} onopen={open} />
           {/if}
           <div class="ml-auto">
             <ViewSwitch {view} onchange={show} />
@@ -199,31 +224,34 @@
               {view}
               selected={chosen}
               onopen={open}
-              onselect={(entry) =>
-                (file = { root: 'root' in entry ? String(entry.root) : root, entry })}
+              onselect={(entry) => {
+                file = { root: 'root' in entry ? String(entry.root) : root, entry };
+                drawer = true;
+              }}
             />
           {/key}
         {/if}
-      </div>
+      </Step>
 
-      <aside class="surface space-y-4 p-4 lg:sticky lg:top-4">
-        {#if file && wide.current}
+      <WorkPanel title={target} bind:open={drawer}>
+        {#if file}
           {@render details(file)}
         {:else if searching}
-          <p class="text-body text-fg-2">Select a video to see it.</p>
+          <EmptyState
+            icon="film"
+            title="Select a video"
+            description="The options, a preview and the queue follow here."
+          />
         {:else}
           <p class="text-body text-fg-2">Select a video to see it, or queue the whole folder.</p>
           {#key root}
-            <QueueForm {root} {path} {engines} {preferred} bind:presets folder />
+            <QueueForm {root} {path} bind:engines {preferred} bind:presets folder {onqueued} />
           {/key}
         {/if}
-      </aside>
+      </WorkPanel>
     </div>
+    {#if file || !searching}
+      <PickBar label="Chosen videos" text={target} onnext={() => (drawer = true)} />
+    {/if}
   {/if}
 </PageShell>
-
-{#if file && !wide.current}
-  <Modal title={file.entry.title ?? file.entry.name} side onclose={() => (file = null)}>
-    <div class="space-y-4">{@render details(file)}</div>
-  </Modal>
-{/if}
