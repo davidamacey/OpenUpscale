@@ -303,7 +303,7 @@ def test_a_refusal_is_quick_and_small(tmp_path: Path, case: str) -> None:
         "bomb_png": lambda: _write(tmp_path / "a.png", _png_claiming(60_000, 60_000)),
     }[case]
     program = (
-        "import resource, sys, time\n"
+        "import sys, time\n"
         "from pathlib import Path\n"
         "from photos.formats import Refused\n"
         "from photos.read import read\n"
@@ -311,7 +311,9 @@ def test_a_refusal_is_quick_and_small(tmp_path: Path, case: str) -> None:
         "try:\n"
         "    read(Path(sys.argv[1]))\n"
         "except Refused:\n"
-        "    print(time.monotonic() - start, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)\n"
+        # VmHWM, not ru_maxrss: Linux hands the parent's maximum on through fork and exec.
+        "    peak = Path('/proc/self/status').read_text().split('VmHWM:')[1].split()[0]\n"
+        "    print(time.monotonic() - start, peak)\n"
     )
     done = subprocess.run(
         [sys.executable, "-c", program, str(build())],
