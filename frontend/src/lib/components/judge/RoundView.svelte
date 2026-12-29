@@ -12,12 +12,12 @@
   import ScoreSheet from './ScoreSheet.svelte';
   import { api } from '#lib/api/index.js';
   import { ApiError, errorText } from '#lib/api/client.js';
-  import { labelOf } from '#lib/choices.js';
-  import { formatTime } from '#lib/format.js';
+  import { clipText } from '#lib/clipText.js';
   import { gradeNote, isPending, progress } from '#lib/grade.js';
+  import { kindLabel } from '#lib/kinds.js';
   import { poll } from '#lib/poll.js';
-  import { dropDraft, loadDraft, saveDraft, toScores, unranked, type Draft } from '#lib/scoring.js';
-  import { optionsStore } from '#lib/stores/options.svelte.js';
+  import { dropDraft, loadDraft, saveDraft, toScores, unmarked, type Draft } from '#lib/scoring.js';
+  import { photoOptionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import type { Engine, Round } from '#lib/api/types.js';
 
@@ -35,7 +35,7 @@
   let stop = () => {};
 
   const clip = $derived(round?.clips[index]);
-  const left = $derived(round ? unranked(round, draft) : 0);
+  const left = $derived(round ? unmarked(round, draft) : 0);
   const unplayable = $derived(
     round?.clips.flatMap((c, i) =>
       c.outputs.filter((o) => broken[o.id]).map((o) => `clip ${i + 1}, ${o.label}`)
@@ -57,6 +57,7 @@
     stop = poll(async () => {
       try {
         const next = await api.round(id);
+        if (next.media === 'photo' && !photoOptionsStore.data) await photoOptionsStore.load();
         if (next.status === 'ready' && round?.status !== 'ready') {
           draft = loadDraft(localStorage, next);
         }
@@ -114,10 +115,9 @@
 {#if round}
   <PageHeader
     title={round.name}
-    description="{labelOf(
-      optionsStore.all.source_kinds,
-      round.source_kind
-    )}, {round.height}p{round.held_out ? ', held-out clips' : ''}"
+    description="{kindLabel(round.source_kind)}, {round.scale
+      ? `${round.scale}x`
+      : `${round.height}p`}{round.held_out ? ', held-out clips' : ''}"
   >
     {#snippet actions()}
       <a href={resolve('/judge')} class="btn">All rounds and results</a>
@@ -143,10 +143,10 @@
         </div>
       {/if}
       <p class="text-body break-all text-fg-2">
-        {clip.source}, from {formatTime(clip.start_s ?? 0)} for {clip.seconds} s
+        {clipText(clip)}
       </p>
       {#key clip.id}
-        <SyncedViewer label="Blind viewer" {clip} bind:broken />
+        <SyncedViewer label="Blind viewer" media={round.media} {clip} bind:broken />
       {/key}
       {#if clip.original.status === 'queued'}
         <p class="text-body text-fg-2" role="status">
@@ -164,6 +164,7 @@
       {/if}
       <ScoreSheet
         {clip}
+        photo={round.media === 'photo'}
         bind:draft
         {engines}
         scored={round.status === 'scored'}
@@ -183,10 +184,14 @@
           >
             Save scores and reveal
           </button>
-          {#if left}<p class="text-body text-fg-2">{left} outputs still need a rank.</p>{/if}
+          {#if left}<p class="text-body text-fg-2">
+              {left} outputs still need a rank{round.media === 'photo' ? ' or an answer' : ''}.
+            </p>{/if}
           {#if unplayable.length}
             <p class="text-body text-danger-text" role="status">
-              Not playable, load again before you save: {unplayable.join('; ')}
+              {round.media === 'photo' ? 'Not shown' : 'Not playable'}, load again before you save: {unplayable.join(
+                '; '
+              )}
             </p>
           {/if}
         </div>

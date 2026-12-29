@@ -54,13 +54,21 @@ export type QueuePlan = Sent<Schemas['QueuePlan']>;
 export type ClipRequest = Schemas['ClipRequest'];
 export type RoundRequest = Schemas['RoundRequest'];
 export type Scores = Schemas['Scores'];
+export type PhotoOptions = Sent<Schemas['PhotoOptions']>;
+export type PhotoRoundRequest = Schemas['PhotoRoundRequest'];
+export type PhotoClipRequest = Schemas['PhotoClipRequest'];
 export type ProfileRequest = Schemas['ProfileRequest'];
 export type PresetRequest = Schemas['PresetRequest'];
 export type JobRequest = Schemas['JobRequest'];
 
 export type Media = JobSummary['media'];
 export type CleanupStep = Suggestion['cleanup'][number];
+export type Area = PhotoClipRequest['area'];
+export type PhotoScale = PhotoRoundRequest['scale'];
 export type SourceKind = RoundRequest['source_kind'];
+export type PhotoKind = PhotoRoundRequest['source_kind'];
+/** Of a video or a photo. */
+export type AnyKind = Round['source_kind'];
 export type Motion = NonNullable<Round['motion']>;
 export type OnExisting = JobRequest['on_existing'];
 export type Height = NonNullable<Round['height']>;

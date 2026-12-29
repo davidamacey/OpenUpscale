@@ -9,6 +9,7 @@ import type {
   Output,
   OutputSettings,
   Page,
+  PhotoOptions,
   Preferences,
   Preset,
   Queue,
@@ -117,6 +118,29 @@ export const OPTIONS: Options = {
   job_stages: choices('preparing', 'repairing', 'upscaling', 'writing'),
   job_statuses: choices('queued', 'running', 'done', 'failed', 'cancelled'),
 };
+const inOrder = <C>(list: C[], add: (choice: C, i: number) => object) =>
+  list.map((choice, i) => ({ ...choice, ...add(choice, i) }));
+export const PHOTO_OPTIONS = {
+  kinds: inOrder(choices('photo', 'old-photo', 'drawing'), (_, i) => ({
+    engine: ['webphoto', 'webphoto', 'lines'][i],
+  })),
+  scales: choices(2, 4),
+  formats: choices('same', 'jpeg', 'png'),
+  cleans: choices('jpeg', 'noise').map((choice) => ({ ...choice, default: false })),
+  extensions: ['.jpg', '.png'],
+  limits: {
+    source_pixels: 200_000_000,
+    source_bytes: 1_000_000_000,
+    result_pixels: 800_000_000,
+    jpeg_side: 65_500,
+  },
+} as PhotoOptions;
+export const PHOTO_ENGINES: Engine[] = [
+  engine('webphoto', { media: ['photo'], scale: 4 }),
+  engine('lines', { media: ['photo'], scale: 4, size_bytes: 30_000_000 }),
+  engine('dejpg', { media: ['photo'], scale: 1, step: 'clean' }),
+];
+
 export const WRITTEN: OutputSettings = {
   codec: 'hevc',
   quality: 'balanced',
@@ -160,6 +184,8 @@ export function resetServer(): void {
     'GET /system': () => SYSTEM,
     'GET /preferences': () => PREFERENCES,
     'GET /options': () => OPTIONS,
+    'GET /photos/options': () => PHOTO_OPTIONS,
+    'GET /photos/presets': () => [],
     'GET /engines': () => ENGINES,
     'GET /presets': () => PRESETS,
     'GET /profiles': () => [],
@@ -237,6 +263,34 @@ export const readyRound = (changed: Partial<Round> = {}): Round => ({
   ],
   ...changed,
 });
+
+/** A round of one area of a photo, ready to be judged. */
+export function readyPhotoRound(changed: Partial<Round> = {}): Round {
+  const round = readyRound({
+    media: 'photo',
+    source_kind: 'drawing',
+    height: null,
+    motion: null,
+    scale: 2,
+    ...changed,
+  });
+  round.clips = round.clips.map((clip) => ({
+    ...clip,
+    source: 'pictures/a.jpg',
+    start_s: null,
+    seconds: null,
+    area: { x: 100, y: 50, w: 1024, h: 768 },
+    frame_rate: 0,
+    original: { status: 'done', video_url: null },
+    original_picture_url: '/api/clips/c1/original/picture',
+    outputs: clip.outputs.map((o) => ({
+      ...o,
+      video_url: null,
+      picture_url: `/api/outputs/${o.id}/picture`,
+    })),
+  }));
+  return round;
+}
 
 /** The same round after scoring: the server names the engines. */
 export function scoredRound(): Round {

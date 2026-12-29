@@ -3,8 +3,7 @@
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
   import { followers } from '#lib/lastPreset.js';
-  import { labelOf } from '#lib/choices.js';
-  import { optionsStore } from '#lib/stores/options.svelte.js';
+  import { kindLabel } from '#lib/kinds.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import type { Engine, Round } from '#lib/api/types.js';
 
@@ -15,12 +14,16 @@
     engines.filter((e) => round.clips.some((c) => c.outputs.some((o) => o.engine === e.id)))
   );
 
-  const kind = $derived(labelOf(optionsStore.all.source_kinds, round.source_kind).toLowerCase());
+  const kind = $derived(kindLabel(round.source_kind).toLowerCase());
 
   async function save() {
     try {
       await api.setProfile(round.source_kind, { engine: chosen, round_id: round.id });
       const name = engines.find((e) => e.id === chosen)?.name;
+      if (round.media === 'photo') {
+        toast.success(`${name} is now used for ${kind}`);
+        return;
+      }
       const used = followers(await api.presets(), round.source_kind);
       toast.success(`${name} is now used by the preset ${used}`);
     } catch (err) {

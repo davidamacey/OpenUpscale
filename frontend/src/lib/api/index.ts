@@ -33,6 +33,7 @@ export const api = {
   mediaScan: (root: string, path: string) => get<T.MediaScan>('/media/scan', { root, path }),
   startMediaScan: (root: string, path: string) => post<T.MediaScan>('/media/scan', { root, path }),
   createRound: (body: T.RoundRequest) => post<T.Round>('/rounds', body),
+  createPhotoRound: (body: T.PhotoRoundRequest) => post<T.Round>('/photos/rounds', body),
   rounds: (cursor: string | null, filters?: object) =>
     get<T.Page<T.RoundSummary>>('/rounds', { ...filters, cursor, limit: 25 }),
   round: (roundId: string) => get<T.Round>(`/rounds/${id(roundId)}`),
@@ -48,6 +49,7 @@ export const api = {
   cancelPreview: (previewId: string) => post<T.Preview>(`/previews/${id(previewId)}/cancel`),
   queuePreview: (previewId: string, outputId: string) =>
     post<T.QueuedBatch>(`/previews/${id(previewId)}/outputs/${id(outputId)}/queue`, {}),
+  photoOptions: () => get<T.PhotoOptions>('/photos/options'),
   presets: () => get<T.Preset[]>('/presets'),
   createPreset: (body: T.PresetRequest) => post<T.Preset>('/presets', body),
   updatePreset: (presetId: string, body: T.PresetRequest) =>

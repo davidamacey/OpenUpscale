@@ -9,18 +9,22 @@
 
   let {
     clip,
+    photo,
     draft = $bindable(),
     scored,
     engines,
     ondraft,
   }: {
     clip: Clip;
+    /** Then it is also asked whether it is still the same picture. */
+    photo: boolean;
     draft: Draft;
     scored: boolean;
     engines: Engine[];
     ondraft: () => void;
   } = $props();
 
+  const SAME = 'Is it still the same picture?';
   const engineName = (id: string) => engines.find((e) => e.id === id)?.name ?? id;
 </script>
 
@@ -34,6 +38,9 @@
         </span>
         <span class="chip {output.rank === 1 ? 'chip-success' : ''}">Rank {output.rank}</span>
         {#if output.severe}<span class="chip chip-danger">Severe defect</span>{/if}
+        {#if output.same_picture === false}
+          <span class="chip chip-danger">Another picture</span>
+        {/if}
         {#if output.grade}
           <span class="chip {output.grade.flags.length ? 'chip-warn' : ''}">
             {gradeLabel(output.grade)}
@@ -72,6 +79,31 @@
             </label>
           {/each}
         </fieldset>
+        {#if photo}
+          <fieldset class="flex flex-wrap items-center gap-x-2 gap-y-1 text-body">
+            <legend class="sr-only">{SAME} ({output.label})</legend>
+            <span aria-hidden="true">{SAME}</span>
+            {#each [{ word: 'Yes', same: true }, { word: 'No', same: false }] as answer (answer.word)}
+              <label
+                class="btn-sm cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-accent {draft[
+                  output.id
+                ].same_picture === answer.same
+                  ? 'btn-primary'
+                  : ''}"
+              >
+                <input
+                  type="radio"
+                  class="sr-only"
+                  name="same-{output.id}"
+                  value={answer.same}
+                  bind:group={draft[output.id].same_picture}
+                  onchange={ondraft}
+                />
+                {answer.word}
+              </label>
+            {/each}
+          </fieldset>
+        {/if}
         <label class="flex items-center gap-2 text-body">
           <input type="checkbox" bind:checked={draft[output.id].severe} onchange={ondraft} />
           Severe defect
