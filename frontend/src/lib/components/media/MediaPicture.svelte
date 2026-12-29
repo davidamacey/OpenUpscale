@@ -1,30 +1,13 @@
 <!-- The picture of a video or folder, or its icon when there is none. -->
 <script lang="ts">
-  import { onDestroy } from 'svelte';
   import Icon from '../ui/Icon.svelte';
-  import { retryDelay } from '#lib/picture.js';
+  import { PictureTries } from '#lib/pictureTries.svelte.js';
   import type { MediaEntry } from '#lib/api/types.js';
 
   let { entry }: { entry: MediaEntry } = $props();
 
-  let failed = $state<string | null>(null);
-  let tries = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let gone = false;
-  const src = $derived(entry.thumb_url === failed ? null : entry.thumb_url);
-
-  /** Shows the icon, and the picture later when the server was only busy. */
-  async function failedToLoad(url: string) {
-    failed = url;
-    tries += 1;
-    const delay = await retryDelay(url, tries);
-    if (delay !== null && !gone) timer = setTimeout(() => (failed = null), delay);
-  }
-
-  onDestroy(() => {
-    gone = true;
-    clearTimeout(timer);
-  });
+  const tries = new PictureTries();
+  const src = $derived(entry.thumb_url === tries.failed ? null : entry.thumb_url);
 </script>
 
 <span
@@ -39,7 +22,7 @@
       loading="lazy"
       decoding="async"
       class="h-full w-full object-contain"
-      onerror={() => failedToLoad(src)}
+      onerror={() => tries.failedToLoad(src)}
     />
   {:else}
     <Icon name={entry.is_dir ? 'folder' : 'film'} size={32} class="text-fg-3" />

@@ -36,6 +36,7 @@ export type Round = Sent<Schemas['Round']>;
 export type Result = Sent<Schemas['Result']>;
 export type Agreement = Sent<Schemas['Agreement']>;
 export type ModelState = Engine['state'];
+
 export type Preview = Sent<Schemas['Preview']>;
 export type PreviewOutput = Preview['outputs'][number];
 export type PreviewRequest = Schemas['PreviewRequest'];
@@ -57,6 +58,7 @@ export type ProfileRequest = Schemas['ProfileRequest'];
 export type PresetRequest = Schemas['PresetRequest'];
 export type JobRequest = Schemas['JobRequest'];
 
+export type Media = JobSummary['media'];
 export type CleanupStep = Suggestion['cleanup'][number];
 export type SourceKind = RoundRequest['source_kind'];
 export type Motion = NonNullable<Round['motion']>;

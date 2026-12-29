@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '../ui/Icon.svelte';
+  import ZoomControls from './ZoomControls.svelte';
   import { rangeFill } from '#lib/actions/rangeFill.js';
   import { formatTime } from '#lib/format.js';
   import { frameIndex } from '#lib/viewer/frames.js';
@@ -80,25 +81,5 @@
   <span class="font-mono text-meta text-fg-2">
     {formatTime(time)} / {formatTime(duration)}, frame {frame}
   </span>
-  <div class="ml-auto flex items-center gap-1">
-    <button
-      type="button"
-      class="btn btn-icon"
-      aria-label="Zoom out"
-      onclick={() => run({ do: 'zoom', factor: 1 / 1.5 })}
-    >
-      <Icon name="zoom-out" />
-    </button>
-    <button type="button" class="btn" onclick={() => run({ do: 'fit' })}>
-      {Math.round(scale * 100)}%
-    </button>
-    <button
-      type="button"
-      class="btn btn-icon"
-      aria-label="Zoom in"
-      onclick={() => run({ do: 'zoom', factor: 1.5 })}
-    >
-      <Icon name="zoom-in" />
-    </button>
-  </div>
+  <ZoomControls {scale} {run} />
 </div>

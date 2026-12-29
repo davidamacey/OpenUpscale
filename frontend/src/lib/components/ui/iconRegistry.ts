@@ -8,6 +8,7 @@ import Folder from '@lucide/svelte/icons/folder';
 import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 import List from '@lucide/svelte/icons/list';
 import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
 import Pause from '@lucide/svelte/icons/pause';
 import Play from '@lucide/svelte/icons/play';
 import Plus from '@lucide/svelte/icons/plus';
@@ -36,6 +37,7 @@ export const ICONS = {
   'layout-grid': LayoutGrid,
   list: List,
   'loader-circle': LoaderCircle,
+  'move-horizontal': MoveHorizontal,
   pause: Pause,
   play: Play,
   plus: Plus,
