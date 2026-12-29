@@ -151,6 +151,20 @@ def test_grey_goes_in_as_colour_and_comes_out_grey():
     assert np.abs(values(made)[..., 0] - values(same)[..., 0]).max() <= 1
 
 
+def test_a_black_and_white_photo_kept_in_colour_gets_none():
+    """Most of them are such files. A model sees no reason to leave every pixel grey."""
+    model = Small()
+    model.shift[0], model.every = 0.1, 2
+    grey = noise(100, 90, 1)
+    made = tiles.enlarge(photo(np.repeat(grey, 3, 2)), [model], 2, never).pixels
+    assert made.shape == (200, 180, 3)
+    assert (made == made[:, :, :1]).all()
+    nearly = np.repeat(grey, 3, 2)
+    nearly[50, 50] = 200, 100, 100
+    made = tiles.enlarge(photo(nearly), [model], 2, never).pixels
+    assert (made != made[:, :, :1]).any()
+
+
 def test_transparency_is_resized_and_everything_else_is_handed_on():
     alpha = np.zeros((60, 80), np.uint8)
     alpha[20:40, 20:60] = 255

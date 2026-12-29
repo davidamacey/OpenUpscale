@@ -107,6 +107,8 @@ def _together(
     rows, columns = (_mirrored(length, tile) for length in (height, width))
     top = np.float32(np.iinfo(pixels.dtype).max)
     exact = pixels.dtype == np.uint16
+    # Also one that is kept as red, green and blue: the models put specks of colour in it.
+    grey = channels == 1 or (pixels == pixels[:, :, :1]).all()
     result = np.zeros((height * scale, width * scale, channels), np.uint16)
     across_cuts = cuts(width, tile, margin, scale)
     for down in cuts(height, tile, margin, scale):
@@ -123,7 +125,7 @@ def _together(
             for model in chain[:-1]:
                 rgb = model(rgb, 1, exact)
             made = chain[-1](rgb, scale, exact)[_within(down, scale), _within(across, scale)]
-            if channels == 1:
+            if grey:
                 made = made.mean(2, keepdims=True)
             weight = down.weight[:, None, None] * across.weight[None, :, None]
             # Cut off, not rounded: the parts of a white pixel must not add up to more than 16 bits hold.
