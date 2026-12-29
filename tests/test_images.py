@@ -38,7 +38,7 @@ class Repo:
         self.root, self.fake = tmp / "my repo", tmp / "fake"
         (self.fake / "images").mkdir(parents=True)
         (self.fake / "bin").mkdir()
-        for name in ("scripts", "backend", "runner", "models"):
+        for name in ("scripts", "backend", "runner", "models", "photos"):
             shutil.copytree(ROOT / name, self.root / name)
         for name in ("docker-compose.yml", "VERSION", "openupscale.sh"):
             shutil.copy(ROOT / name, self.root / name)
@@ -91,6 +91,7 @@ def test_what_was_just_built_is_scanned(repo: Repo) -> None:
         ("backend/Dockerfile.dockerignore", ["api"]),
         ("runner/requirements.txt", ["worker"]),
         ("frontend/src/new.ts", ["frontend"]),
+        ("photos/read.py", ["api", "worker"]),
         ("backend/openapi.json", []),
         ("backend/app/__pycache__/x.pyc", []),
     ],
@@ -119,6 +120,16 @@ def test_the_worker_is_made_from_the_runner_image(repo: Repo) -> None:
     log = (repo.fake / "docker.log").read_text().splitlines()
     (worker,) = [line for line in log if "--tag openupscale-worker:local" in line]
     assert "RUNNER_IMAGE=openupscale-runner:local" in worker
+
+
+def test_the_runner_image_is_made_of_the_photo_package_too(repo: Repo) -> None:
+    for runner in ("runner", "public-runner"):
+        script = f'ROOT="$1"; source "$ROOT/scripts/images.sh"; image_inputs {runner}'
+        of = ["bash", "-c", script, "bash", str(repo.root)]
+        old = subprocess.run(of, capture_output=True, text=True, check=True).stdout
+        with (repo.root / "photos/read.py").open("a") as file:
+            file.write(f"# for {runner}\n")
+        assert subprocess.run(of, capture_output=True, text=True, check=True).stdout != old
 
 
 def test_the_check_of_the_runner_builds_its_image_and_removes_it(repo: Repo) -> None:

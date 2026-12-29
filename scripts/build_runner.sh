@@ -25,5 +25,6 @@ fetch() { # fetch <folder> <requirements> <index>
 export DOCKER_BUILDKIT=1
 label="$INPUTS_LABEL=$(image_inputs runner)"
 fetch wheels requirements.txt https://pypi.nvidia.com
-docker build --build-context "wheels=$store/wheels" --label "$label" -t "${runner_image:?}" "$ROOT/runner"
+docker build --build-context "wheels=$store/wheels" --build-context "photos=$ROOT/photos" \
+    --label "$label" -t "${runner_image:?}" "$ROOT/runner"
 echo "built $runner_image"

@@ -105,6 +105,9 @@ COPY --from=parts /opt/nvidia /opt/nvidia
 ENV PATH=/opt/venv/bin:$PATH
 RUN python -c "import av, pynvml, spandrel, torch, torchvision"
 COPY *.py ./
+# From outside this folder: scripts/build_images.sh names the build context "photos", which hadolint cannot see.
+# hadolint ignore=DL3022
+COPY --from=photos *.py /app/photos/
 ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility,video
 USER 1000:1000
 ENTRYPOINT ["python", "/app/nvidia_parts.py", "run", "python", "/app/upscale_frames.py"]

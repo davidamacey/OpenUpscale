@@ -66,6 +66,22 @@ def test_the_build_script_knows_every_image_and_builds_it_as_compose_does() -> N
     assert built == ours
 
 
+@pytest.mark.parametrize("name", [name for name in CONTEXTS if name != "frontend/Dockerfile"])
+def test_every_image_that_runs_python_on_files_has_the_photo_package(name: str) -> None:
+    lines = [line for line in (ROOT / name).read_text().splitlines() if line.startswith("COPY ")]
+    wanted = (
+        "COPY --from=photos *.py /app/photos/"
+        if CONTEXTS[name] == "runner"
+        else "COPY photos /app/photos"
+    )
+    assert wanted in lines
+    if CONTEXTS[name] == "runner":
+        builder = (
+            "scripts/build_runner.sh" if name == "runner/Dockerfile" else "scripts/build_images.sh"
+        )
+        assert '--build-context "photos=$ROOT/photos"' in (ROOT / builder).read_text()
+
+
 def triggers(workflow: str) -> dict:
     # YAML 1.1 reads the key "on" as true.
     return yaml.safe_load((ROOT / ".github/workflows" / workflow).read_text())[True]
@@ -74,7 +90,9 @@ def triggers(workflow: str) -> dict:
 def test_a_change_to_a_folder_that_an_image_copies_builds_it_in_ci() -> None:
     lines = (ROOT / "backend/Dockerfile").read_text().splitlines()
     sources = [s for line in lines if line.startswith("COPY ") for s in line.split()[1:-1]]
-    folders = {s.split("/")[0] for s in sources if "/" in s and not s.startswith(("--", "/"))}
+    folders = {s.split("/")[0] for s in sources if "/" in s and not s.startswith(("--", "/"))} | {
+        "photos"
+    }
     for event in ("push", "pull_request"):
         assert (
             folders - {p.removesuffix("/**") for p in triggers("images.yml")[event]["paths"]}

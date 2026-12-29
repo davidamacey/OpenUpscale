@@ -32,6 +32,9 @@ ENV LD_LIBRARY_PATH=/opt/venv/lib/python3.12/site-packages/nvidia/npp/lib:/usr/l
 RUN /usr/bin/python3 -m pip uninstall -y --break-system-packages pip \
     && apt-get purge -y python3-pip
 COPY *.py ./
+# From outside this folder: scripts/build_runner.sh names the build context "photos", which hadolint cannot see.
+# hadolint ignore=DL3022
+COPY --from=photos *.py /app/photos/
 ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility,video
 USER 1000:1000
 ENTRYPOINT ["python", "/app/upscale_frames.py"]

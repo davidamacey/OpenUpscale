@@ -41,6 +41,7 @@ build() { # build <image> <tag>
     read -r context file <<< "$(image_recipe "$1")"
     label=$(image_inputs "$1")
     case $1 in
+        public-runner) args=(--build-context "photos=$ROOT/photos") ;;
         worker)
             label+=.$(inputs_label "$runner_tag")
             args=(--build-arg "RUNNER_IMAGE=$runner_tag")

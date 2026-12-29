@@ -23,6 +23,7 @@ COPY openupscale.sh /app/openupscale.sh
 COPY scripts /app/scripts
 COPY runner /app/runner
 COPY grader /app/grader
+COPY photos /app/photos
 COPY third_party/uvq /app/third_party/uvq
 COPY models/engines.tsv models/manifest.tsv /app/models/
 COPY backend/alembic.ini /app/backend/

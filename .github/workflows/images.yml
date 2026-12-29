@@ -13,6 +13,7 @@ on:
       - frontend/**
       - grader/**
       - models/**
+      - photos/**
       - scripts/**
       - VERSION
       - docker-compose.yml
