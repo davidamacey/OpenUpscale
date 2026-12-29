@@ -6,7 +6,7 @@
 
 | Page | What you do there |
 | --- | --- |
-| **Videos** | [find a video](finding-videos.md), [choose its settings](settings-for-a-video.md), [preview](previews.md) it, queue it, or add an excerpt to a blind round |
+| **Videos** | [upload](uploads.md) or [find a video](finding-videos.md), [choose its settings](settings-for-a-video.md), [preview](previews.md) it, queue it, or add an excerpt to a blind round |
 | **Judge** | make [blind rounds](judging.md), rank them, and see how each model did |
 | **Queue** | see [what runs, waits and is finished](queue.md) |
 | **Models** | download, check and remove [models](../models/catalogue.md) |

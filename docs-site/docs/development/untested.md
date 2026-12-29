@@ -9,6 +9,7 @@
 | clean-up strengths | set by measuring a few clips with known damage; not judged by eye |
 | AV1 on the graphics card | built, never run: the machine it was made on has no card with an AV1 encoder (RTX 40 or newer). Its quality numbers are derived from HEVC's |
 | split-frame encoding above 2112 lines | built; the gain on cards with several encoders is not measured |
+| uploads of many GB, and from phones | the parts, breaks and limits are tested with small files on one machine |
 | motion detection | tested on generated clips; not confirmed on a range of real episodes. Fast pans in interlaced video and mostly still film are the weak spots |
 | files that mix film and video | one motion mode for the whole file |
 | HDR | refused |

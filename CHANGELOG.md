@@ -5,6 +5,17 @@ release notes [0.2.0](docs/releases/v0.2.0.md), [0.1.1](docs/releases/v0.1.1.md)
 
 ## [Unreleased]
 
+### Added
+
+- Upload photos and videos, files or a whole folder, from a computer or a phone. A broken upload goes on where it stopped. No media folder has to be mounted for it.
+- Download one finished file, or a batch as a zip.
+- `UPLOADS`, `UPLOAD_DIR`, `UPLOAD_MAX_TOTAL_GB` and `UPLOAD_KEEP_DAYS` in `.env`. Uploads are on, bounded to 100 GB, and deleted 7 days after their last use. Setup and `doctor` say so
+  when the page is open to your network without a passphrase.
+
+### Changed
+
+- Videos and Photos also list the batches that finished before the page was opened.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

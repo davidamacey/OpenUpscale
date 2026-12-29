@@ -94,7 +94,7 @@ What belongs to the machine is in `.env`, the only settings file, which setup wr
 
 ### Who can open it
 
-The page listens on this machine only, and asks nobody to sign in. `APP_BIND=0.0.0.0` in `.env` opens it to your home network, where anybody can then use it and see your videos: set a passphrase first (below). It is made for a home network: do not put it on the internet.
+The page listens on this machine only, and asks nobody to sign in. `APP_BIND=0.0.0.0` in `.env` opens it to your home network, where anybody can then use it, see your videos and upload files: set a passphrase first (below). It is made for a home network: do not put it on the internet.
 
 It opens by the address of the machine or by any name, and other apps and scripts can call it. Only changes that a page of another web site asks for are refused. A reverse proxy must therefore pass on the `Host` it was asked for, or send `X-Forwarded-Host`.
 
@@ -111,6 +111,25 @@ It covers every page, picture and video. A sign-in lasts 30 days (`SESSION_MAX_A
 
 Behind a home sign-in gate (a reverse proxy that signs people in), use `docker-compose.gate.yaml` instead: add it to `COMPOSE_FILE` and set `GATE_DOMAIN` and `GATE_SECRET_FILE`. The gate must create the network `gate_openupscale`, serve `https://upscale.<GATE_DOMAIN>` from `openupscale-frontend:8080`, and send its secret in the `X-Gate-Secret` header. The app then answers nobody else.
 
+### Uploading and downloading
+
+**Upload**, in the first step of **Videos** and **Photos**, takes files or a whole folder from the computer or phone that shows the page. No media folder has to be mounted for that. They are sent in parts: when the connection breaks, it goes on by itself, and after a reload you choose the same files again and only the rest is sent. Keep the page open until all of it has arrived; the other pages of the app can be used meanwhile.
+
+A file is looked at before it is used, and its content decides what it is, not its name. What cannot be read is deleted and named in the list with the reason; the others go on.
+
+| Bound | Default | Where to change it |
+| --- | --- | --- |
+| Uploads on or off | on | `UPLOADS` in `.env` |
+| All uploads together | 100 GB | `UPLOAD_MAX_TOTAL_GB` |
+| How long an upload is kept | 7 days after its last use, and never deleted while a job, a preview or a blind round needs it. A file that did not arrive in full is kept for one day | `UPLOAD_KEEP_DAYS` |
+| Where they are | `./uploads`, outside the media folders and the output folder | `UPLOAD_DIR` |
+| Free space that stays | 10 GB | **Settings** |
+| One upload | 5,000 files; a photo of up to 1 GB | fixed |
+
+**Download** on a finished job saves its file, and **Download all** saves a batch as one zip file. The finished files also stay in the output folder: deleting an upload leaves them there, unless you tick that they go too.
+
+Whoever can open the page can upload, see what others uploaded, and download: on a network you share, [set a passphrase](#who-can-open-it) or turn uploads off.
+
 ### Finding videos
 
 Press `/` on **Videos**, **Judge** or **Queue** and type: every word must match, in the title, the show, the episode (`S07E03`, `s7e3` or `7x03`) or the path. Filters narrow the list by type (media folder), resolution (SD is up to 576 lines) and whether an upscale exists. The address keeps the search, so it can be bookmarked or sent.
@@ -125,7 +144,7 @@ The app reads the media folders every hour, and at **Look for new videos**. The 
 
 The page shows what runs now with its speed and time left, what waits in its order, and what is finished. A waiting video can go to the top; a failed or cancelled one can be tried again with the settings it had, and starts from the beginning. Videos queued together can be cancelled together.
 
-**Pause after this video** lets the running file finish and starts no other, also after a restart. Blind rounds and the smoke test do not wait for the queue: they run before the next video. No video starts while less than 10 GB are free in the output folder; **Settings** changes that.
+**Pause after this file** lets the running file finish and starts no other, also after a restart. Blind rounds and the smoke test do not wait for the queue: they run before the next video. No video starts while less than 10 GB are free in the output folder; **Settings** changes that.
 
 **More than one graphics card.** One card is the default. `./setup-openupscale.sh --gpu 0,2`, then `./openupscale.sh start`, gives the web app up to three, and each makes a video of its own at the same time. The numbers are those of `nvidia-smi`, and each card has its own worker with up to `WORKER_MEM_LIMIT` of memory. A card starts something new only while it has 5 GB of memory free (**Settings** changes that), so other programs on it are waited for, not crowded; the page says what a card waits for. **Settings** also switches a card off without a restart: it finishes its work and takes nothing new. A video can be given to one card under "Change settings"; otherwise the first free one takes it.
 

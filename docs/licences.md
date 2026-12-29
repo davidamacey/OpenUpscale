@@ -47,6 +47,12 @@ What the licences say, and where we had to judge. The texts inside the packages 
 `scripts/release/check_image.py` looks through every layer of the image before a release. It refuses a library of NVIDIA's that is not on its lists, TensorRT, NPP or `nvidia-vfx` anywhere but
 in `/opt/nvidia`, and GPL code that Python can load. No release is uploaded without it.
 
+## Uploads and downloads
+
+- [tuspyserver](https://github.com/edihasaj/tuspyserver) (MIT) in the api and [Uppy](https://github.com/transloadit/uppy) (MIT) with [tus-js-client](https://github.com/tus/tus-js-client) (MIT)
+  in the page speak the [tus protocol](https://tus.io/protocols/resumable-upload).
+- [zipstream-ng](https://github.com/pR0Ps/zipstream-ng) (LGPL 3.0) makes the zip of a batch. It is an unchanged Python package in the api image, where you can replace it.
+
 ## Photos
 
 - **HEIC** is read with [pillow-heif](https://github.com/bigcat88/pillow_heif) (BSD-3-Clause) on [libheif](https://github.com/strukturag/libheif) and
