@@ -30,6 +30,7 @@ services:
   downloader:
     volumes:
       - ./backend:/app/backend:ro
+      - ./photos:/app/photos:ro
       - ./scripts:/app/scripts:ro
       - ./models:/app/models:ro
 

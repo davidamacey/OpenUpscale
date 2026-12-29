@@ -748,6 +748,43 @@ def test_doctor_warns_of_a_page_open_to_the_network(machine: Machine) -> None:
     assert [line.split()[0] for line in lines if "without sign-in" in line] == ["WARN"]
 
 
+def test_setup_says_that_an_open_page_takes_uploads_from_everybody(machine: Machine) -> None:
+    first = machine.setup("--yes")
+    assert "upload files to this machine" not in first.stdout
+    edit_env(machine, "APP_BIND", "APP_BIND=0.0.0.0")
+    assert "upload files to this machine" in machine.setup("--yes").stdout
+    (machine.repo / "secrets/household_passphrase_argon2").write_text("hash")
+    assert "upload files to this machine" not in machine.setup("--yes").stdout
+
+
+def test_the_folder_for_uploads_is_made_also_for_settings_that_do_not_name_it(
+    machine: Machine,
+) -> None:
+    install_web(machine)
+    folder = machine.repo / "uploads"
+    folder.rmdir()
+    edit_env(machine, "UPLOAD_DIR", "")
+    assert "folder for uploads does not exist" in machine.doctor().stdout
+    assert machine.run("openupscale.sh", "start").returncode == 0
+    assert folder.is_dir()
+    folder.rmdir()
+    assert machine.setup("--yes").returncode == 0
+    assert folder.is_dir()
+
+
+@pytest.mark.parametrize("folder", ["tv/uploads", "out/uploads", "out", "."])
+def test_uploads_share_no_folder_with_media_or_results(machine: Machine, folder: str) -> None:
+    (machine.home / "tv").mkdir()
+    install_web(machine)
+    edit_env(machine, "OUTPUT_DIR", f"OUTPUT_DIR={machine.home}/out")
+    edit_env(machine, "UPLOAD_DIR", f"UPLOAD_DIR={machine.home / folder}")
+    for result in (machine.setup("--yes"), machine.run("openupscale.sh", "start")):
+        assert result.returncode != 0
+        assert "UPLOAD_DIR" in result.stderr and "inside" in result.stderr
+    assert "UPLOAD_DIR is inside" in machine.doctor().stdout
+    assert not (machine.home / "tv/uploads").exists()
+
+
 def test_doctor_names_a_runner_image_that_cannot_do_photos(machine: Machine) -> None:
     assert machine.setup("--build", "--cli", "--yes").returncode == 0
     assert "ok    the model runner image can do photos" in machine.doctor().stdout

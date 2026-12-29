@@ -4,7 +4,7 @@
 
 # The secret files are there, private, and readable by the containers. Their content is not looked at.
 check_secrets() {
-    local folder user bind
+    local folder user
     folder=$(secrets_dir)
     if [[ ! -s $folder/db_password ]]; then
         bad "the web app has no database password in $folder" "scripts/make_secrets.sh"
@@ -19,11 +19,10 @@ check_secrets() {
     fi
     ! grep -qE '^(POSTGRES_PASSWORD|PLEX_TOKEN)=.' "$ROOT/.env" \
         || warn "a secret is still in .env, where it is not used" "scripts/make_secrets.sh"
-    bind=$(env_value APP_BIND)
     if [[ -s $folder/household_passphrase_argon2 ]]; then
         ok "web app asks for the household passphrase"
-    elif [[ ${bind:-127.0.0.1} != 127.* ]]; then
-        warn "web app is open to your network without sign-in" "scripts/set_passphrase.sh"
+    elif open_without_signin; then
+        warn "web app is open to your network without sign-in, also for uploads" "scripts/set_passphrase.sh"
     fi
 }
 
@@ -49,6 +48,11 @@ check_app() {
         [[ -d $folder ]] \
             || bad "web app: the $name folder does not exist: $folder" "./setup-openupscale.sh --web (see --help)"
     done
+    # In a subshell, because it stops at what it finds.
+    (check_upload_dir) 2> /dev/null \
+        || bad "web app: UPLOAD_DIR is inside a media folder or shares a folder with OUTPUT_DIR: ${upload_dir:?}" \
+            "choose another folder in .env"
+    [[ -d $upload_dir ]] || warn "web app: the folder for uploads does not exist: $upload_dir" "./openupscale.sh start"
     command -v docker > /dev/null && docker compose version > /dev/null 2>&1 || return 0
     check_secrets
     check_migration

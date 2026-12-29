@@ -250,7 +250,8 @@ cmd_stack() { # cmd_stack <start|stop|status|logs> [service]
             [[ -s $(secrets_dir)/db_password ]] || "$ROOT/scripts/make_secrets.sh"
             ! card_twice "$(app_cards)" || die "a card is named more than once in ${card_settings[*]} in .env"
             outside_media ENGINE_CACHE_DIR "$engine_cache"
-            mkdir -p "$engine_cache"
+            check_upload_dir
+            mkdir -p "$engine_cache" "${upload_dir:?}"
             docker compose up -d "$@"
             ;;
         stop) docker compose down "$@" ;; # named volumes are kept

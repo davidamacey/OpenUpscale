@@ -11,6 +11,9 @@ temp/
 # Output videos (store elsewhere)
 output/
 
+# What people upload in the web app
+/uploads/
+
 # Logs
 logs/
 *.log

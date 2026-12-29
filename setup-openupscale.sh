@@ -391,7 +391,7 @@ inside() {
 
 # The draft's folders: media present, writable ones outside them. Changes nothing.
 check_folders() {
-    local name folder media_name source_dir parent
+    local name folder media_name source_dir parent results
     cd "$ROOT"
     for media_name in MEDIA_TV MEDIA_MOVIES MEDIA_HOME MEDIA_PICTURES; do
         folder=$(env_value "$media_name" "$draft")
@@ -401,8 +401,10 @@ check_folders() {
     done
     [[ $(realpath -m -- "$(env_value MODEL_STORE_DIR "$draft")") == "$(realpath -m -- "$model_store")" ]] \
         || die "MODEL_STORE_DIR is another folder in your shell than in .env: give --models-dir DIR to choose"
-    for name in OUTPUT_DIR WORK_DIR MODEL_STORE_DIR ENGINE_CACHE_DIR; do
+    for name in OUTPUT_DIR WORK_DIR MODEL_STORE_DIR ENGINE_CACHE_DIR UPLOAD_DIR; do
         folder=$(env_value "$name" "$draft")
+        # Settings from before there were uploads do not name it.
+        [[ $name != UPLOAD_DIR ]] || folder=${folder:-uploads}
         # By default the engines are in the model store.
         [[ -n $folder || $name != ENGINE_CACHE_DIR ]] || continue
         [[ -n $folder ]] || die "$name is not set in .env"
@@ -414,6 +416,10 @@ check_folders() {
         while [[ ! -e $parent ]]; do parent=$(dirname "$parent"); done
         [[ -d $parent && -w $parent ]] || die "$name is not writable: $folder"
     done
+    # Uploads are deleted some time after their last use.
+    results=$(env_value OUTPUT_DIR "$draft")
+    ! inside "$folder" "$results" && ! inside "$results" "$folder" \
+        || die "UPLOAD_DIR and OUTPUT_DIR must not be inside each other: $results"
 }
 
 make_folders() {
@@ -422,6 +428,8 @@ make_folders() {
     for name in OUTPUT_DIR WORK_DIR MODEL_STORE_DIR; do
         mkdir -p "$(env_value "$name" "$draft")"
     done
+    name=$(env_value UPLOAD_DIR "$draft")
+    mkdir -p "${name:-uploads}"
 }
 
 # The model store is never written inside a media folder, whether or not the web app is installed.
@@ -568,6 +576,10 @@ if ((web)); then
         echo "  Web app: running, open http://127.0.0.1:$port"
     else
         echo "  Web app: cd $ROOT && ./openupscale.sh start, then open http://127.0.0.1:$port"
+    fi
+    if open_without_signin; then
+        echo "  Note:    everybody on your network can use the web app, upload files to this machine and download"
+        echo "           results. To ask for a passphrase: scripts/set_passphrase.sh. No uploads: UPLOADS=off in .env"
     fi
 fi
 echo "  Try:     cd $ROOT && ./openupscale.sh preview <some video>"
