@@ -39,7 +39,8 @@ def test_an_rgb_profile_and_its_values_are_kept(tmp_path: Path, name: str, suffi
     photo = read(make.tagged(tmp_path / f"a{suffix}", make.patches(), profile))
     assert photo.profile == profile
     assert photo.notes == ()
-    assert np.abs(photo.pixels.astype(int) - make.patches().astype(int)).max() <= 2
+    # The values as they are, read as sRGB values on both sides.
+    assert make.delta_e(photo.pixels, make.patches()) <= 2
 
 
 def test_an_untagged_picture_stays_untagged(tmp_path: Path) -> None:
@@ -53,7 +54,7 @@ def test_a_linear_profile_is_converted_to_srgb_in_16_bits(tmp_path: Path) -> Non
     photo = read(make.tagged(tmp_path / "a.png", make.patches(), linear))
     expected = make.srgb_of_linear(make.patches() / 255) * 65535
     assert photo.pixels.dtype == np.uint16
-    assert np.abs(photo.pixels - expected).max() < 700
+    assert make.delta_e(photo.pixels / 257, expected / 257) <= 2
     assert photo.profile is not None and photo.profile != linear
     assert any("linear" in note for note in photo.notes)
 
@@ -108,7 +109,7 @@ def test_cmyk_with_a_profile_is_converted(tmp_path: Path) -> None:
     photo = read(make.cmyk_jpeg(tmp_path / "a.jpg"))
     assert photo.pixels.dtype == np.uint16
     assert photo.pixels.shape[2] == 3
-    assert np.abs(photo.pixels / 257 - make.cmyk_as_srgb()).max() < 4
+    assert make.delta_e(photo.pixels / 257, make.cmyk_as_srgb()) <= 2
     assert any("CMYK" in note for note in photo.notes)
 
 
@@ -219,6 +220,34 @@ def test_visible_black_is_not_filled(tmp_path: Path) -> None:
     assert pixels[0, 5].tolist() == [200, 200, 200]
 
 
+def test_the_extras_that_are_left_behind_are_noted(tmp_path: Path) -> None:
+    notes = " / ".join(read(make.camera_jpeg(tmp_path / "a.jpg")).notes)
+    assert "gain map" in notes and "motion photo" in notes and "depth" not in notes
+    depth = tmp_path / "b.jpg"
+    xmp = make.EXTRAS_XMP.replace(b"photos/1.0/container/item/", b"photos/1.0/depthmap/")
+    Image.new("RGB", (8, 8)).save(depth, xmp=xmp)
+    assert any("depth map" in note for note in read(depth).notes)
+    assert read(make.oriented(tmp_path / "c.jpg", 1)).notes == ()
+
+
+def test_the_extras_of_a_heic_are_noted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """pillow-heif cannot write auxiliary pictures, so what it would report is put in its place."""
+    import pillow_heif
+
+    path = make.oriented(tmp_path / "a.heic", 1)
+    real = pillow_heif.open_heif
+
+    def with_extras(*args: object, **kwargs: object) -> object:
+        file = real(*args, **kwargs)
+        file[0].info["aux"] = {"urn:com:apple:photo:2020:aux:hdrgainmap": [2]}
+        file[0].info["depth_images"] = [object()]
+        return file
+
+    monkeypatch.setattr(pillow_heif, "open_heif", with_extras)
+    notes = " / ".join(read(path).notes)
+    assert "gain map" in notes and "depth map" in notes
+
+
 def test_a_fully_transparent_picture_is_read(tmp_path: Path) -> None:
     Image.new("RGBA", (8, 8), (0, 0, 0, 0)).save(tmp_path / "a.png")
     assert read(tmp_path / "a.png").alpha.max() == 0
@@ -255,6 +284,9 @@ def test_a_hostile_name_is_only_a_name(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
     make.oriented(tmp_path / name, 1)
+    (tmp_path / "below").mkdir()
+    monkeypatch.chdir(tmp_path / "below")
+    assert read(Path("..") / name).pixels.shape == (32, 48, 3)
     monkeypatch.chdir(tmp_path)
     assert read(Path(name)).pixels.shape == (32, 48, 3)
 

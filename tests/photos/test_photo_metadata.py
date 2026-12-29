@@ -184,6 +184,11 @@ def test_a_hostile_name_is_only_a_name(
     target = result(folder)
     metadata.transfer(Path(name), Path(target.name), size=(96, 64), done=DONE)
     assert tags(target)["IFD0:Make"] == "Cam"
+    (folder / "below").mkdir()
+    monkeypatch.chdir(folder / "below")
+    up = result(folder, ".png")
+    metadata.transfer(Path("..") / name, Path("..") / up.name, size=(96, 64), done=DONE)
+    assert tags(up)["IFD0:Make"] == "Cam"
 
 
 def test_a_config_file_of_the_user_is_not_loaded(

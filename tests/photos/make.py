@@ -104,6 +104,22 @@ def tagged(path: Path, pixels: np.ndarray, profile: bytes | None) -> Path:
     return path
 
 
+def delta_e(shown: np.ndarray, expected: np.ndarray) -> float:
+    """The largest CIEDE2000 difference between two arrays of sRGB values, 0 to 255."""
+    labs = []
+    for values in (shown, expected):
+        data = np.asarray(values, np.float32)
+        height, width, bands = data.shape
+        # scRGB is linear sRGB.
+        linear = np.where(
+            data <= 0.04045 * 255, data / 255 / 12.92, ((data / 255 + 0.055) / 1.055) ** 2.4
+        )
+        linear = np.ascontiguousarray(linear, np.float32)
+        image = pyvips.Image.new_from_memory(linear.data, width, height, bands, "float")
+        labs.append(image.copy(interpretation="scrgb").colourspace("lab"))
+    return labs[0].dE00(labs[1]).max()
+
+
 def cmyk_values() -> np.ndarray:
     values = (
         (0, 200, 220, 0),
