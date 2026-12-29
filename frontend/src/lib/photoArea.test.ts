@@ -1,19 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { areaText, middleOf, MOST_SHOWN, moved } from './photoArea';
+import { areaAt, areaText, MIDDLE, MOST_SHOWN } from './photoArea';
 
 const photo = { width: 4000, height: 3000 };
 
 it('starts in the middle, as large as can be shown, and never larger than the photo', () => {
-  expect(middleOf(photo, 2)).toEqual({ x: 1488, y: 988, w: 1024, h: 1024 });
-  expect(middleOf(photo, 4)).toEqual({ x: 1744, y: 1244, w: 512, h: 512 });
-  expect(middleOf({ width: 301, height: 3000 }, 2)).toEqual({ x: 0, y: 988, w: 301, h: 1024 });
+  expect(areaAt(photo, 2, MIDDLE)).toEqual({ x: 1488, y: 988, w: 1024, h: 1024 });
+  expect(areaAt(photo, 4, MIDDLE)).toEqual({ x: 1744, y: 1244, w: 512, h: 512 });
+  expect(areaAt({ width: 301, height: 3000 }, 2, MIDDLE)).toEqual({
+    x: 0,
+    y: 988,
+    w: 301,
+    h: 1024,
+  });
 });
 
 it('stays inside the photo, on whole pixels', () => {
-  const area = middleOf(photo, 2);
-  expect(moved(area, photo, -10.4, 20.6)).toEqual({ ...area, x: 1478, y: 1009 });
-  expect(moved(area, photo, -9999, 9999)).toEqual({ ...area, x: 0, y: 1976 });
+  expect(areaAt(photo, 2, { x: 0.3333, y: 0.5 })).toMatchObject({ x: 821, y: 988 });
+  expect(areaAt(photo, 2, { x: 0, y: 1 })).toMatchObject({ x: 0, y: 1976 });
 });
 
 it('is written as the api reads it', () => {

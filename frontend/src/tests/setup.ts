@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach } from 'vitest';
 import { optionsStore, photoOptionsStore } from '#lib/stores/options.svelte.js';
+import { photoWork } from '#lib/stores/photoWork.svelte.js';
 import { OPTIONS, resetServer } from './server';
 
 export const screenSize = { width: 1280 };
@@ -67,8 +68,10 @@ beforeEach(() => {
   localStorage.clear();
   optionsStore.data = OPTIONS;
   photoOptionsStore.data = null;
+  photoWork.reset();
 });
 afterEach(() => {
   localStorage.clear();
   screenSize.width = 1280;
 });
+window.scrollTo = () => undefined;

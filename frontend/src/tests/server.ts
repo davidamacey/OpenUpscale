@@ -5,11 +5,14 @@ import type {
   Choice,
   Engine,
   Job,
+  MediaEntry,
   Options,
   Output,
   OutputSettings,
   Page,
+  PhotoInfo,
   PhotoOptions,
+  PhotoPlan,
   Preferences,
   Preset,
   Queue,
@@ -261,6 +264,43 @@ export const readyRound = (changed: Partial<Round> = {}): Round => ({
       outputs: [output('out-a', 'A'), output('out-b', 'B')],
     },
   ],
+  ...changed,
+});
+
+export const photo = (name: string, changed: Partial<MediaEntry> = {}): MediaEntry => ({
+  name,
+  path: name,
+  is_dir: false,
+  size_bytes: 4e6,
+  thumb_url: null,
+  title: null,
+  subtitle: null,
+  summary: null,
+  poster: false,
+  ...changed,
+});
+export const PHOTO_INFO: PhotoInfo = {
+  width: 4000,
+  height: 3000,
+  size_bytes: 4e6,
+  format: 'JPEG',
+  bits: 8,
+  colour: 'Display P3',
+  alpha: false,
+  notes: [],
+};
+export const photoPlan = (changed: Partial<PhotoPlan> = {}): PhotoPlan => ({
+  label: 'pictures',
+  new: 1,
+  unread: 0,
+  time_s: { low: 60, high: 120 },
+  size_bytes: { low: 8e6, high: 16e6 },
+  already: 0,
+  finished: 0,
+  skipped: 0,
+  too_long: 0,
+  refused: 0,
+  refusals: [],
   ...changed,
 });
 

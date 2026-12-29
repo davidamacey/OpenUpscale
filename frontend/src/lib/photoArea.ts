@@ -8,30 +8,30 @@ export const MOST_SHOWN = 2048;
 /** The longest side of an area of the source. */
 export const sideFor = (scale: PhotoScale): number => MOST_SHOWN / scale;
 
-const clamp = (value: number, most: number) => Math.min(Math.max(Math.round(value), 0), most);
+/** A point of a photo, as fractions of its width and height. */
+export interface Point {
+  x: number;
+  y: number;
+}
+export const MIDDLE: Point = { x: 0.5, y: 0.5 };
 
-/** As large as can be shown, around the middle of `within`. */
-function centred(within: Area, side: number): Area {
-  const w = Math.min(within.w, side);
-  const h = Math.min(within.h, side);
-  return {
-    x: within.x + Math.floor((within.w - w) / 2),
-    y: within.y + Math.floor((within.h - h) / 2),
-    w,
-    h,
-  };
+const part = (length: number, centre: number, side: number): [number, number] => {
+  const size = Math.min(length, side);
+  const start = Math.round(centre * length - size / 2);
+  return [Math.min(Math.max(start, 0), length - size), size];
+};
+
+/** As large as can be shown, around a point and inside the photo. */
+export function areaAt({ width, height }: Size, scale: PhotoScale, centre: Point): Area {
+  const [x, w] = part(width, centre.x, sideFor(scale));
+  const [y, h] = part(height, centre.y, sideFor(scale));
+  return { x, y, w, h };
 }
 
-export const middleOf = ({ width, height }: Size, scale: PhotoScale): Area =>
-  centred({ x: 0, y: 0, w: width, h: height }, sideFor(scale));
-
 /** The area itself, or its middle when the scale leaves no room for all of it. */
-export const fitted = (area: Area, scale: PhotoScale): Area => centred(area, sideFor(scale));
-
-export const moved = (area: Area, photo: Size, dx: number, dy: number): Area => ({
-  ...area,
-  x: clamp(area.x + dx, photo.width - area.w),
-  y: clamp(area.y + dy, photo.height - area.h),
-});
+export function fitted(area: Area, scale: PhotoScale): Area {
+  const inner = areaAt({ width: area.w, height: area.h }, scale, MIDDLE);
+  return { ...inner, x: area.x + inner.x, y: area.y + inner.y };
+}
 
 export const areaText = ({ x, y, w, h }: Area): string => [x, y, w, h].join();

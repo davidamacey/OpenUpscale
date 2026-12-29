@@ -50,6 +50,15 @@ export const api = {
   queuePreview: (previewId: string, outputId: string) =>
     post<T.QueuedBatch>(`/previews/${id(previewId)}/outputs/${id(outputId)}/queue`, {}),
   photoOptions: () => get<T.PhotoOptions>('/photos/options'),
+  browsePhotos: (root: string, path: string, cursor: string | null) =>
+    get<T.PhotoFolder>('/photos/browse', { root, path, cursor, limit: 100 }),
+  photoInfo: (root: string, path: string) => get<T.PhotoInfo>('/photos/info', { root, path }),
+  planPhotos: (body: T.PhotoJobsRequest) => post<T.PhotoPlan>('/photos/plan', body),
+  queuePhotos: (body: T.PhotoJobsRequest) => post<T.QueuedPhotos>('/photos/jobs', body),
+  previewPhoto: (body: T.PhotoPreviewRequest) => post<T.Preview>('/photos/previews', body),
+  photoPresets: () => get<T.PhotoPreset[]>('/photos/presets'),
+  createPhotoPreset: (body: T.PhotoPresetRequest) => post<T.PhotoPreset>('/photos/presets', body),
+  deletePhotoPreset: (presetId: string) => http.delete<void>(`/photos/presets/${id(presetId)}`),
   presets: () => get<T.Preset[]>('/presets'),
   createPreset: (body: T.PresetRequest) => post<T.Preset>('/presets', body),
   updatePreset: (presetId: string, body: T.PresetRequest) =>

@@ -128,7 +128,12 @@
       </div>
     {:else}
       <p class="text-body text-fg-2">
-        Pick excerpts on <a class="text-accent underline" href={resolve('/videos')}>Videos</a>.
+        {#if media === 'photo'}
+          Pick parts of photos on
+          <a class="text-accent underline" href={resolve('/photos')}>Photos</a>, below a preview.
+        {:else}
+          Pick excerpts on <a class="text-accent underline" href={resolve('/videos')}>Videos</a>.
+        {/if}
       </p>
     {/each}
     {#if cropped}

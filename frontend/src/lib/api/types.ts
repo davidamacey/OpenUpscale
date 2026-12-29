@@ -55,6 +55,17 @@ export type ClipRequest = Schemas['ClipRequest'];
 export type RoundRequest = Schemas['RoundRequest'];
 export type Scores = Schemas['Scores'];
 export type PhotoOptions = Sent<Schemas['PhotoOptions']>;
+export type PhotoFolder = Sent<Schemas['PhotoFolder']>;
+export type PhotoInfo = Sent<Schemas['PhotoInfo']>;
+export type PhotoPlan = Sent<Schemas['PhotoPlan']>;
+export type QueuedPhotos = Sent<Schemas['QueuedPhotos']>;
+export type PhotoPreset = Sent<Schemas['PhotoPreset']>;
+export type PhotoSettings = Sent<Schemas['PhotoSettings']>;
+/** What to make of a photo; every field is said. */
+export type PhotoRecipe = Sent<Schemas['PhotoRecipe']>;
+export type PhotoPresetRequest = Schemas['PhotoPresetRequest'];
+export type PhotoJobsRequest = Schemas['PhotoJobsRequest'];
+export type PhotoPreviewRequest = Schemas['PhotoPreviewRequest'];
 export type PhotoRoundRequest = Schemas['PhotoRoundRequest'];
 export type PhotoClipRequest = Schemas['PhotoClipRequest'];
 export type ProfileRequest = Schemas['ProfileRequest'];

@@ -1,10 +1,12 @@
 /** Lucide icons (ISC), one deep import each so the bundle holds only these. */
 import type { LucideIcon } from '@lucide/svelte';
+import Check from '@lucide/svelte/icons/check';
 import Columns2 from '@lucide/svelte/icons/columns-2';
 import Cpu from '@lucide/svelte/icons/cpu';
 import Download from '@lucide/svelte/icons/download';
 import Film from '@lucide/svelte/icons/film';
 import Folder from '@lucide/svelte/icons/folder';
+import Image from '@lucide/svelte/icons/image';
 import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 import List from '@lucide/svelte/icons/list';
 import LoaderCircle from '@lucide/svelte/icons/loader-circle';
@@ -29,11 +31,13 @@ import ZoomIn from '@lucide/svelte/icons/zoom-in';
 import ZoomOut from '@lucide/svelte/icons/zoom-out';
 
 export const ICONS = {
+  check: Check,
   'columns-2': Columns2,
   cpu: Cpu,
   download: Download,
   film: Film,
   folder: Folder,
+  image: Image,
   'layout-grid': LayoutGrid,
   list: List,
   'loader-circle': LoaderCircle,

@@ -8,11 +8,14 @@
   import PageHeader from '../ui/PageHeader.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import SyncedViewer from '../viewer/SyncedViewer.svelte';
+
+  import PhotoPreviewCard from './PhotoPreviewCard.svelte';
   import PreviewCard from './PreviewCard.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
-  import { formatTime } from '#lib/format.js';
+  import { clipText } from '#lib/clipText.js';
   import { poll } from '#lib/poll.js';
+  import { photoOptionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import type { Engine, Preview } from '#lib/api/types.js';
 
@@ -25,7 +28,10 @@
   let stop = () => {};
 
   const isLive = $derived(preview?.status === 'queued' || preview?.status === 'running');
-  const shown = $derived(preview?.outputs.filter((output) => output.video_url) ?? []);
+  const photo = $derived(preview?.media === 'photo');
+  const shown = $derived(
+    preview?.outputs.filter((output) => output.video_url ?? output.picture_url) ?? []
+  );
   const made = $derived(preview?.outputs.filter((output) => output.status === 'done').length ?? 0);
   const nameOf = (engine: string) => engines.find((e) => e.id === engine)?.name ?? engine;
 
@@ -34,7 +40,9 @@
     // Stops when it is made, which leaves a playing viewer alone.
     stop = poll(async () => {
       try {
-        preview = await api.preview(id);
+        const next = await api.preview(id);
+        if (next.media === 'photo' && !photoOptionsStore.data) await photoOptionsStore.load();
+        preview = next;
         error = '';
       } catch (err) {
         error = errorText(err);
@@ -64,12 +72,13 @@
 {#if error}<ErrorState message={error} onretry={watch} />{/if}
 
 {#if preview}
-  <PageHeader
-    title="Preview"
-    description="{preview.source}, from {formatTime(preview.start_s ?? 0)} for {preview.seconds} s"
-  >
+  <PageHeader title="Preview" description={clipText(preview)}>
     {#snippet actions()}
-      <a href={resolve('/videos')} class="btn">Videos</a>
+      {#if photo}
+        <a href={resolve('/photos')} class="btn">Photos</a>
+      {:else}
+        <a href={resolve('/videos')} class="btn">Videos</a>
+      {/if}
     {/snippet}
   </PageHeader>
 
@@ -108,19 +117,26 @@
   {:else}
     <SyncedViewer
       label="Preview viewer"
+      media={preview.media}
       clip={{ ...preview, outputs: shown }}
       start={{ shown: shown.length - 1, layout: 'wipe', against: shown[0].id }}
       bind:broken
     />
     <p class="my-3 text-meta text-fg-3">
-      Copies for the browser: they show what the model and the motion repair do, not how the file is
-      compressed. A preview is not a blind result and counts for nothing in Judge.
+      {photo
+        ? 'Pictures for the browser, without loss: they show what the model does, not how the file is compressed.'
+        : 'Copies for the browser: they show what the model and the motion repair do, not how the file is compressed.'}
+      A preview is not a blind result and counts for nothing in Judge.
     </p>
   {/if}
   {#if !isLive && preview.status !== 'cancelled'}
     <div class="card-grid">
       {#each preview.outputs as output (output.id)}
-        <PreviewCard previewId={preview.id} {output} engine={nameOf(output.engine)} />
+        {#if photo}
+          <PhotoPreviewCard previewId={preview.id} {output} engine={nameOf(output.engine)} />
+        {:else}
+          <PreviewCard previewId={preview.id} {output} engine={nameOf(output.engine)} />
+        {/if}
       {/each}
     </div>
   {/if}
