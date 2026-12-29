@@ -1,11 +1,13 @@
 import { render, screen, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AppSidebar from '#lib/components/shell/AppSidebar.svelte';
 import { lastSection, rememberSection } from '#lib/lastSection.js';
+import { systemStore } from '#lib/stores/system.svelte.js';
 import { load } from '../routes/+page';
 import PhotosPage from '../routes/photos/+page.svelte';
 import { openAt } from './navigation.svelte';
-import { answer, page } from './server';
+import { answer, ENGINES, page, SYSTEM } from './server';
 
 vi.mock('$app/state', () => import('./navigation.svelte'));
 vi.mock('$app/navigation', () => import('./navigation.svelte'));
@@ -17,7 +19,6 @@ describe('getting around', () => {
     render(AppSidebar);
     const links = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link');
     expect(links.map((link) => link.textContent.trim())).toEqual([
-      'OpenUpscale',
       'Videos',
       'Photos',
       'Queue',
@@ -25,8 +26,31 @@ describe('getting around', () => {
       'Models',
       'Settings',
     ]);
-    expect(links[0]).toHaveAttribute('href', '/');
-    expect(links.filter((link) => link.ariaCurrent === 'page')).toEqual([links[2]]);
+    expect(links.filter((link) => link.ariaCurrent === 'page')).toEqual([links[1]]);
+  });
+
+  it('says what the app is when the logo is clicked', async () => {
+    systemStore.data = SYSTEM;
+    answer('GET /engines', () => ENGINES);
+    render(AppSidebar);
+    const logo = screen.getByRole('button', { name: 'About OpenUpscale' });
+    await userEvent.click(logo);
+    const dialog = screen.getByRole('dialog', { name: 'About OpenUpscale' });
+    expect(
+      within(dialog).getByText(/OpenUpscale 0\.1\.0, licensed under the GNU AGPL/)
+    ).toBeVisible();
+    expect(within(dialog).getByRole('link', { name: 'source code' })).toHaveAttribute(
+      'href',
+      'https://github.com/davidamacey/OpenUpscale'
+    );
+    expect(within(dialog).getByRole('link', { name: 'documentation' })).toHaveAttribute(
+      'href',
+      'https://davidamacey.github.io/OpenUpscale/'
+    );
+    await within(dialog).findByText('Engine span');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(logo).toHaveFocus();
   });
 
   it('opens videos first, and then what was used last', async () => {
