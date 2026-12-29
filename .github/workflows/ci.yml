@@ -43,8 +43,8 @@ jobs:
           python -m venv .venv
           .venv/bin/pip install -r requirements-dev.txt
           (cd frontend && npm ci --no-fund)
-      - name: Install ffmpeg, which the tests generate their clips with
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install ffmpeg, which the tests generate their clips with, and ExifTool for the photo tests
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libimage-exiftool-perl
       - name: Install hadolint
         run: |
           mkdir -p "$HOME/.local/bin"
