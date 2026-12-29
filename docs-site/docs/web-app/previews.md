@@ -1,6 +1,6 @@
 # Previews
 
-**Preview a few seconds first**, below the settings of a video, makes 3 to 15 seconds with the settings as they are now. The preview goes before the next video in the queue.
+**Preview**, the third step on Videos, makes 3 to 15 seconds with the settings as they are now. The preview goes before the next video in the queue.
 
 - You see it in step with the original and a plain resize.
 - **Compare with other settings** keeps the current ones and lets you change them, for up to three versions side by side. This is how to compare two clean-ups or two qualities.

@@ -30,6 +30,7 @@ def test_gpus_come_from_the_worker(client, context, monkeypatch):
         "output",
         "models",
         "work",
+        "uploads",
     }
 
 

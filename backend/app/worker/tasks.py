@@ -30,6 +30,7 @@ from app.worker import (
     render,
     room,
     source_scan,
+    uploads,
     upscale,
 )
 from app.worker.celery_app import make_celery
@@ -136,6 +137,11 @@ def index_library() -> None:
 @app.task(name="openupscale.scans")
 def run_scans() -> None:
     source_scan.run_waiting(context())
+
+
+@app.task(name="openupscale.uploads")
+def check_uploads() -> None:
+    uploads.run_waiting(context())
 
 
 @worker_ready.connect

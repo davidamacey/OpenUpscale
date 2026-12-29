@@ -14,6 +14,16 @@ outside_media() { # outside_media <what it is> <folder>
     done
 }
 
+# Uploads are deleted some time after their last use, so nothing else may be among them.
+check_upload_dir() {
+    local results
+    outside_media UPLOAD_DIR "${upload_dir:?}"
+    results=${OUTPUT_DIR:-$(env_value OUTPUT_DIR)}
+    results=$(realpath -m -- "$(from_root "${results:-output}")")
+    [[ $(realpath -m -- "$upload_dir")/ != "$results"/* && $results/ != "$(realpath -m -- "$upload_dir")"/* ]] \
+        || die "UPLOAD_DIR and OUTPUT_DIR must not be inside each other: $results"
+}
+
 # Refuse to write into a media library: the folder being read, or a media folder.
 check_output_dir() { # check_output_dir <input>
     local src out

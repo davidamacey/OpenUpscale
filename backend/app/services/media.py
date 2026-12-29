@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 from app import schemas
-from app.config import Settings
+from app.config import UPLOADS, Settings
 from app.services.errors import Invalid, NotFound, ServiceError
 from photos import formats
 
@@ -43,8 +43,9 @@ def is_empty(folder: Path) -> bool:
 
 
 def roots(settings: Settings) -> list[str]:
-    """The media folders with something in them."""
-    return [name for name, path in settings.media_roots().items() if not is_empty(path)]
+    """The mounted media folders with something in them."""
+    found = settings.media_roots()
+    return [name for name, path in found.items() if name != UPLOADS and not is_empty(path)]
 
 
 def root_dir(settings: Settings, root: str) -> Path:

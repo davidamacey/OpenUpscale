@@ -381,6 +381,53 @@ class PreviewOutput(Public, ForPhotos, Base):
     fps: Mapped[float | None]
 
 
+class UploadSet(Public, Timed, OfMedium, Base):
+    """Photos or videos that were uploaded together, in a folder of their own."""
+
+    __tablename__ = "upload_sets"
+    # The list of one medium, newest first.
+    __table_args__ = (Index(None, "media", "id"),)
+
+    # What people call it, such as the folder it was.
+    name: Mapped[str] = mapped_column(String(120))
+    # Its folder below the upload folder.
+    folder: Mapped[str] = mapped_column(String(32), unique=True)
+    # Of its files, kept with them, so that a new file is weighed against a handful of rows. The bytes are those that
+    # were declared, also while they arrive; a refused file has none.
+    files: Mapped[int] = mapped_column(default=0, server_default="0")
+    bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    last_used_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now()
+    )
+
+
+class UploadFile(Public, Timed, Leased, Base):
+    """One uploaded file. Its lease is that of the check; its public id is also the id of its transfer."""
+
+    __tablename__ = "upload_files"
+    __table_args__ = (
+        UniqueConstraint("set_id", "path"),
+        # The files of a set in their order, and how many have each status.
+        Index(None, "set_id", "id"),
+        # The sweep reads those that arrive and those to be checked.
+        Index(None, "status", "id"),
+    )
+
+    set_id: Mapped[int] = mapped_column(BigKey, ForeignKey("upload_sets.id", ondelete="CASCADE"))
+    set: Mapped[UploadSet] = relationship()
+    # Below the folder of its set.
+    path: Mapped[str] = mapped_column(Text)
+    # As the browser named it.
+    original: Mapped[str] = mapped_column(Text)
+    bytes: Mapped[int] = mapped_column(BigInteger)
+    # When it was changed last on the sender's machine: with the name and the size it tells a file that is chosen again.
+    modified_ms: Mapped[int] = mapped_column(BigInteger)
+    # receiving, checking, ready or refused.
+    status: Mapped[str] = mapped_column(String(16))
+    # Why it was refused, for people.
+    note: Mapped[str | None] = mapped_column(Text)
+
+
 class MediaFile(Public, Base):
     """One video of the media folders, as the indexer last saw it. Only for search: a path from the browser is
     always resolved on the disk."""

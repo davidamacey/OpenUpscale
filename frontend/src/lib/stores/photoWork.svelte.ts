@@ -57,6 +57,17 @@ class PhotoWork {
     ];
   }
 
+  /** A folder that was deleted. */
+  forget(root: string, path: string): void {
+    const gone = (one: Picked) =>
+      one.root === root && (one.entry.path === path || one.entry.path.startsWith(`${path}/`));
+    this.chosen = this.chosen.filter((one) => !gone(one));
+    if (this.looked && gone(this.looked)) this.#look(null);
+    if (this.root === root && (this.path === path || this.path.startsWith(`${path}/`))) {
+      this.path = '';
+    }
+  }
+
   #look(picked: Picked | null): void {
     this.looked = picked;
     this.centre = MIDDLE;

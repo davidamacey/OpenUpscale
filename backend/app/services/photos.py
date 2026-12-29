@@ -24,6 +24,7 @@ from app.services import (
     photo_files,
     photo_options,
     placing,
+    uploads,
 )
 from app.services.errors import Invalid, NotFound
 from app.services.photo_files import PhotoFacts
@@ -320,7 +321,7 @@ def plan(
         )
         size_bytes = rates.size(wanted.scale, wanted.settings, every)
     return schemas_photos.PhotoPlan(
-        label=found.chosen.label,
+        label=uploads.readable(session, found.chosen.label),
         new=len(found.new),
         unread=unread,
         time_s=time_s,
@@ -342,7 +343,7 @@ def store(
 ) -> schemas_photos.QueuedPhotos:
     batch = None
     if found.new:
-        batch = Batch(label=found.chosen.label)
+        batch = Batch(label=uploads.readable(session, found.chosen.label))
         batches_repo.add(session, batch)
         session.flush()
         repo.add_jobs(

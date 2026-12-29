@@ -279,7 +279,9 @@ The same blind flow. A clip is an area of a photo, the player is the image pane,
 
 ### Protocol
 
-[tus 1.0](https://tus.io/protocols/resumable-upload): a file is sent in parts, and after a break the client asks how far it came. A film of 30 GB over WiFi needs that. The server is a router inside the api, so the passphrase and the check against other sites (`backend/app/api/guard.py`) cover it without extra code. tuspyserver has one maintainer: it is pinned, wrapped in one file, and tusd is the fallback. It keeps one request in memory until it is written, so parts are 32 MB and nginx refuses more than 64 MB (`proxy_request_buffering off`, since the proxy's `/tmp` is memory). Uploads without a length and joined uploads are refused.
+[tus 1.0](https://tus.io/protocols/resumable-upload): a file is sent in parts, and after a break the client asks how far it came. A film of 30 GB over WiFi needs that. The server is a router inside the api, so the passphrase and the check against other sites (`backend/app/api/guard.py`) cover it without extra code. tuspyserver has one maintainer: it is pinned, wrapped in one file, and tusd is the fallback. It keeps one request in memory until it is written, so parts are 8 MB (a phone loses little when it breaks off), and nginx and the api refuse more than 16 MB (`proxy_request_buffering off`, since the proxy's `/tmp` is memory). Uploads without a length and joined uploads are refused, and at most 16 parts come in at once.
+
+Relied on: [tuspyserver 4.4.7](https://pypi.org/project/tuspyserver/4.4.7/) (router and its hooks), [Uppy's Tus](https://uppy.io/docs/tus/) (`chunkSize`, `limit`, `retryDelays`, `uploadUrl` to go on), [nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_request_buffering) (`proxy_request_buffering`, `client_max_body_size`).
 
 ### Where files are
 
@@ -296,7 +298,7 @@ A browser's file name is only text: `/` and `..` separate folders and are resolv
 | Free space that stays | 10 GB, the existing preference | Settings page |
 | Files in a set; at once | 5,000; 4 | constants |
 | One photo; one video | 1 GB; what is left of the total | constants |
-| Kept | 7 days after last use; unfinished parts 1 day. Never while a job, preview or round needs it | `UPLOAD_KEEP_DAYS` |
+| Kept | 7 days after last use; unfinished parts 1 day; a folder that no upload knows, 7 days. Never while a job, preview or round needs it | `UPLOAD_KEEP_DAYS` |
 
 Four settings, all with a default. **Without a passphrase** everybody who can open the page can upload, see and download, as they can queue and see videos today. The bounds above hold, other sites are refused, and the page listens on `127.0.0.1` unless the owner changes `APP_BIND`. **With the passphrase** the same routes need the sign-in. Setup says this when both `APP_BIND` is open and no passphrase is set.
 
@@ -451,7 +453,7 @@ Starts when 2A is merged; 3C after 2D.
 | Lane | Files | Its checks |
 | --- | --- | --- |
 | 3A uploads | `backend/migrations/versions/0021_uploads.py`, `backend/app/models.py`, `backend/app/schemas_uploads.py`, `backend/app/api/uploads.py`, `backend/app/services/uploads.py`, `backend/app/repositories/uploads.py`, `backend/app/worker/{uploads,recover,cleanup,tasks}.py`, `backend/app/config.py`, `tests/backend/test_uploads*.py`, `tests/db/` | its tests |
-| 3B downloads and deployment | `backend/app/api/downloads.py`, `backend/app/services/downloads.py`, `docker-compose*.yml`, `.env.example`, `frontend/nginx/nginx.conf`, `setup-openupscale.sh`, `scripts/{doctor,place}.sh`, `scripts/guards/guards.toml` (prefix `UPLOAD`), `tests/test_{nginx,setup,place}.py`, `tests/backend/test_downloads.py` | its tests |
+| 3B downloads and deployment | `backend/app/api/downloads.py`, `backend/app/services/downloads.py`, `docker-compose*.yml`, `.env.example`, `frontend/nginx/nginx.conf`, `setup-openupscale.sh`, `scripts/{doctor,place}.sh`, `scripts/guards/guards.toml` (prefix `UPLOAD`), `tests/test_{nginx,setup,place}.py`, `tests/backend/test_result_downloads.py` | its tests |
 | 3C pages | `frontend/src/lib/upload/`, components `upload/` and `results/`, the two pages, Settings, `frontend/package.json` | check, test, lint, knip, build |
 
 Merge: 3A, 3B, 3C. **Exit**: a phone sends 20 photos over WiFi and downloads the zip; a 20 GB video survives a reload, a sleeping laptop and `docker compose restart api`; the limit, a full disk and the clean-up were each seen; the passphrase covers every new route; an update from 0.2.0 with the setup script keeps everything and adds the folder.

@@ -9,6 +9,7 @@
   import ViewSwitch from '#lib/components/media/ViewSwitch.svelte';
   import FoundJobs from '#lib/components/queue/FoundJobs.svelte';
   import QueueStrip from '#lib/components/queue/QueueStrip.svelte';
+  import UploadPanel from '#lib/components/upload/UploadPanel.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import ErrorState from '#lib/components/ui/ErrorState.svelte';
   import FilterSelect from '#lib/components/ui/FilterSelect.svelte';
@@ -17,6 +18,7 @@
   import PickBar from '#lib/components/ui/PickBar.svelte';
   import SearchBox from '#lib/components/ui/SearchBox.svelte';
   import SectionTabs from '#lib/components/ui/SectionTabs.svelte';
+  import Segmented from '#lib/components/ui/Segmented.svelte';
   import Step from '#lib/components/ui/Step.svelte';
   import WorkPanel from '#lib/components/ui/WorkPanel.svelte';
   import { api } from '#lib/api/index.js';
@@ -27,7 +29,8 @@
   import { basket } from '#lib/stores/basket.svelte.js';
   import { optionsStore } from '#lib/stores/options.svelte.js';
   import { UrlFilters } from '#lib/urlFilters.svelte.js';
-  import type { Engine, MediaEntry, MediaHit, Preset } from '#lib/api/types.js';
+  import { FROM, UPLOADS, type From } from '#lib/upload/from.js';
+  import type { Engine, MediaEntry, MediaHit, Preset, UploadSet } from '#lib/api/types.js';
 
   let roots = $state<string[] | null>(null);
   let engines = $state<Engine[]>([]);
@@ -46,10 +49,16 @@
   const address = new UrlFilters('/videos', { view: ['results'] });
   const results = $derived(address.values.view === 'results');
   const nameOf = (id: string) => engines.find((engine) => engine.id === id)?.name ?? id;
+  const from = $derived<From>(root === UPLOADS ? 'upload' : 'folder');
+  /** The upload that is open. */
+  let upload = $state.raw<UploadSet | null>(null);
+  const folderName = $derived(
+    upload
+      ? [upload.name, ...path.split('/').slice(1)].join('/')
+      : [root, path].filter(Boolean).join('/')
+  );
   const target = $derived(
-    file
-      ? (file.entry.title ?? file.entry.name)
-      : `Every video in ${[root, path].filter(Boolean).join('/')}`
+    file ? (file.entry.title ?? file.entry.name) : `Every video in ${folderName}`
   );
 
   const resolutions = labels(optionsStore.all.resolutions);
@@ -64,7 +73,7 @@
     })
   );
   let searched = $state(0);
-  const searching = $derived(filters.any);
+  const searching = $derived(from === 'folder' && filters.any);
   const source = $derived.by(() => {
     const { values } = filters;
     const [folder, inside] = [root, path];
@@ -80,6 +89,28 @@
   function open(next: string) {
     path = next;
     file = null;
+  }
+
+  function turnTo(next: From) {
+    root = next === 'upload' ? UPLOADS : (roots?.[0] ?? '');
+    upload = null;
+    open('');
+  }
+
+  async function openUpload(set: UploadSet) {
+    root = UPLOADS;
+    upload = set;
+    open(set.path);
+    if (set.ready !== 1) return;
+    // A single video is what is wanted.
+    try {
+      const { items } = await api.browse(UPLOADS, set.path, null);
+      if (path === set.path && items.length === 1 && !items[0].is_dir) {
+        file = { root: UPLOADS, entry: items[0] };
+      }
+    } catch {
+      // The list below says what is wrong.
+    }
   }
 
   function onqueued() {
@@ -104,7 +135,7 @@
       ]);
       [roots, engines, presets] = [found, models, all];
       preferred = preferences.default_preset;
-      root ||= found[0] ?? '';
+      root ||= found[0] ?? UPLOADS;
     } catch (err) {
       error = errorText(err);
     }
@@ -134,6 +165,24 @@
         />
       {/snippet}
     </FileDetails>
+  {/key}
+{/snippet}
+
+{#snippet videos()}
+  {#key searching || `${root}/${path}`}
+    <MediaList
+      {source}
+      empty={searching
+        ? { title: 'Nothing matches', description: 'Try fewer words or another filter.' }
+        : { title: 'Nothing here', description: 'This folder holds no videos.' }}
+      {view}
+      selected={chosen}
+      onopen={open}
+      onselect={(entry) => {
+        file = { root: 'root' in entry ? String(entry.root) : root, entry };
+        drawer = true;
+      }}
+    />
   {/key}
 {/snippet}
 
@@ -168,68 +217,74 @@
     </div>
   {:else if error}
     <ErrorState message={error} onretry={load} />
-  {:else if roots && !roots.length}
-    <EmptyState
-      icon="folder"
-      title="No media folders"
-      description="No media folder has anything in it. Set them in the .env file and start the app again. Videos are only ever read there."
-    />
   {:else if roots}
     <div class="grid items-start gap-4 pb-20 lg:grid-cols-[minmax(0,1fr)_25rem] lg:pb-0">
       <Step number={1} title="Pick a video or a folder">
-        <div class="flex flex-wrap items-center gap-2" role="search">
-          <SearchBox
-            label="Search title, show, S07E03"
-            value={filters.values.q ?? ''}
-            onsearch={(text) => filters.set('q', text)}
-          />
-          <FilterSelect
-            label="Type"
-            all="All types"
-            options={Object.fromEntries(roots.map((name) => [name, name]))}
-            value={filters.values.root}
-            onchange={(value) => filters.set('root', value)}
-          />
-          <FilterSelect
-            label="Resolution"
-            all="Any resolution"
-            options={resolutions}
-            value={filters.values.resolution}
-            onchange={(value) => filters.set('resolution', value)}
-          />
-          <FilterSelect
-            label="Upscales"
-            all="With or without upscale"
-            options={UPSCALED}
-            value={filters.values.upscaled}
-            onchange={(value) => filters.set('upscaled', value)}
-          />
+        <div class="max-w-sm">
+          <Segmented label="Where from" hidden choices={FROM} bind:value={() => from, turnTo} />
         </div>
-        <IndexStatus onfinished={() => (searched += 1)} />
-        <div class="flex flex-wrap items-center gap-1">
-          {#if !searching}
-            <FolderPath {roots} bind:root {path} onopen={open} />
-          {/if}
-          <div class="ml-auto">
-            <ViewSwitch {view} onchange={show} />
-          </div>
-        </div>
-        {#if root}
-          {#key searching || `${root}/${path}`}
-            <MediaList
-              {source}
-              empty={searching
-                ? { title: 'Nothing matches', description: 'Try fewer words or another filter.' }
-                : { title: 'Nothing here', description: 'This folder holds no videos.' }}
-              {view}
-              selected={chosen}
-              onopen={open}
-              onselect={(entry) => {
-                file = { root: 'root' in entry ? String(entry.root) : root, entry };
-                drawer = true;
-              }}
+        {#if from === 'upload'}
+          <UploadPanel
+            media="video"
+            opened={path}
+            onopen={openUpload}
+            onremoved={(set) => {
+              if (upload?.id === set.id) turnTo('upload');
+            }}
+          >
+            {#snippet children(set)}
+              <div class="flex flex-wrap items-center gap-1">
+                <FolderPath roots={[UPLOADS]} bind:root {path} base={set} onopen={open} />
+                <div class="ml-auto"><ViewSwitch {view} onchange={show} /></div>
+              </div>
+              {@render videos()}
+            {/snippet}
+          </UploadPanel>
+        {:else if !roots.length}
+          <EmptyState
+            icon="folder"
+            title="No media folders"
+            description="No media folder has anything in it. Set them in the .env file and start the app again. Videos are only ever read there."
+          />
+        {:else}
+          <div class="flex flex-wrap items-center gap-2" role="search">
+            <SearchBox
+              label="Search title, show, S07E03"
+              value={filters.values.q ?? ''}
+              onsearch={(text) => filters.set('q', text)}
             />
-          {/key}
+            <FilterSelect
+              label="Type"
+              all="All types"
+              options={Object.fromEntries(roots.map((name) => [name, name]))}
+              value={filters.values.root}
+              onchange={(value) => filters.set('root', value)}
+            />
+            <FilterSelect
+              label="Resolution"
+              all="Any resolution"
+              options={resolutions}
+              value={filters.values.resolution}
+              onchange={(value) => filters.set('resolution', value)}
+            />
+            <FilterSelect
+              label="Upscales"
+              all="With or without upscale"
+              options={UPSCALED}
+              value={filters.values.upscaled}
+              onchange={(value) => filters.set('upscaled', value)}
+            />
+          </div>
+          <IndexStatus onfinished={() => (searched += 1)} />
+          <div class="flex flex-wrap items-center gap-1">
+            {#if !searching}
+              <FolderPath {roots} bind:root {path} onopen={open} />
+            {/if}
+            <div class="ml-auto">
+              <ViewSwitch {view} onchange={show} />
+            </div>
+          </div>
+          {#if root}{@render videos()}{/if}
         {/if}
       </Step>
 
@@ -242,6 +297,12 @@
             title="Select a video"
             description="The options, a preview and the queue follow here."
           />
+        {:else if !root || (from === 'upload' && !upload)}
+          <EmptyState
+            icon="film"
+            title="No video yet"
+            description="Upload one or pick one. The options, a preview and the queue follow here."
+          />
         {:else}
           <p class="text-body text-fg-2">Select a video to see it, or queue the whole folder.</p>
           {#key root}
@@ -250,7 +311,7 @@
         {/if}
       </WorkPanel>
     </div>
-    {#if file || !searching}
+    {#if file || (!searching && (upload || (from === 'folder' && root)))}
       <PickBar label="Chosen videos" text={target} onnext={() => (drawer = true)} />
     {/if}
   {/if}

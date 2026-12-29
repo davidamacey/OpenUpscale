@@ -26,6 +26,22 @@ def test_every_video_of_the_api_goes_through_unbuffered() -> None:
     assert [path for path in videos if not any(p.search(path) for p in unbuffered())] == []
 
 
+def test_every_download_goes_through_unbuffered() -> None:
+    for path in ("jobs/1/file", "batches/1/archive"):
+        assert any(p.search(f"/api/{path}") for p in unbuffered())
+    for path in ("jobs/1/filename", "batches/1", "jobs"):
+        assert not any(p.search(f"/api/{path}") for p in unbuffered())
+
+
+def test_a_part_of_an_upload_is_let_through_and_not_kept() -> None:
+    (body,) = re.findall(r"location /api/uploads/files \{([^}]*)\}", CONFIG)
+    assert "proxy_request_buffering off;" in body
+    allowed = int(re.search(r"client_max_body_size (\d+)m;", body)[1])
+    service = (ROOT / "backend/app/services/uploads.py").read_text()
+    assert "PART_BYTES = 8 * 2**20\nMAX_PART_BYTES = 2 * PART_BYTES" in service
+    assert allowed == 16
+
+
 def test_no_other_answer_is_spooled_either() -> None:
     server = CONFIG[CONFIG.index("server {") : CONFIG.index("location =")]
     assert "proxy_max_temp_file_size 0;" in server
@@ -40,7 +56,7 @@ def test_the_api_is_looked_up_again_when_it_moves() -> None:
     # Docker's own name server: https://docs.docker.com/engine/network/#dns-services
     assert "resolver 127.0.0.11 " in CONFIG
     passed = re.findall(r"proxy_pass http://([^/;]+)", CONFIG)
-    assert passed == [name] * 3
+    assert passed == [name] * 4
 
 
 def test_a_location_with_headers_of_its_own_still_sends_the_host() -> None:

@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import DownloadButton from './DownloadButton.svelte';
   import AreaPicker from '../photos/AreaPicker.svelte';
   import PhotoChips from '../photos/PhotoChips.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
@@ -12,7 +13,7 @@
   import Segmented from '../ui/Segmented.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import SyncedViewer from '../viewer/SyncedViewer.svelte';
-  import { api, jobPicture } from '#lib/api/index.js';
+  import { api, jobFile, jobPicture } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
   import { formatBytes, formatDate } from '#lib/format.js';
   import { areaAt, MIDDLE, type Point } from '#lib/photoArea.js';
@@ -153,9 +154,17 @@
       {#if job.output}
         <p class="text-meta break-all text-fg-2">Saved as <code>{job.output}</code></p>
       {/if}
-      <button type="button" class="btn" onclick={again}>
-        <Icon name="refresh-cw" /> Again with other settings
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <DownloadButton
+          url={jobFile(id)}
+          ask={async () => {
+            await api.tryJobFile(id);
+          }}
+        />
+        <button type="button" class="btn" onclick={again}>
+          <Icon name="refresh-cw" /> Again with other settings
+        </button>
+      </div>
     </section>
   {/if}
 {:else}

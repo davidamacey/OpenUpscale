@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api import (
+    downloads,
     errors,
     jobs,
     media,
@@ -21,6 +22,7 @@ from app.api import (
     rounds,
     session,
     system,
+    uploads,
 )
 from app.api.guard import Guard
 from app.config import Settings, load_settings
@@ -72,6 +74,8 @@ def create_app(
     errors.install(app)
     for module in (
         system, session, media, photos, presets, preferences, rounds, previews, jobs, queue,
+        uploads, downloads,
     ):  # fmt: skip
         app.include_router(module.router, prefix="/api", responses=errors.RESPONSES)
+    app.include_router(uploads.transfers(settings), prefix="/api")
     return app

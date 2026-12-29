@@ -30,6 +30,13 @@ secrets_dir() {
     from_root "${folder:-secrets}"
 }
 
+# Whether other machines can open the web app, and nothing asks them who they are.
+open_without_signin() {
+    local bind
+    bind=$(env_value APP_BIND)
+    [[ ${bind:-127.0.0.1} != 127.* && ! -s $(secrets_dir)/household_passphrase_argon2 ]]
+}
+
 # The volumes of the web app's database: PostgreSQL 17 before, 18 now.
 OLD_VOLUME=openupscale_postgres_data
 NEW_VOLUME=openupscale_postgres18_data

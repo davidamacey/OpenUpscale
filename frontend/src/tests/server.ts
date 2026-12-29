@@ -19,6 +19,9 @@ import type {
   Round,
   System,
   Gpu,
+  UploadFile,
+  UploadLimits,
+  UploadSet,
 } from '#lib/api/types.js';
 
 interface Request {
@@ -198,6 +201,8 @@ export function resetServer(): void {
     'GET /jobs': () => page([]),
     'GET /queue': () => QUEUE,
     'GET /batches': () => page([]),
+    'GET /uploads': () => page([]),
+    'GET /uploads/limits': () => UPLOAD_LIMITS,
     'GET /media/scan': () => ({ status: 'idle', note: null, suggestion: null }),
   };
 }
@@ -301,6 +306,48 @@ export const photoPlan = (changed: Partial<PhotoPlan> = {}): PhotoPlan => ({
   too_long: 0,
   refused: 0,
   refusals: [],
+  ...changed,
+});
+
+export const UPLOAD_LIMITS: UploadLimits = {
+  enabled: true,
+  reason: null,
+  max_total_bytes: 100e9,
+  used_bytes: 4e9,
+  free_bytes: 96e9,
+  max_photo_bytes: 1e9,
+  max_files: 5000,
+  keep_days: 7,
+  part_bytes: 8 * 2 ** 20,
+  at_once: 4,
+  endpoint: '/api/uploads/files',
+  open_to_all: true,
+};
+export const uploadSet = (changed: Partial<UploadSet> = {}): UploadSet => ({
+  id: 'u1',
+  media: 'photo',
+  name: 'Summer',
+  root: 'uploads',
+  path: '2026-12-29_0123abcd',
+  bytes: 8e6,
+  receiving: 0,
+  checking: 0,
+  ready: 2,
+  refused: 0,
+  created_at: '2026-12-29T10:00:00Z',
+  kept_until: '2027-01-05T10:00:00Z',
+  ...changed,
+});
+export const uploadFile = (name: string, changed: Partial<UploadFile> = {}): UploadFile => ({
+  id: `file-${name}`,
+  name,
+  path: `2026-12-29_0123abcd/${name}`,
+  bytes: 5,
+  received: 0,
+  modified_ms: 1000,
+  status: 'receiving',
+  note: null,
+  url: `/api/uploads/files/${name}`,
   ...changed,
 });
 

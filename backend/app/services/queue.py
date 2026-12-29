@@ -35,7 +35,7 @@ def free_disk_gb(settings: Settings) -> float:
 def _media_away(session: Session, settings: Settings, medium: Media | None) -> str | None:
     """A share that is gone looks like an empty folder; its jobs would fail one after the other."""
     wanted = {root for its, root in repo.waiting_media(session) if medium in (None, its)}
-    away = [name for name in wanted if media.is_empty(settings.media_dir / name)]
+    away = [name for name in wanted if media.is_empty(settings.media_root(name))]
     if not away:
         return None
     return (

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -39,3 +41,9 @@ def is_judged(
 ) -> bool:
     """Some of it is in a round without scores; None: any part of the photo."""
     return any(media.same_file(settings, photo, other) for other in repo.unscored(session, area))
+
+
+def any_judged(session: Session, settings: Settings, photos: Sequence[tuple[str, str]]) -> bool:
+    """Whether a round without scores shows any of these photos."""
+    unscored = repo.unscored(session, None) if photos else []
+    return any(media.same_file(settings, one, other) for other in unscored for one in photos)

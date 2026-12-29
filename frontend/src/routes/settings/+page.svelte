@@ -2,6 +2,7 @@
   import About from '#lib/components/settings/About.svelte';
   import GraphicsCards from '#lib/components/settings/GraphicsCards.svelte';
   import PreferencesForm from '#lib/components/settings/PreferencesForm.svelte';
+  import Uploads from '#lib/components/settings/Uploads.svelte';
   import TaskPanel from '#lib/components/TaskPanel.svelte';
   import ErrorState from '#lib/components/ui/ErrorState.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -26,6 +27,7 @@
   <PageHeader title="Settings" description="Your preferences, and how this machine is set up." />
   <div class="space-y-4">
     <PreferencesForm />
+    <Uploads />
     {#if systemStore.error}
       <ErrorState message={systemStore.error} onretry={systemStore.load} />
     {/if}

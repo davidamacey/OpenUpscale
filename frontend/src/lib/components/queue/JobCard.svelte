@@ -5,7 +5,8 @@
   import Icon from '../ui/Icon.svelte';
   import PhotoChips from '../photos/PhotoChips.svelte';
   import LogView from '../LogView.svelte';
-  import { api } from '#lib/api/index.js';
+  import DownloadButton from '../results/DownloadButton.svelte';
+  import { api, jobFile } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
   import { labelOf, labelsOf } from '#lib/choices.js';
   import { formatBytes, formatDate } from '#lib/format.js';
@@ -155,6 +156,15 @@
       <button type="button" class="btn-sm" disabled={busy} onclick={() => act(api.retryJob)}>
         <Icon name="refresh-cw" size={14} /> Try again
       </button>
+    {/if}
+    {#if job.output && job.status === 'done'}
+      <DownloadButton
+        small
+        url={jobFile(job.id)}
+        ask={async () => {
+          await api.tryJobFile(job.id);
+        }}
+      />
     {/if}
   </div>
   {#if open}<LogView text={log || 'Nothing was printed.'} />{/if}

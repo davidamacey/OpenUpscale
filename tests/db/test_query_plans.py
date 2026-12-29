@@ -23,6 +23,8 @@ from app.models import (
     Profile,
     Round,
     TaskRun,
+    UploadFile,
+    UploadSet,
     utcnow,
 )
 from app.repositories import (
@@ -37,6 +39,7 @@ from app.repositories import (
     rounds,
     scans,
     state,
+    uploads,
 )
 from app.repositories.lease import Gone
 from app.schemas_photo_values import Area
@@ -44,7 +47,7 @@ from sqlalchemy import Engine, create_engine, event, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-LARGE = ("rounds", "clips", "outputs", "output_grades", "jobs", "media_files")
+LARGE = ("rounds", "clips", "outputs", "output_grades", "jobs", "media_files", "upload_files")
 # These add up nearly every row of the scored rounds, so reading the tables whole is the right plan.
 READS_EVERYTHING = {rounds.results, grades.judged, grades.graded}
 SEED = """
@@ -84,6 +87,13 @@ SELECT gen_random_uuid(), CASE WHEN n % 10 = 0 THEN 'movies' ELSE 'tv' END, 'Sho
        'Show ' || n % 200, 'Title ' || md5(n::text), n % 9, n % 24,
        'show ' || n % 200 || ' title ' || md5(n::text) || ' s0' || n % 9 || 'e' || n % 24,
        'show ' || n % 200 || ' ' || n
+FROM generate_series(1, 50000) n;
+INSERT INTO upload_sets (public_id, media, name, folder)
+SELECT gen_random_uuid(), CASE WHEN n % 2 = 0 THEN 'photo' ELSE 'video' END, 'Trip', 'folder' || n
+FROM generate_series(1, 100) n;
+INSERT INTO upload_files (public_id, set_id, path, original, bytes, modified_ms, status)
+SELECT gen_random_uuid(), n % 100 + 1, n || '.jpg', n || '.jpg', 1, 1,
+       CASE n % 2000 WHEN 0 THEN 'receiving' WHEN 1 THEN 'checking' ELSE 'ready' END
 FROM generate_series(1, 50000) n;
 """
 
@@ -134,6 +144,7 @@ def searches(session: Session) -> list[tuple[Callable, tuple, dict]]:
         (rounds.page, (None, 26, "nothing-like-it"), {}),
         (rounds.page, (None, 26, "", "rendering", "film"), {}),
         *((rounds.page, (None, 26), {"media": media}) for media in ("video", "photo")),
+        (uploads.files, (1, "refused", None, 101), {}),
     ]
 
 
@@ -147,6 +158,9 @@ def calls(session: Session) -> dict[Callable, tuple]:
     preview.motion, preview.status, preview.frame_rate = "auto", "done", 25
     session.add_all([saved, preview])
     session.flush()
+    of_set = session.scalars(select(UploadSet).limit(1)).one()
+    upload = session.scalars(select(UploadFile).where(UploadFile.set_id == of_set.id).limit(1))
+    upload = upload.one()
     now = utcnow()
     old = now - timedelta(minutes=2)
     stranger = uuid4()
@@ -175,6 +189,7 @@ def calls(session: Session) -> dict[Callable, tuple]:
         batches.page: (None, 26, True),
         batches.counts: ([1, 2, 3],),
         batches.media: ([1, 2, 3],),
+        batches.results: (1,),
         batches.cancel: (1, now),
         state.preferences: (),
         rounds.get: (round_.public_id,),
@@ -270,6 +285,31 @@ def calls(session: Session) -> dict[Callable, tuple]:
         state.save_worker: ("gpu0", 0, None, now),
         state.save_encoders: ("gpu0", []),
         state.save_lacks: ("gpu0", {}),
+        uploads.get_set: (of_set.public_id,),
+        uploads.page: ("photo", of_set.public_id, 26),
+        uploads.counts: ([1, 2, 3],),
+        uploads.booked_bytes: (),
+        uploads.files: (of_set.id, None, upload.public_id, 501),
+        uploads.file_ids: (of_set.id,),
+        uploads.taken_paths: (of_set.id, [f"{n}.jpg" for n in range(100)]),
+        uploads.book: (of_set.id, 5, now),
+        uploads.unbook: (of_set.id, 5),
+        uploads.receiving: (),
+        uploads.arrived: (upload.public_id,),
+        uploads.any_to_check: (),
+        uploads.claim_checks: (now, 50),
+        uploads.release: ([1, 2],),
+        uploads.requeue_stale: (old,),
+        uploads.lock_file: (upload.public_id,),
+        uploads.remove_file: (upload,),
+        uploads.folders: (),
+        uploads.name_of: ("2026-01-01_0123abcd",),
+        uploads.known: ([uuid4() for _ in range(50)],),
+        uploads.unused_since: (now,),
+        uploads.in_use: ("folder1",),
+        uploads.last_used: ("2026-01-01_0123abcd",),
+        uploads.remove_jobs: ("2026-01-01_0123abcd",),
+        uploads.remove_set: (of_set.id,),
     }
 
 
@@ -288,6 +328,7 @@ def every_query() -> set[Callable]:
         rounds,
         scans,
         state,
+        uploads,
     ):
         for name, function in inspect.getmembers(module, inspect.isfunction):
             own = function.__module__ == module.__name__ and not name.startswith("_")

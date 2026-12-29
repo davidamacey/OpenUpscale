@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import batched
 from pathlib import Path
 
+from app.config import UPLOADS
 from app.models import utcnow
 from app.repositories import library as repo
 from app.repositories import state
@@ -58,7 +59,8 @@ def scan(context: Context, progress: Callable[[int], None]) -> int:
     """How many videos there are."""
     count = 0
     for root, base in context.settings.media_roots().items():
-        if base.is_dir():
+        # Uploads come and go, and have a list of their own.
+        if root != UPLOADS and base.is_dir():
             count = _scan_root(context, root, count, progress)
     return count
 

@@ -1,6 +1,9 @@
 <!-- How far one batch is, and what can be done with it now. -->
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import DownloadButton from '../results/DownloadButton.svelte';
+  import { api, batchArchive } from '#lib/api/index.js';
+  import { formatBytes } from '#lib/format.js';
   import { batchCounts, progressText } from '#lib/jobs.js';
   import type { Batch, JobSummary, Media } from '#lib/api/types.js';
 
@@ -18,6 +21,13 @@
   } = $props();
 
   const left = $derived(batch.queued + batch.running);
+  async function ask(): Promise<string> {
+    const { files, bytes, missing } = await api.batchFiles(batch.id);
+    if (!files) throw new Error('None of its files is in the output folder any more.');
+    const gone = missing ? ` ${missing} more are not in the output folder any more.` : '';
+    return `Downloading ${files} ${files === 1 ? 'file' : 'files'}, ${formatBytes(bytes)}.${gone}`;
+  }
+
   const total = $derived(left + batch.done + batch.failed + batch.cancelled);
 </script>
 
@@ -25,6 +35,14 @@
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
     <p class="mr-auto min-w-0 text-body font-semibold break-all">{batch.label}</p>
     <p class="text-body text-fg-2">{batchCounts(batch, total)}</p>
+    {#if batch.done}
+      <DownloadButton
+        small
+        url={batchArchive(batch.id)}
+        label={left ? 'Download what is done' : 'Download all'}
+        {ask}
+      />
+    {/if}
     {#if left}
       <button type="button" class="btn-sm" onclick={oncancel}>Cancel the rest</button>
     {:else}

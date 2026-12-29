@@ -50,3 +50,7 @@ model_store=$(from_root "${model_store:-weights}")
 # Engines that TensorRT builds from the weights on first use.
 engine_cache=${ENGINE_CACHE_DIR:-$(env_value ENGINE_CACHE_DIR)}
 engine_cache=$(from_root "${engine_cache:-$model_store/engines}")
+
+# What people upload in the web app.
+upload_dir=${UPLOAD_DIR:-$(env_value UPLOAD_DIR)}
+upload_dir=$(from_root "${upload_dir:-uploads}")

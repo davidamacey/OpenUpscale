@@ -13,6 +13,7 @@ const sidebars: SidebarsConfig = {
     category('Command line', ['command-line/upscaling', 'command-line/options', 'command-line/compare']),
     category('Web app', [
       'web-app/overview',
+      'web-app/uploads',
       'web-app/finding-videos',
       'web-app/settings-for-a-video',
       'web-app/previews',

@@ -303,13 +303,18 @@ def test_a_card_that_was_taken_out_is_forgotten_after_a_week(client, context):
     assert [g["index"] for g in client.get("/api/system").json()["gpus"]] == [0]
 
 
-def test_only_one_worker_cleans_up(context, monkeypatch):
+def test_only_one_worker_cleans_up(context):
     cleaned = []
-    monkeypatch.setattr(cleanup, "clean", lambda *_: cleaned.append(1))
+
+    def clean_up(worker, now) -> None:
+        recover.clean_if_due(
+            worker, now, recover.CLEAN, worker.worker, lambda *_: cleaned.append(1)
+        )
+
     for worker in (context, on_card(context, 2)):
-        recover.clean_if_due(worker, utcnow())
+        clean_up(worker, utcnow())
     assert len(cleaned) == 1
-    recover.clean_if_due(context, utcnow() + timedelta(hours=2))
+    clean_up(context, utcnow() + timedelta(hours=2))
     assert len(cleaned) == 2
 
 

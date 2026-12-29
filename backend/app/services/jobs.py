@@ -16,7 +16,18 @@ from app.config import Settings
 from app.models import Batch, Job, utcnow
 from app.repositories import batches as batches_repo
 from app.repositories import jobs as repo
-from app.services import batches, cards, engines, media, options, placing, presets, queue, selection
+from app.services import (
+    batches,
+    cards,
+    engines,
+    media,
+    options,
+    placing,
+    presets,
+    queue,
+    selection,
+    uploads,
+)
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, NotFound
 from app.services.placing import Target
@@ -117,7 +128,7 @@ def _sorted_out(
     placed = list(placing.placed(session, settings, targets, place.keep_both, same))
     new = [(path, target) for path, target, live in placed if live is None]
     return new, {
-        "label": found.label,
+        "label": uploads.readable(session, found.label),
         "already": found.already + len(placed) - len(new),
         "finished": found.finished + len(targets) - len(placed),
         "hd": found.hd,

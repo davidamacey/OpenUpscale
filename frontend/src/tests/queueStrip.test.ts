@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import QueueStrip from '#lib/components/queue/QueueStrip.svelte';
 import type { Batch, Job } from '#lib/api/types.js';
-import { answer, changes, job, page, QUEUE } from './server';
+import { toast } from '#lib/stores/toast.svelte.js';
+import { answer, changes, job, page, QUEUE, refuse } from './server';
 
 const batch = (changed: Partial<Batch> = {}): Batch => ({
   id: 'b',
@@ -17,6 +18,7 @@ const batch = (changed: Partial<Batch> = {}): Batch => ({
   cancelled: 0,
   ...changed,
 });
+const VIDEOS = batch({ id: 'v', label: 'tv/Show', media: 'video' });
 const photo = (id: string, status: Job['status'], changed: Partial<Job> = {}) =>
   job(id, status, {
     media: 'photo',
@@ -40,8 +42,7 @@ beforeEach(() => {
     media = params.media;
     return page(lists[String(params.view)]);
   });
-  // The other batch has no job of this medium: it is of videos.
-  answer('GET /batches', () => page([batch({ id: 'v', label: 'tv/Show' }), batch()]));
+  answer('GET /batches', () => page([VIDEOS, batch()]));
 });
 
 const strip = () => render(QueueStrip, { media: 'photo' });
@@ -105,8 +106,34 @@ describe('the strip of the queue', () => {
 
   it('is not there while nothing of this medium was queued', async () => {
     lists = { now: [], waiting: [] };
+    answer('GET /batches', () => page([VIDEOS]));
     const { container } = strip();
     await vi.waitFor(() => expect(media).toBe('photo'));
     expect(container.querySelector('section')).toBeNull();
+  });
+
+  it('has those that finished before the page was opened, and downloads all of one', async () => {
+    lists = { now: [], waiting: [] };
+    const done = batch({ queued: 0, running: 0, done: 8 });
+    answer('GET /batches', () => page([VIDEOS, done, batch({ ...done, id: 'c', done: 0 })]));
+    answer('GET /batches/b/files', () => ({ files: 7, bytes: 9e6, missing: 1 }));
+    const saved: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
+      saved.push(this.getAttribute('href')!);
+    });
+    strip();
+    await userEvent.click(await screen.findByText('Finished before: 1'));
+    const button = screen.getByRole('button', { name: 'Download all' });
+    await userEvent.click(button);
+    await waitFor(() => expect(saved).toEqual(['/api/batches/b/archive']));
+    // Refused: nothing is saved, and the reason is told.
+    answer('GET /batches/b/files', () => refuse(503, 'two batches are being downloaded already'));
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+    await waitFor(() => expect(toast.items.at(-1)?.text).toMatch(/two batches/));
+    expect(saved).toHaveLength(1);
+    click.mockRestore();
   });
 });
