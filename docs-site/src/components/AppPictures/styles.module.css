@@ -1,0 +1,45 @@
+.walk {
+  max-width: 1000px;
+  margin: 0 auto 2.5rem;
+}
+
+.walk img,
+.page img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 6px;
+}
+
+.walk figcaption {
+  margin-top: 0.5rem;
+  color: var(--ifm-color-emphasis-800);
+}
+
+.pages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.page {
+  color: var(--ifm-font-color-base);
+}
+
+.page strong {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.credits {
+  margin: 1.5rem 0 0;
+  color: var(--ifm-color-emphasis-800);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 996px) {
+  .pages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

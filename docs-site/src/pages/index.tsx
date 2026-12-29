@@ -5,6 +5,7 @@ import CodeBlock from '@theme/CodeBlock';
 import Heading from '@theme/Heading';
 import Layout from '@theme/Layout';
 
+import AppPictures from '../components/AppPictures';
 import BeforeAfter from '../components/BeforeAfter';
 import styles from './index.module.css';
 
@@ -139,6 +140,11 @@ export default function Home(): ReactNode {
       </header>
 
       <main>
+        <section className={styles.section} id="the-web-app">
+          <Heading as="h2">The web app</Heading>
+          <AppPictures />
+        </section>
+
         <section className={styles.section}>
           <Heading as="h2">Made for recordings you cannot make again</Heading>
           <div className={styles.promises}>
