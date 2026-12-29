@@ -3,8 +3,8 @@
 OpenUpscale is under the [AGPL 3.0](../LICENSE). It uses software and models of others, which keep their own licences; the short list is in [NOTICE](../NOTICE). This page says what
 the published images hold and under whose terms. It is what we read and concluded on 28 December 2026, not legal advice.
 
-- `openupscale-api` and `openupscale-frontend`: the app and the page, Python, nginx and FFmpeg from Alpine Linux.
-- `openupscale-worker`: the app, PyTorch with NVIDIA's CUDA libraries, TensorRT, NPP, `nvidia-vfx` and FFmpeg.
+- `openupscale-api` and `openupscale-frontend`: the app and the page, Python, nginx and FFmpeg from Alpine Linux; in the api also libheif, libvips and ExifTool.
+- `openupscale-worker`: the app, PyTorch with NVIDIA's CUDA libraries, TensorRT, NPP, `nvidia-vfx`, FFmpeg, libheif, libvips and ExifTool.
 
 ## NVIDIA's parts need your yes
 
@@ -47,6 +47,18 @@ What the licences say, and where we had to judge. The texts inside the packages 
 `scripts/release/check_image.py` looks through every layer of the image before a release. It refuses a library of NVIDIA's that is not on its lists, TensorRT, NPP or `nvidia-vfx` anywhere but
 in `/opt/nvidia`, and GPL code that Python can load. No release is uploaded without it.
 
+## Photos
+
+- **HEIC** is read with [pillow-heif](https://github.com/bigcat88/pillow_heif) (BSD-3-Clause) on [libheif](https://github.com/strukturag/libheif) and
+  [libde265](https://github.com/strukturag/libde265) (LGPL 3.0). The usual pillow-heif package brings x265 with it, GPL code that Python would load. So
+  [the worker](../runner/build_photo_libs.sh) builds libheif and libde265 with a decoder and no encoder, and pillow-heif on them. Their licences and, as the LGPL asks,
+  their source are in the image, in `/opt/heif/share`. The api image takes both from Alpine Linux, where the x265 part of libheif is a package of its own, which is not
+  installed.
+- **libvips** reads and writes the other formats. It comes in the [pyvips-binary](https://github.com/kleisauke/pyvips-binary) package, as published by its authors, with
+  the libraries it needs inside, under the LGPL 3.0 or later. What is in it, and its source: [libvips-packaging](https://github.com/kleisauke/libvips-packaging). Its Python
+  part, [pyvips](https://github.com/libvips/pyvips), is under the MIT licence.
+- **ExifTool** keeps the metadata of a photo. It is a program of its own, under the same terms as Perl (Artistic or GPL).
+
 ## Where to read them
 
 NVIDIA's terms for what you accept: [TensorRT](https://docs.nvidia.com/deeplearning/tensorrt/latest/reference/sla.html), [NPP, with CUDA](https://docs.nvidia.com/cuda/eula/index.html), and `nvidia-vfx`:
@@ -56,10 +68,10 @@ NVIDIA's terms for what you accept: [TensorRT](https://docs.nvidia.com/deeplearn
 Each package in the worker has its own text beside it:
 
 ```bash
-docker run --rm --entrypoint sh davidamacey/openupscale-worker -c 'ls -d /opt/venv/lib/python3.12/site-packages/*.dist-info/licenses /opt/nvidia/*.dist-info/licenses /opt/ffmpeg/share/licenses'
+docker run --rm --entrypoint sh davidamacey/openupscale-worker -c 'ls -d /opt/venv/lib/python3.12/site-packages/*.dist-info/licenses /opt/nvidia/*.dist-info/licenses /opt/ffmpeg/share/licenses /opt/heif/share/licenses'
 ```
 
-Ubuntu's packages in the worker, the `ffmpeg` program with x264 and x265 among them, are unchanged. `dpkg-query -W` in the image lists their versions, and their sources are at
+Ubuntu's packages in the worker, the `ffmpeg` program with x264 and x265 and ExifTool among them, are unchanged. `dpkg-query -W` in the image lists their versions, and their sources are at
 [Launchpad](https://launchpad.net/ubuntu/+source/ffmpeg), under each package's name. The source of the FFmpeg in the api image is that of
 [Alpine Linux](https://gitlab.alpinelinux.org/alpine/aports/-/tree/master/community/ffmpeg).
 
