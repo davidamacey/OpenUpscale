@@ -71,7 +71,7 @@ def scan_start(
 @router.get(
     "/thumb",
     response_class=FileResponse,
-    responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}},
+    responses={200: {"content": {"image/jpeg": {}, "image/png": {}, "image/webp": {}}}},
 )
 def thumb(settings: Config, plex: Plex, root: str, path: PathText) -> FileResponse:
     image = gallery.thumbnail(settings, plex, root, path)

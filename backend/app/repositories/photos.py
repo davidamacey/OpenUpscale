@@ -32,60 +32,48 @@ def add_jobs(session: Session, rows: list[dict]) -> None:
     session.execute(insert(Job), rows)
 
 
-def claim_previews_query(without: Collection[str], limit: int) -> Select:
+def waiting_previews_query(limit: int) -> Select:
     query = select(Preview).where(Preview.status == "queued", Preview.media == "photo")
-    if without:
-        query = query.where(~Preview.outputs.any(PreviewOutput.engine.in_(without)))
-    return query.order_by(Preview.id).limit(limit).with_for_update(skip_locked=True)
+    return query.order_by(Preview.id).limit(limit)
 
 
-def claim_previews(
-    session: Session, worker: str, now: datetime, without: Collection[str], limit: int
-) -> list[UUID]:
-    """Index: ix_previews_status_id, then uq_preview_outputs_preview_id_position."""
-    return _claimed(session, claim_previews_query(without, limit), worker, now)
+def claim_previews(session: Session, worker: str, now: datetime, limit: int) -> list[UUID]:
+    """Index: ix_previews_status_id."""
+    return _claimed(session, Preview, waiting_previews_query(limit), worker, now)
 
 
-def claim_outputs_query(without: Collection[str], limit: int) -> Select:
+def waiting_outputs_query(limit: int) -> Select:
     query = (
         select(Output)
         .join(Clip, Output.clip_id == Clip.id)
         .join(Round, Clip.round_id == Round.id)
         .where(Round.status == "rendering", Round.media == "photo", Output.status == "queued")
     )
-    if without:
-        query = query.where(Output.engine.not_in(without))
-    query = query.order_by(Round.id, Clip.position, Output.label).limit(limit)
-    return query.with_for_update(skip_locked=True, of=Output)
+    return query.order_by(Round.id, Clip.position, Output.label).limit(limit)
 
 
-def claim_outputs(
-    session: Session, worker: str, now: datetime, without: Collection[str], limit: int
-) -> list[UUID]:
+def claim_outputs(session: Session, worker: str, now: datetime, limit: int) -> list[UUID]:
     """Versions of blind rounds. Index: ix_rounds_status_id, uq_clips_round_id_position,
     uq_outputs_clip_id_label."""
-    return _claimed(session, claim_outputs_query(without, limit), worker, now)
+    return _claimed(session, Output, waiting_outputs_query(limit), worker, now)
 
 
-def claim_jobs_query(card: int, without: Collection[str], limit: int) -> Select:
+def waiting_jobs_query(card: int, limit: int) -> Select:
     query = select(Job).where(
         Job.status == "queued", Job.media == "photo", or_(Job.card.is_(None), Job.card == card)
     )
-    if without:
-        query = query.where(Job.engine.not_in(without))
-    query = query.order_by(Job.position, Job.id).limit(limit)
-    return query.with_for_update(skip_locked=True)
+    return query.order_by(Job.position, Job.id).limit(limit)
 
 
-def claim_jobs(
-    session: Session, worker: str, card: int, now: datetime, without: Collection[str], limit: int
-) -> list[UUID]:
+def claim_jobs(session: Session, worker: str, card: int, now: datetime, limit: int) -> list[UUID]:
     """The next of the queue. Index: ix_jobs_waiting_photo."""
-    return _claimed(session, claim_jobs_query(card, without, limit), worker, now)
+    return _claimed(session, Job, waiting_jobs_query(card, limit), worker, now)
 
 
-def _claimed(session: Session, query: Select, worker: str, now: datetime) -> list[UUID]:
-    rows = list(session.scalars(query))
+def _claimed(
+    session: Session, table: type[Shared], query: Select, worker: str, now: datetime
+) -> list[UUID]:
+    rows = list(session.scalars(query.with_for_update(skip_locked=True, of=table)))
     for row in rows:
         row.status, row.worker, row.heartbeat_at = "running", worker, now
     return [row.public_id for row in rows]
@@ -123,28 +111,22 @@ def jobs(session: Session, public_ids: Collection[UUID]) -> list[Job]:
 
 def renew(
     session: Session, table: type[Shared], public_ids: Collection[UUID], worker: str, now: datetime
-) -> set[UUID]:
-    """Which of them are still this worker's: the others were cancelled or taken over. Index: the public id's."""
-    query = (
-        update(table)
-        .where(table.public_id.in_(public_ids), table.status == "running", table.worker == worker)
-        .values(heartbeat_at=now)
-        .returning(table.public_id)
-        .execution_options(synchronize_session=False)
-    )
-    return set(session.scalars(query))
-
-
-def give_back(
-    session: Session, table: type[Shared], public_ids: Collection[UUID], worker: str
 ) -> None:
-    """Not begun, so it waits again as if nobody had taken it. Index: the public id's."""
+    """Those that are still this worker's: the others were cancelled or taken over. Index: the public id's."""
     session.execute(
         update(table)
         .where(table.public_id.in_(public_ids), table.status == "running", table.worker == worker)
-        .values(status="queued", heartbeat_at=None)
+        .values(heartbeat_at=now)
         .execution_options(synchronize_session=False)
     )
+
+
+def any_waiting(session: Session, card: int | None) -> bool:
+    """A preview, a version of a round, or a job for this card; None: not the jobs. Indexes: as the claims."""
+    asked = [waiting_previews_query(1), waiting_outputs_query(1)]
+    if card is not None:
+        asked.append(waiting_jobs_query(card, 1))
+    return any(session.scalar(query) is not None for query in asked)
 
 
 def waiting_original(session: Session) -> tuple[UUID, Clip] | None:
@@ -162,6 +144,12 @@ def waiting_original(session: Session) -> tuple[UUID, Clip] | None:
         .limit(1)
     ).first()
     return tuple(row) if row else None
+
+
+def any_running(session: Session) -> bool:
+    """A photo is on a card. Index: ix_jobs_status_id."""
+    query = select(Job.id).where(Job.status == "running", Job.media == "photo").limit(1)
+    return session.scalar(query) is not None
 
 
 def _overlaps(area: Area) -> ColumnElement[bool]:

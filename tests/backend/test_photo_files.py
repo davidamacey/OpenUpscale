@@ -49,6 +49,7 @@ def test_what_was_read_in_time_is_kept(settings, tmp_path, stand_in):
 
 def test_only_so_many_at_once(settings, tmp_path, monkeypatch):
     monkeypatch.setattr(photo_files, "WAIT_TIMEOUT_S", 0.01)
+    (tmp_path / "a.png").touch()
     with photo_files._slot(), photo_files._slot(), pytest.raises(Unavailable):
         photo_files.facts(settings, tmp_path / "a.png")
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import timedelta
+from functools import cache
 from pathlib import PurePosixPath
 from uuid import UUID
 
@@ -166,8 +167,8 @@ def page(session: Session, asked: schemas.JobQuery) -> schemas.Page[schemas.JobS
     rows = repo.page(
         session, asked.cursor, limit + 1, asked.q, asked.status, asked.view, asked.media
     )
-    known = cards.listing(session)
-    items = [schemas.JobSummary(**_fields(job, known)) for job in rows[:limit]]
+    waits = _Waits(session)
+    items = [schemas.JobSummary(**_fields(job, waits)) for job in rows[:limit]]
     return schemas.Page[schemas.JobSummary](
         items=items, next_cursor=str(items[-1].id) if len(rows) > limit else None
     )
@@ -239,12 +240,24 @@ def progress(job: Job) -> schemas.JobProgress | None:
     )
 
 
-def _fields(job: Job, known: list[schemas.Gpu]) -> dict:
-    waits_for = None
-    if job.status == "queued":
-        waits_for = cards.waits_for(job.card, known) if job.card is not None else None
-        mine = [card for card in known if job.card in (None, card.index)]
-        waits_for = waits_for or cards.waits_for_room(job.engine, mine)
+class _Waits:
+    """What keeps the jobs of one answer. The cards are looked up once for all of them."""
+
+    def __init__(self, session: Session) -> None:
+        self._known = cards.listing(session)
+        self._photos = cache(lambda card: cards.photos_wait_for(session, card))
+
+    def reason(self, job: Job) -> str | None:
+        if job.status != "queued":
+            return None
+        if job.media == "photo":
+            return self._photos(job.card)
+        waits_for = cards.waits_for(job.card, self._known) if job.card is not None else None
+        mine = [card for card in self._known if job.card in (None, card.index)]
+        return waits_for or cards.waits_for_room(job.engine, mine)
+
+
+def _fields(job: Job, waits: _Waits) -> dict:
     return {
         "id": job.public_id,
         "media": job.media,
@@ -269,7 +282,7 @@ def _fields(job: Job, known: list[schemas.Gpu]) -> dict:
         "note": job.note,
         "card": job.card,
         "runs_on": cards.card_of(job.worker) if job.status == "running" else None,
-        "waits_for": waits_for,
+        "waits_for": waits.reason(job),
         "created_at": aware(job.created_at),
         "started_at": aware(job.started_at) if job.started_at else None,
         "finished_at": aware(job.finished_at) if job.finished_at else None,
@@ -277,4 +290,4 @@ def _fields(job: Job, known: list[schemas.Gpu]) -> dict:
 
 
 def to_wire(session: Session, job: Job) -> schemas.Job:
-    return schemas.Job(**_fields(job, cards.listing(session)), log=job.log)
+    return schemas.Job(**_fields(job, _Waits(session)), log=job.log)

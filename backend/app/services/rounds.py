@@ -23,14 +23,23 @@ _SHUFFLE = random.SystemRandom()
 LABELS = "ABCDEF"
 
 
+def folder_of(settings: Settings, round_id: UUID) -> Path:
+    return settings.work_dir / "rounds" / str(round_id)
+
+
+def shuffled(engines: list[str]) -> list[tuple[str, str]]:
+    """(label, engine), in an order that nobody knows."""
+    return list(zip(LABELS, _SHUFFLE.sample(engines, len(engines)), strict=False))
+
+
 def review_path(settings: Settings, round_id: UUID, output_id: UUID) -> Path:
     """The browser's MP4 for an output. Named by id only."""
-    return settings.work_dir / "rounds" / str(round_id) / f"{output_id}.mp4"
+    return folder_of(settings, round_id) / f"{output_id}.mp4"
 
 
 def original_path(settings: Settings, round_id: UUID, clip_id: UUID) -> Path:
     """The browser's MP4 of the unscaled excerpt."""
-    return settings.work_dir / "rounds" / str(round_id) / f"{clip_id}.mp4"
+    return folder_of(settings, round_id) / f"{clip_id}.mp4"
 
 
 def create(
@@ -53,7 +62,6 @@ def create(
         source = media.resolve_video(settings, clip.root, clip.path)
         if clip.start_s >= probe.media_info(source).duration_s:
             raise Invalid(f"{clip.path} ends before {clip.start_s:g} s")
-        order = _SHUFFLE.sample(request.engines, len(request.engines))
         round_.clips.append(
             Clip(
                 position=position,
@@ -62,7 +70,9 @@ def create(
                 path=PurePosixPath(clip.path).as_posix(),
                 start_s=clip.start_s,
                 seconds=clip.seconds,
-                outputs=[Output(label=LABELS[i], engine=name) for i, name in enumerate(order)],
+                outputs=[
+                    Output(label=label, engine=name) for label, name in shuffled(request.engines)
+                ],
             )
         )
     repo.add(session, round_)
@@ -183,7 +193,8 @@ def retry_originals(session: Session, dispatcher: Dispatcher, round_id: UUID) ->
         for clip in failed:
             clip.original_status = "queued"
         session.commit()
-        dispatcher.make_originals(round_.public_id)
+        if round_.media == "video":
+            dispatcher.make_originals(round_.public_id)
     return _shown(session, round_)
 
 

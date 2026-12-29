@@ -7,6 +7,7 @@ import pytest
 from app.models import Job, Output, Preview, utcnow
 from app.repositories import jobs, photos, previews
 from app.services import queue as queue_service
+from app.services.wire import aware
 from app.worker import previews as video_previews
 from app.worker import recover, render, upscale
 from conftest import install, queue_videos
@@ -105,17 +106,41 @@ def test_a_model_that_a_photo_waits_for_stays(context):
         assert in_use(session, "dejpg") is None
 
 
-def test_the_lane_takes_several_and_gives_back_what_it_did_not_begin(context):
+def test_the_lane_takes_several_and_keeps_only_its_own(context):
     keys = store(context, *(rows.job(f"{n}.png") for n in range(3)))
     now = utcnow()
     with context.sessions.begin() as session:
-        assert photos.claim_jobs(session, "gpu0", 0, now, ["span"], 2) == []
-        assert photos.claim_jobs(session, "gpu0", 0, now, [], 2) == keys[:2]
-        assert photos.claim_jobs(session, "gpu1", 1, now, [], 2) == keys[2:]
+        assert photos.claim_jobs(session, "gpu0", 0, now, 2) == keys[:2]
+        assert photos.claim_jobs(session, "gpu1", 1, now, 2) == keys[2:]
     with context.sessions.begin() as session:
-        assert photos.renew(session, Job, keys, "gpu0", now) == set(keys[:2])
-        photos.give_back(session, Job, keys, "gpu0")
-    assert states(context, Job) == ["queued", "queued", "running"]
+        photos.renew(session, Job, keys, "gpu0", now + timedelta(hours=1))
+    with context.sessions() as session:
+        beats = [aware(job.heartbeat_at) for job in photos.jobs(session, keys)]
+    assert [beat > now for beat in beats] == [True, True, False]
+
+
+def test_a_job_that_was_interrupted_three_times_fails(context):
+    [key] = store(context, rows.job())
+    for state in ("queued", "queued", "failed"):
+        with context.sessions.begin() as session:
+            photos.claim_jobs(session, "gpu0", 0, utcnow(), 1)
+            jobs.interrupt(session, key, "gpu1")
+        assert states(context, Job) == ["running"], "of another worker"
+        with context.sessions.begin() as session:
+            jobs.interrupt(session, key, "gpu0")
+        assert states(context, Job) == [state]
+
+
+def test_the_lane_sees_whether_something_waits_for_its_card(context):
+    def waits(card: int | None) -> bool:
+        with context.sessions() as session:
+            return photos.any_waiting(session, card)
+
+    assert not waits(0)
+    store(context, rows.job(card=1))
+    assert (waits(0), waits(1), waits(None)) == (False, True, False)
+    store(context, rows.preview())
+    assert waits(None)
 
 
 def test_only_photos_are_claimed_by_the_lane(client, context):
@@ -123,9 +148,9 @@ def test_only_photos_are_claimed_by_the_lane(client, context):
     store(context, rows.preview(), rows.blind_round(), rows.job())
     now = utcnow()
     with context.sessions.begin() as session:
-        assert len(photos.claim_previews(session, "gpu0", now, [], 5)) == 1
-        assert len(photos.claim_outputs(session, "gpu0", now, [], 5)) == 2
-        assert len(photos.claim_jobs(session, "gpu0", 0, now, [], 5)) == 1
+        assert len(photos.claim_previews(session, "gpu0", now, 5)) == 1
+        assert len(photos.claim_outputs(session, "gpu0", now, 5)) == 2
+        assert len(photos.claim_jobs(session, "gpu0", 0, now, 5)) == 1
         assert previews.waiting_ids(session, media="photo") == []
         [clip] = [found[1] for found in [photos.waiting_original(session)] if found]
         assert clip.path == "a.png"

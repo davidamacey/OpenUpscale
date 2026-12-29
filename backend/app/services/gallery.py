@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 
 from app import schemas
 from app.config import Settings
-from app.services import cache, media, stills
+from app.services import cache, media, photo_files, stills
 from app.services.errors import NotFound
 from app.services.plex import PlexLibrary
 from app.services.plex_index import Art
@@ -52,7 +52,7 @@ def browse(
     cursor: str | None,
     limit: int,
 ) -> schemas.Page[schemas.MediaEntry]:
-    page = media.browse(settings, root, path, cursor, limit)
+    page, _ = media.browse(settings, root, path, cursor, limit)
     base = media.root_dir(settings, root)
     for item in page.items:
         art = plex.folder(item.path) if item.is_dir else plex.file(item.path)
@@ -110,9 +110,21 @@ def _from_plex(
     return target, True
 
 
+def _of_photo(settings: Settings, root: str, path: str, real: Path) -> Image:
+    target = cache.target(settings, root, path, real.stat(), suffix=".webp")
+    try:
+        if photo_files.keep_drawing(settings, real, target, max_side=stills.WIDTH, lossless=False):
+            return Image(target, "image/webp", FRESH_S)
+    except OSError as error:
+        log.warning("the picture cache cannot be used: %s", type(error).__name__)
+    raise NotFound(f"no picture for {path}")
+
+
 def thumbnail(settings: Settings, plex: PlexLibrary, root: str, path: str) -> Image:
     real = media.resolve(settings, root, path)
     is_dir = real.is_dir()
+    if media.PHOTO_RE.search(real.name) and not is_dir:
+        return _of_photo(settings, root, path, real)
     if not is_dir:
         media.resolve_video(settings, root, path)
     base = media.root_dir(settings, root)

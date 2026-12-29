@@ -18,7 +18,7 @@ from app.config import Settings
 from app.repositories import grades, previews, rounds, state
 from app.repositories import jobs as repo
 from app.schemas_photo_values import Media
-from app.services import cards, media
+from app.services import cards, media, photo_estimates
 from app.services.dispatch import Dispatcher
 from app.services.errors import Unavailable
 
@@ -96,7 +96,16 @@ def wake_card(dispatcher: Dispatcher, card: int) -> None:
 
 
 def _time_left(session: Session) -> int | None:
-    """Of the waiting jobs, from finished ones with the same model and height; unknown if one has none."""
+    """Of everything that waits. Videos and photos run beside each other."""
+    videos, waiting = _videos_left(session), photo_estimates.waiting_s(session)
+    if videos is None or waiting is None:
+        return None
+    working = sum(cards.is_open(card) for card in cards.listing(session))
+    return round(max(videos, waiting) / max(1, working))
+
+
+def _videos_left(session: Session) -> float | None:
+    """On one card, from finished ones with the same model and height; unknown if one has none."""
     times: dict[tuple[str, int], list[timedelta]] = {}
     for engine, height, started, finished in repo.recent_times(session, RECENT):
         times.setdefault((engine, height), []).append(finished - started)
@@ -106,8 +115,7 @@ def _time_left(session: Session) -> int | None:
         if not known:
             return None
         total += number * sum(known, timedelta()) / len(known)
-    working = sum(cards.is_open(card) for card in cards.listing(session))
-    return round(total.total_seconds() / max(1, working))
+    return total.total_seconds()
 
 
 def report(session: Session, settings: Settings) -> schemas.Queue:

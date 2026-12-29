@@ -121,10 +121,14 @@ def test_a_round_of_photos_is_shown_blind_and_scored_with_its_own_question(clien
         ("presets", {"name": " Mine ", "default": True}),
     ],
 )  # fmt: skip
-def test_a_request_that_fits_the_contract_is_told_that_photos_are_not_there_yet(client, path, body):
+def test_a_request_that_fits_the_contract_reaches_its_service(client, path, body):
+    """Which then says that no model is downloaded. A preset only names one."""
     answer = client.post(f"/api/photos/{path}", json=body)
-    assert answer.status_code == 503, answer.text
-    assert "photos" in answer.json()["detail"]
+    if path == "presets":
+        assert (answer.status_code, answer.json()["name"]) == (200, "Mine")
+    else:
+        assert answer.status_code == 400, answer.text
+        assert "not downloaded" in answer.json()["detail"] or "unknown" in answer.json()["detail"]
 
 
 @pytest.mark.parametrize(
@@ -150,6 +154,6 @@ def test_a_request_that_does_not_fit_is_refused_with_the_reason(client, path, bo
 def test_a_picture_can_be_asked_for_whole_or_in_part(client):
     url = f"/api/jobs/{uuid4()}/picture"
     for asked in ({}, {"of": "source", "area": "0,0,512,512"}):
-        assert client.get(url, params=asked).status_code == 503
+        assert client.get(url, params=asked).status_code == 404
     for asked in ({"of": "other"}, {"area": "1,2,3"}, {"area": "-1,0,5,5"}):
         assert client.get(url, params=asked).status_code == 422

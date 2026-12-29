@@ -6,7 +6,7 @@ from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, case, func, or_, select, tuple_, update
+from sqlalchemy import ColumnElement, Select, case, func, or_, select, tuple_, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Job, utcnow
@@ -219,9 +219,18 @@ def set_progress(
 
 def requeue_stale(session: Session, gone: Gone) -> None:
     """Its work waits again, or fails when this was one time too many. Index: ix_jobs_status_id."""
+    _stopped(session, gone.matches(Job))
+
+
+def interrupt(session: Session, public_id: UUID, worker: str) -> None:
+    """The same for one job of a worker that goes on. Index: uq_jobs_public_id."""
+    _stopped(session, (Job.public_id == public_id) & (Job.worker == worker))
+
+
+def _stopped(session: Session, those: ColumnElement[bool]) -> None:
     lost = (
         update(Job)
-        .where(Job.status == "running", gone.matches(Job))
+        .where(Job.status == "running", those)
         .values(heartbeat_at=None, interrupted=Job.interrupted + 1)
         .execution_options(synchronize_session=False)
     )
