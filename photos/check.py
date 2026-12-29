@@ -72,22 +72,26 @@ def _drift(source: Photo, out: Photo, scale: int) -> tuple[float, float]:
     if not shown.max():
         return 0.0, 0.0
     difference = _lab(before, source.profile).dE00(_lab(after, source.profile))
-    difference = shown.ifthenelse(difference, 0).cast("float")
+    difference = shown.ifthenelse(difference, 0).cast("float").copy_memory()
     mean = difference.avg() * 255 / shown.avg()
     worst = _shrink(difference, _BLOCK).max()
     return mean, worst
 
 
 def _cells(photo: Photo, cell: int) -> tuple[pyvips.Image, pyvips.Image]:
-    """The mean colour, 0 to 1, of each cell of `cell` pixels, over what is visible, and how much is."""
+    """The mean colour, 0 to 1, of each cell of `cell` pixels, over what is visible, and how much is.
+
+    Both are small and kept in memory, so that the full picture is gone through only here.
+    """
     top = np.iinfo(photo.pixels.dtype).max
     colour = _image(photo.pixels) / top
     if photo.alpha is None:
-        means = _shrink(colour, cell)
+        means = _shrink(colour, cell).copy_memory()
         return means, means.extract_band(0) * 0 + 1
     alpha = _image(photo.alpha[:, :, None]) / top
-    visible = _shrink(alpha, cell)
-    return _shrink(colour * alpha, cell) / (visible > 0).ifthenelse(visible, 1), visible
+    visible = _shrink(alpha, cell).copy_memory()
+    means = _shrink(colour * alpha, cell) / (visible > 0).ifthenelse(visible, 1)
+    return means.copy_memory(), visible
 
 
 def _image(array: np.ndarray) -> pyvips.Image:

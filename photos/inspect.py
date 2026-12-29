@@ -8,7 +8,7 @@ from pathlib import Path
 
 from photos import heif
 from photos.colour import ColourTags, refuse_unsupported
-from photos.containers import png_chunks, tiff_tags
+from photos.containers import PngChunks, png_chunks, tiff_tags
 from photos.formats import (
     HEAD_BYTES,
     MAX_SOURCE_BYTES,
@@ -158,7 +158,9 @@ def _heic_facts(path: Path) -> Facts:
     )
 
 
-def _colour_tags(path: Path, format_: str, image: pyvips.Image, png) -> ColourTags:
+def _colour_tags(
+    path: Path, format_: str, image: pyvips.Image, png: PngChunks | None
+) -> ColourTags:
     icc = image.get("icc-profile-data") if "icc-profile-data" in image.get_fields() else None
     if png is not None:
         # PNG's own order: cICP, iCCP, sRGB, then gAMA and cHRM.

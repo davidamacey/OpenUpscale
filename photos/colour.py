@@ -21,6 +21,8 @@ BT709_PRIMARIES = (1, 2, 5, 6)  # BT.709, not said, and BT.601, whose primaries 
 P3_PRIMARIES = 12
 LINEAR_TRANSFER = 8
 _PROFILE = "icc-profile-data"
+# The colour bands, their profile, and what was done to them.
+Settled = tuple[pyvips.Image, bytes | None, tuple[str, ...]]
 
 
 @dataclass(frozen=True)
@@ -61,9 +63,7 @@ def refuse_unsupported(tags: ColourTags) -> None:
             )
 
 
-def settle(
-    image: pyvips.Image, kind: str, tags: ColourTags
-) -> tuple[pyvips.Image, bytes | None, tuple[str, ...]]:
+def settle(image: pyvips.Image, kind: str, tags: ColourTags) -> Settled:
     """The colour bands of an upright picture as they go to the model, their profile, and what was done."""
     if kind == "cmyk":
         profile = tags.icc if _space(tags.icc) == b"CMYK" else None
@@ -80,7 +80,7 @@ def settle(
     return _with_png_numbers(image, tags)
 
 
-def _with_profile(image: pyvips.Image, profile: bytes):
+def _with_profile(image: pyvips.Image, profile: bytes) -> Settled:
     if _space(profile) != (b"GRAY" if image.bands == 1 else b"RGB "):
         return image, None, ("its colour profile is of another colour space and was left out",)
     if _is_linear(profile, image.bands):
@@ -88,7 +88,7 @@ def _with_profile(image: pyvips.Image, profile: bytes):
     return image, profile, ()
 
 
-def _with_cicp(image: pyvips.Image, primaries: int, transfer: int):
+def _with_cicp(image: pyvips.Image, primaries: int, transfer: int) -> Settled:
     """refuse_unsupported() has let only BT.709, P3 and their SDR transfers through."""
     if transfer == LINEAR_TRANSFER:
         colours = P3 if primaries == P3_PRIMARIES else BT709
@@ -99,7 +99,7 @@ def _with_cicp(image: pyvips.Image, primaries: int, transfer: int):
     return image, None, ()
 
 
-def _with_png_numbers(image: pyvips.Image, tags: ColourTags):
+def _with_png_numbers(image: pyvips.Image, tags: ColourTags) -> Settled:
     """gAMA and cHRM. The usual values describe sRGB closely enough to change nothing."""
     gamma = tags.gamma or 2.2
     points = tags.chromaticities if image.bands == 3 else None

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pillow_heif
@@ -35,7 +36,7 @@ def header(path: Path) -> Header:
     try:
         file = pillow_heif.open_heif(path, convert_hdr_to_8bit=False)
         image = file[file.primary_index]
-        info = image.info
+        info: dict[str, Any] = image.info
         nclx = info.get("nclx_profile")
         auxiliary = " ".join(info.get("aux", {})).lower()
         notes = []
@@ -64,7 +65,8 @@ def pixels(path: Path) -> np.ndarray:
         file = pillow_heif.open_heif(path, convert_hdr_to_8bit=False)
         image = file[file.primary_index]
         data = np.array(image)
-        bits = image.info.get("bit_depth", 8)
+        info: dict[str, Any] = image.info
+        bits = info.get("bit_depth", 8)
     except _ERRORS as error:
         raise Refused(f"it is damaged: {error}") from error
     if data.ndim == 2:

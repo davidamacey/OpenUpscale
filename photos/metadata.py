@@ -26,7 +26,7 @@ _TIMEOUT = 120
 # Not copied: small pictures of the old picture, and what describes parts or colours that are gone.
 _NEVER = (
     "--IFD1:all", "--ThumbnailImage", "--PreviewImage", "--JpgFromRaw", "--OtherImage",
-    "--PhotoshopThumbnail", "--XMP-xmp:Thumbnails", "--MPF:all", "--JUMBF:all",
+    "--PhotoshopThumbnail", "--ImageSourceData", "--XMP-xmp:Thumbnails", "--MPF:all", "--JUMBF:all",
     "--XMP-hdrgm:all", "--XMP-HDRGainMap:all", "--XMP-apdi:all", "--XMP-depthData:all",
     "--XMP-Container:all", "--XMP-GContainer:all", "--XMP-GCamera:all", "--XMP-GDepth:all",
     "--XMP-GImage:all", "--XMP-GAudio:all", "--XMP-photoshop:ICCProfile", "--XMP-photoshop:ColorMode",
@@ -48,7 +48,7 @@ _PANORAMA = (
     "LargestValidInteriorRectWidth", "LargestValidInteriorRectHeight",
 )  # fmt: skip
 # Where a resolution is written, and what its unit values are in dots per inch.
-_RESOLUTIONS = (
+_RESOLUTIONS: tuple[tuple[str, str, str, str, dict[int, float]], ...] = (
     ("IFD0", "XResolution", "YResolution", "ResolutionUnit", {2: 1, 3: 2.54}),
     ("JFIF", "XResolution", "YResolution", "ResolutionUnit", {1: 1, 2: 2.54}),
     ("PNG-pHYs", "PixelsPerUnitX", "PixelsPerUnitY", "PixelUnits", {1: 0.0254}),
@@ -137,7 +137,8 @@ def _plain_name(path: Path) -> Iterator[Path]:
 def _run(arguments: list[str]) -> str:
     try:
         done = subprocess.run(
-            ["exiftool", "-config", "", *arguments],
+            # LargeFileSupport: a 16-bit result can be over 2 GB.
+            ["exiftool", "-config", "", "-api", "LargeFileSupport=1", *arguments],
             capture_output=True,
             text=True,
             errors="replace",
@@ -155,9 +156,7 @@ def _run(arguments: list[str]) -> str:
 
 def _read(path: Path) -> dict:
     """Every tag as `group:name`, with numbers as numbers."""
-    return json.loads(
-        _run(["-j", "-n", "-a", "-G1", "-struct", "-api", "LargeFileSupport=1", str(path)])
-    )[0]
+    return json.loads(_run(["-j", "-n", "-a", "-G1", "-struct", str(path)]))[0]
 
 
 def _sizes(have: dict, size: tuple[int, int], scale: int) -> list[str]:
@@ -179,13 +178,13 @@ def _sizes(have: dict, size: tuple[int, int], scale: int) -> list[str]:
 def _resolution(have: dict, suffix: str, scale: int) -> list[str]:
     """A scan keeps its size on paper: a resolution of 150 dpi or more grows with the picture."""
     for group, across, down, unit, per_inch in _RESOLUTIONS:
-        factor = per_inch.get(have.get(f"{group}:{unit}"))
+        factor = per_inch.get(have.get(f"{group}:{unit}", 0))
         values = (have.get(f"{group}:{across}"), have.get(f"{group}:{down}"))
         if factor and all(isinstance(value, int | float) and value > 0 for value in values):
             break
     else:
         return []
-    x, y = (value * factor for value in values)
+    x, y = (float(value) * factor for value in values if value is not None)
     # A little under, as PNG counts whole pixels per metre: 150 dpi is stored as 149.99.
     if min(x, y) >= _SCAN_DPI - 0.5:
         x, y = x * scale, y * scale
