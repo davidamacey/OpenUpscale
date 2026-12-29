@@ -1,11 +1,16 @@
 /** One function per endpoint. */
 import { http } from './client';
+import { areaText } from '#lib/photoArea.js';
 import type * as T from './types';
 
 const get = async <R>(url: string, params?: object) => (await http.get<R>(url, { params })).data;
 const post = async <R>(url: string, body?: unknown) => (await http.post<R>(url, body)).data;
 const put = async <R>(url: string, body: unknown) => (await http.put<R>(url, body)).data;
 const id = encodeURIComponent;
+
+/** The address of a finished photo or its source: whole at the size of a screen, or a part at full size. */
+export const jobPicture = (jobId: string, of: 'result' | 'source', area: T.Area | null) =>
+  `/api/jobs/${id(jobId)}/picture?of=${of}${area ? `&area=${areaText(area)}` : ''}`;
 
 export const api = {
   session: () => get<T.Session>('/session'),
@@ -79,6 +84,8 @@ export const api = {
   savePreferences: (body: T.Preferences) => put<T.Preferences>('/preferences', body),
   queue: () => get<T.Queue>('/queue'),
   pauseQueue: (paused: boolean) => put<T.Queue>('/queue', { paused }),
+  /** The newest of all, finished ones too. */
+  batches: () => get<T.Page<T.Batch>>('/batches', { limit: 100 }),
   activeBatches: () => get<T.Page<T.Batch>>('/batches', { active: true, limit: 100 }),
   cancelBatch: (batchId: string) => post<T.Batch>(`/batches/${id(batchId)}/cancel`),
 };

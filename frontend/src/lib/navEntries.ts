@@ -4,7 +4,7 @@ import type { IconName } from './components/ui/iconRegistry';
 interface NavGroup {
   label: string;
   items: {
-    href: Exclude<RouteId, '/judge/[id]' | '/previews/[id]'>;
+    href: Exclude<RouteId, `${string}[id]`>;
     label: string;
     icon: IconName;
   }[];

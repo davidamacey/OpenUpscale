@@ -1,4 +1,7 @@
-import type { JobSummary, Media, PhotoPlan, QueuedBatch } from './api/types';
+import type { Batch, JobProgress, JobSummary, Media, PhotoPlan, QueuedBatch } from './api/types';
+import { labelOf } from './choices';
+import { formatTime } from './format';
+import { optionsStore } from './stores/options.svelte';
 
 export const isActive = (job: JobSummary) => job.status === 'queued' || job.status === 'running';
 
@@ -48,4 +51,32 @@ export function queuedNote(queued: QueuedBatch, media: Media = 'video'): string 
   if (skipped) parts.push(`Left out ${skipped} with an unreadable file name`);
   if (too_long) parts.push(`Left out ${too_long} with a file name too long to upscale: shorten it`);
   return parts.join('. ');
+}
+
+/** For example "4 of 8 done, 1 failed". */
+export function batchCounts({ done, failed, cancelled }: Batch, total: number): string {
+  const parts = [`${done} of ${total} done`];
+  if (failed) parts.push(`${failed} failed`);
+  if (cancelled) parts.push(`${cancelled} cancelled`);
+  return parts.join(', ');
+}
+
+/** What is being done with a file now, how far it is, and how long it still takes. */
+export function progressText(
+  { media }: Pick<JobSummary, 'media'>,
+  { stage, frames_done, frames_total, fps, left_s }: JobProgress
+): string {
+  const parts = [labelOf(optionsStore.all.job_stages, stage)];
+  if (media === 'photo') {
+    // A photo is worked on in parts, which say nothing to people.
+    if (frames_done !== null && frames_total) {
+      parts.push(`${Math.floor((100 * frames_done) / frames_total)}%`);
+    }
+  } else if (frames_done) {
+    parts.push(
+      `frame ${frames_done}${frames_total ? ` of ${frames_total}` : ''}${fps ? ` at ${fps.toFixed(1)} fps` : ''}`
+    );
+  }
+  if (left_s !== null) parts.push(`${formatTime(left_s)} left`);
+  return parts.join(', ');
 }

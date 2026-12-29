@@ -1,14 +1,15 @@
-<!-- One video of the queue: what is made of it, how far it is, and what can be done with it now. -->
+<!-- One video or photo of the queue: what is made of it, how far it is, and what can be done with it now. -->
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import Icon from '../ui/Icon.svelte';
+  import PhotoChips from '../photos/PhotoChips.svelte';
   import LogView from '../LogView.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
   import { labelOf, labelsOf } from '#lib/choices.js';
-  import { formatBytes, formatDate, formatTime } from '#lib/format.js';
-  import { isActive } from '#lib/jobs.js';
+  import { formatBytes, formatDate } from '#lib/format.js';
+  import { isActive, progressText } from '#lib/jobs.js';
   import { poll } from '#lib/poll.js';
   import { optionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
@@ -74,7 +75,11 @@
     </h3>
     {#if job.preset && job.preset !== engine}<span class="chip">{job.preset}</span>{/if}
     <span class="chip">{engine}</span>
-    <span class="chip">{job.height}p</span>
+    {#if job.media === 'photo'}
+      <PhotoChips scale={job.scale} settings={job.photo_settings} />
+    {:else}
+      <span class="chip">{job.height}p</span>
+    {/if}
     {#if job.motion && job.motion !== 'auto'}
       <span class="chip">{labelOf(options.motions, job.motion)}</span>
     {/if}
@@ -96,12 +101,7 @@
 
   {#if progress}
     <div class="space-y-1">
-      <p class="text-body text-fg-2">
-        {labelOf(options.job_stages, progress.stage)}{#if progress.frames_done}, frame
-          {progress.frames_done}{progress.frames_total ? ` of ${progress.frames_total}` : ''}{/if}
-        {#if progress.fps}at {progress.fps.toFixed(1)} fps{/if}{#if progress.left_s !== null},
-          {formatTime(progress.left_s)} left{/if}
-      </p>
+      <p class="text-body text-fg-2">{progressText(job, progress)}</p>
       {#if progress.frames_total}
         <progress
           class="progress"
@@ -143,6 +143,10 @@
       <button type="button" class="btn-sm" disabled={busy} onclick={() => act(api.cancelJob)}>
         <Icon name="x" size={14} /> Cancel
       </button>
+    {:else if job.output && job.media === 'photo'}
+      <a class="btn-sm" href={resolve('/photos/results/[id]', { id: job.id })}>
+        <Icon name="columns-2" size={14} /> Before and after
+      </a>
     {:else if job.output}
       <button type="button" class="btn-sm" disabled={busy} onclick={check}>
         <Icon name="columns-2" size={14} /> Check the result

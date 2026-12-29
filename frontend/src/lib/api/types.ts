@@ -45,6 +45,7 @@ export type Preset = Sent<Schemas['Preset']>;
 export type Profile = Sent<Schemas['Profile']>;
 export type Job = Sent<Schemas['Job']>;
 export type JobSummary = Sent<Schemas['JobSummary']>;
+export type JobProgress = NonNullable<JobSummary['progress']>;
 export type Batch = Sent<Schemas['Batch']>;
 export type Preferences = Sent<Schemas['Preferences']>;
 export type Queue = Sent<Schemas['Queue']>;
