@@ -28,16 +28,16 @@ check_output_dir() { # check_output_dir <input>
     outside_media ENGINE_CACHE_DIR "${engine_cache:?}"
 }
 
-# Sets files: every video below a folder. Hidden files and folders are left out, as in the web app: "._" files are
-# macOS metadata with a video's extension.
-find_videos() { # find_videos <folder>
+# Sets files: every video or photo below a folder. Hidden files and folders are left out, as in the web app: "._" files
+# are macOS metadata with a video's extension.
+find_files() { # find_files <folder> <pattern of their names> <what they are called>
     local found=() file other=0
     mapfile -d '' found < <(find -H "$1" -mindepth 1 -name '.*' -prune -o -xtype f -print0 | sort -z)
     files=()
     for file in "${found[@]}"; do
-        if [[ ${file,,} =~ ${VIDEO_RE:?} ]]; then files+=("$file"); else other=$((other + 1)); fi
+        if [[ ${file,,} =~ $2 ]]; then files+=("$file"); else other=$((other + 1)); fi
     done
-    ((other == 0)) || echo "note: $other files that are not videos are left out"
+    ((other == 0)) || echo "note: $other files that are not $3 are left out"
 }
 
 # Sets names: the result of each of files, below the output folder. Videos of one folder that differ only in their
