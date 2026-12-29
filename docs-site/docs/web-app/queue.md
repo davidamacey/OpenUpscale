@@ -2,6 +2,8 @@
 
 <!-- include: docs/usage.md#the-queue -->
 
+![The Queue page: three photos and a video run on one card, and another video waits](/img/app/queue.webp)
+
 ## What a job tells you
 
 - Its stage: for a video, looking at it, repairing motion, upscaling and writing the file.

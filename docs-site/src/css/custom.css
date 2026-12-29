@@ -32,3 +32,15 @@
 .markdown td a {
   overflow-wrap: anywhere;
 }
+
+/* The pictures of the app are dark, on a page that can be dark too. */
+.markdown p > img {
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 6px;
+}
+
+.phones p {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 1rem;
+}
