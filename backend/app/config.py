@@ -24,6 +24,8 @@ from sqlalchemy.engine import URL
 
 LOG = logging.getLogger("openupscale.config")
 MEDIA_ROOT_NAMES = ("tv", "movies", "home", "pictures")
+# What people upload is a media folder of its own, below which each upload has a folder.
+UPLOADS = "uploads"
 SECRETS_DIR = Path("/run/secrets")
 MIN_GATE_SECRET = 32
 PLACEHOLDER = "change-me"
@@ -83,6 +85,13 @@ class Settings(BaseSettings):
     output_dir: Path = Path("/output")
     work_dir: Path = Path("/work")
     model_store_dir: Path = Path("/models")
+
+    # Off: what is there can still be used and deleted.
+    uploads: bool = True
+    upload_dir: Path = Path("/uploads")
+    upload_max_total_gb: int = Field(default=100, ge=1, le=1_000_000)
+    # Days after its last use.
+    upload_keep_days: int = Field(default=7, ge=1, le=3650)
 
     plex_url: str = ""
     plex_token: SecretStr = SecretStr("")
@@ -153,9 +162,12 @@ class Settings(BaseSettings):
         return self.repo_root / "openupscale.sh"
 
     def media_roots(self) -> dict[str, Path]:
-        """The mounted media folders by the name the browser uses."""
-        found = {name: self.media_dir / name for name in MEDIA_ROOT_NAMES}
+        """The mounted media folders and the uploads, by the name the browser uses."""
+        found = {name: self.media_root(name) for name in (*MEDIA_ROOT_NAMES, UPLOADS)}
         return {name: path for name, path in found.items() if path.is_dir()}
+
+    def media_root(self, name: str) -> Path:
+        return self.upload_dir if name == UPLOADS else self.media_dir / name
 
 
 def load_settings(secrets_dir: Path = SECRETS_DIR) -> Settings:

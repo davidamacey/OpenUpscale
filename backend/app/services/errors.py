@@ -19,6 +19,10 @@ class Conflict(ServiceError):
     pass
 
 
+class TooLarge(ServiceError):
+    """It will not fit however often it is sent."""
+
+
 class Unavailable(ServiceError):
     pass
 

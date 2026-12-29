@@ -46,6 +46,11 @@ def install(app: FastAPI) -> None:
         )
         return JSONResponse({"detail": found}, status_code=422)
 
+    # Only uploads have this one, so it is not among the answers of every route.
+    @app.exception_handler(errors.TooLarge)
+    def too_large(_request: Request, error: errors.TooLarge) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=413)
+
     @app.exception_handler(errors.TooManyAttempts)
     def slow_down(_request: Request, error: errors.TooManyAttempts) -> JSONResponse:
         headers = {"Retry-After": str(error.retry_after_s)}

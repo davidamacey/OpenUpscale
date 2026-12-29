@@ -27,6 +27,7 @@ TASK_QUEUES = {
     "openupscale.model_files": DOWNLOAD_QUEUE,
     "openupscale.index_library": DOWNLOAD_QUEUE,
     "openupscale.scans": DOWNLOAD_QUEUE,
+    "openupscale.uploads": DOWNLOAD_QUEUE,
 }
 
 
@@ -57,6 +58,10 @@ class Dispatcher(Protocol):
 
     def scans(self) -> None:
         """Call the downloader, which needs no card, for the videos to be measured."""
+        ...
+
+    def uploads(self) -> None:
+        """Call the downloader for the uploaded files to be checked."""
         ...
 
     def is_empty(self, queue: str) -> bool:
@@ -111,6 +116,9 @@ class CeleryDispatcher:
 
     def scans(self) -> None:
         self._send("openupscale.scans")
+
+    def uploads(self) -> None:
+        self._send("openupscale.uploads")
 
     def is_empty(self, queue: str) -> bool:
         try:

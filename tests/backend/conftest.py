@@ -69,6 +69,9 @@ class FakeQueue:
     def scans(self) -> None:
         self.sent.append(("scans",))
 
+    def uploads(self) -> None:
+        self.sent.append(("uploads",))
+
     def is_empty(self, _queue: str) -> bool:
         return self.empty
 
@@ -197,7 +200,15 @@ def sample(tmp_path_factory) -> Path:
 
 @pytest.fixture
 def settings(tmp_path, sample) -> Settings:
-    for folder in ("media/tv/Show", "media/movies", "media/home", "output", "work", "models"):
+    for folder in (
+        "media/tv/Show",
+        "media/movies",
+        "media/home",
+        "uploads",
+        "output",
+        "work",
+        "models",
+    ):
         (tmp_path / folder).mkdir(parents=True)
     for name in ("one.mkv", "two.mkv"):
         shutil.copy(sample, tmp_path / "media/tv/Show" / name)
@@ -206,6 +217,7 @@ def settings(tmp_path, sample) -> Settings:
         broker_url="memory://",
         repo_root=ROOT,
         media_dir=tmp_path / "media",
+        upload_dir=tmp_path / "uploads",
         output_dir=tmp_path / "output",
         work_dir=tmp_path / "work",
         model_store_dir=tmp_path / "models",

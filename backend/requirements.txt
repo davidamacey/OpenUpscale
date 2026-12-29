@@ -12,4 +12,5 @@ pydantic-settings==2.16.4
 redis==7.1.0
 requests==2.34.2
 sqlalchemy==2.0.48
+tuspyserver==4.4.7
 uvicorn==0.41.0

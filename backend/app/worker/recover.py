@@ -20,7 +20,7 @@ from app.repositories.lease import Gone
 from app.services import queue
 from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, Dispatcher
 from app.services.errors import Unavailable
-from app.worker import cleanup, library, model_files
+from app.worker import cleanup, library, model_files, uploads
 from app.worker.context import Context
 from app.worker.lease import EXPIRES_AFTER
 
@@ -28,6 +28,7 @@ LOG = logging.getLogger("openupscale.recover")
 INTERRUPTED = "the worker was restarted, start it again"
 EVERY_S = 30
 CLEAN = "clean"
+CLEAN_UPLOADS = "clean-uploads"
 RETRY_S = 5
 CLEAN_EVERY = timedelta(hours=1)
 INDEX_EVERY = timedelta(hours=1)
@@ -77,32 +78,43 @@ def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> Non
         queue.wake_card(dispatcher, context.card)
 
 
-def clean_if_due(context: Context, now: datetime) -> None:
+def clean_if_due(
+    context: Context,
+    now: datetime,
+    kind: str,
+    worker: str,
+    clean: Callable[[Context, datetime], None],
+) -> None:
     """Once an hour, by one of the workers."""
     with context.sessions.begin() as session:
-        state.queue_if_due(session, CLEAN, now - CLEAN_EVERY)
-        mine = state.claim_task(session, CLEAN, context.worker, now)
+        state.queue_if_due(session, kind, now - CLEAN_EVERY)
+        mine = state.claim_task(session, kind, worker, now)
     if mine:
-        cleanup.clean(context, now)
+        clean(context, now)
         with context.sessions.begin() as session:
-            state.update_task(session, CLEAN, status="done", heartbeat_at=now)
+            state.update_task(session, kind, status="done", heartbeat_at=now)
 
 
 def downloader(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> None:
+    lost = gone(library.WORKER, stale_before)
     with context.sessions.begin() as session:
-        state.fail_stale_task(session, "index", gone(library.WORKER, stale_before), INTERRUPTED)
+        for kind in ("index", CLEAN_UPLOADS):
+            state.fail_stale_task(session, kind, lost, INTERRUPTED)
         state.queue_if_due(session, "index", utcnow() - INDEX_EVERY)
         index = _is_queued(session, "index")
         scans.requeue_stale(session, stale_before)
         scan = scans.any_waiting(session)
     files = model_files.look(context, stale_before)
-    if (files or index or scan) and dispatcher.is_empty(DOWNLOAD_QUEUE):
+    uploaded = uploads.look(context, stale_before)
+    if (files or index or scan or uploaded) and dispatcher.is_empty(DOWNLOAD_QUEUE):
         if files:
             dispatcher.model_files()
         if index:
             dispatcher.index_library()
         if scan:
             dispatcher.scans()
+        if uploaded:
+            dispatcher.uploads()
 
 
 def _is_queued(session, kind: str) -> bool:
@@ -132,7 +144,9 @@ def run(
         try:
             sweep(context, dispatcher, stale_before(now, started, failed))
             if sweep is gpu:
-                clean_if_due(context, now)
+                clean_if_due(context, now, CLEAN, context.worker, cleanup.clean)
+            else:
+                clean_if_due(context, now, CLEAN_UPLOADS, library.WORKER, uploads.clean)
         except (SQLAlchemyError, Unavailable, OSError):
             LOG.exception("unfinished work could not be looked up, trying again")
             failed = utcnow()

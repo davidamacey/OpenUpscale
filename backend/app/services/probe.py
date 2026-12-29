@@ -12,10 +12,12 @@ from app.services.errors import Invalid
 PROBE_TIMEOUT_S = 30
 
 
-def ffprobe(path: Path) -> dict:
+def ffprobe(path: Path, *, formats: str | None = None) -> dict:
+    """Formats: the only ones that are opened, by ffmpeg's names."""
     command = [
-        "ffprobe", "-v", "error", "-protocol_whitelist", "file", "-of", "json",
-        "-show_streams", "-show_format", str(path),
+        "ffprobe", "-v", "error", "-protocol_whitelist", "file",
+        *(("-format_whitelist", formats) if formats else ()),
+        "-of", "json", "-show_streams", "-show_format", str(path),
     ]  # fmt: skip
     try:
         done = subprocess.run(command, capture_output=True, timeout=PROBE_TIMEOUT_S, check=True)
@@ -24,8 +26,8 @@ def ffprobe(path: Path) -> dict:
     return json.loads(done.stdout)
 
 
-def media_info(path: Path) -> schemas.MediaInfo:
-    data = ffprobe(path)
+def media_info(path: Path, *, formats: str | None = None) -> schemas.MediaInfo:
+    data = ffprobe(path, formats=formats)
     streams = data.get("streams", [])
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
     if video is None:
