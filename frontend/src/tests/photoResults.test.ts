@@ -73,7 +73,11 @@ describe('one finished photo', () => {
     await open();
     expect(image('Upscaled')).toHaveAttribute('src', '/api/jobs/a/picture?of=result');
     expect(image('Original')).toHaveAttribute('src', '/api/jobs/a/picture?of=source');
+    // The whole photo is a smaller copy: nothing may be said of its pixels.
+    expect(screen.queryByRole('button', { name: 'True pixels' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Original in its own size' })).toBeNull();
     await userEvent.click(await screen.findByRole('radio', { name: 'A part at true size' }));
+    expect(screen.getByRole('button', { name: 'True pixels' })).toBeVisible();
     const area = '1488,988,1024,1024';
     await waitFor(() =>
       expect(image('Upscaled')).toHaveAttribute('src', `/api/jobs/a/picture?of=result&area=${area}`)

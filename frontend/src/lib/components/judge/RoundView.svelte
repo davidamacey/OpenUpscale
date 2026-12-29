@@ -142,7 +142,7 @@
           {/each}
         </div>
       {/if}
-      <p class="text-body break-all text-fg-2">
+      <p class="text-body break-words text-fg-2">
         {clipText(clip)}
       </p>
       {#key clip.id}

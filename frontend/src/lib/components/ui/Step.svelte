@@ -23,7 +23,7 @@
 <section
   aria-labelledby={id}
   class="space-y-3 {pinned
-    ? 'sticky bottom-0 z-20 -mx-4 -mb-4 border-t border-line-strong bg-surface-1 p-4'
+    ? 'sticky bottom-0 z-20 lg:-bottom-4 -mx-4 -mb-4 border-t border-line-strong bg-surface-1 p-4'
     : ''}"
 >
   <div class="flex flex-wrap items-center gap-2">

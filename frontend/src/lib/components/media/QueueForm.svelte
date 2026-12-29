@@ -1,11 +1,13 @@
 <!-- Queues one file, its season or show, or every video in a folder, for upscaling: say what it is, and press Queue. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { resolve } from '$app/paths';
+  import ClipForm from './ClipForm.svelte';
   import ConfirmQueue from './ConfirmQueue.svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import ChoiceSelect from '../ui/ChoiceSelect.svelte';
   import Icon from '../ui/Icon.svelte';
+  import MissingModel from '../models/MissingModel.svelte';
+  import Step from '../ui/Step.svelte';
   import OutputOptions from '../OutputOptions.svelte';
   import RenderOptions from '../RenderOptions.svelte';
   import PreviewForm from './PreviewForm.svelte';
@@ -14,6 +16,7 @@
   import SuggestSettings from './SuggestSettings.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
+  import { enlarging } from '#lib/kinds.js';
   import { queuedNote } from '#lib/jobs.js';
   import { rememberPreset, startPreset } from '#lib/lastPreset.js';
   import { optionsStore } from '#lib/stores/options.svelte.js';
@@ -30,9 +33,10 @@
     season = null,
     lines = null,
     duration = null,
-    engines,
+    engines = $bindable(),
     preferred = null,
     presets = $bindable(),
+    onqueued,
   }: {
     root: string;
     path: string;
@@ -48,7 +52,10 @@
     /** The preset of the preferences. */
     preferred?: string | null;
     presets: Preset[];
+    onqueued?: () => void;
   } = $props();
+
+  const id = $props.id();
 
   const draftOf = (preset: Preset) => ({
     engine: preset.uses,
@@ -67,6 +74,8 @@
   /** Only this graphics card may take it; null: any. */
   let card = $state<number | null>(null);
   let scope = $state<NonNullable<JobRequest['scope']>>('path');
+  /** Its fields are like those of the preview, so they are there only when asked for. */
+  let excerpting = $state(false);
   let neededOnly = $state(true);
   let busy = $state(false);
   let asking = $state<'' | 'queue' | 'save' | 'delete'>('');
@@ -80,6 +89,13 @@
       : scope === 'season'
         ? seasonName
         : show
+  );
+  const what = $derived(
+    folder
+      ? `Every video in ${name}. You see how many before they are queued.`
+      : many
+        ? `${scope === 'show' ? 'All of ' : ''}${name}. You see how many before they are queued.`
+        : 'This video, as a whole. It is written as a new file.'
   );
   const cards = $derived(systemStore.data?.gpus ?? []);
   const preset = $derived(presets.find((p) => p.id === presetId) ?? presets[0]);
@@ -154,7 +170,12 @@
     needed_only: many && neededOnly,
   });
 
-  const queue = () => attempt(async () => queuedNote(await api.createJobs(request)));
+  const queue = () =>
+    attempt(async () => {
+      const note = queuedNote(await api.createJobs(request));
+      onqueued?.();
+      return note;
+    });
 
   const update = () =>
     attempt(async () => {
@@ -184,158 +205,169 @@
   }
 </script>
 
-<form class="space-y-2" onsubmit={submit}>
-  <h3 class="text-body font-semibold">
-    {folder
-      ? 'Upscale every video in this folder'
-      : many
-        ? 'Upscale these videos'
-        : 'Upscale the whole file'}
-  </h3>
-  {#if show && !folder}
+<Step number={2} title="Options">
+  <form {id} class="space-y-2" onsubmit={submit}>
+    {#if show && !folder}
+      <label class="block text-meta text-fg-2">
+        What to queue
+        <select class="select mt-1 w-full" bind:value={scope}>
+          <option value="path">This video</option>
+          {#if season !== null}<option value="season">{seasonName}</option>{/if}
+          <option value="show">All of {show}</option>
+        </select>
+      </label>
+    {/if}
+    {#if many}
+      <label class="flex items-start gap-2 text-body">
+        <input type="checkbox" class="mt-1" bind:checked={neededOnly} />
+        Only videos that are not HD yet and have no upscale
+      </label>
+    {/if}
     <label class="block text-meta text-fg-2">
-      What to queue
-      <select class="select mt-1 w-full" bind:value={scope}>
-        <option value="path">This video</option>
-        {#if season !== null}<option value="season">{seasonName}</option>{/if}
-        <option value="show">All of {show}</option>
-      </select>
-    </label>
-  {/if}
-  {#if many}
-    <label class="flex items-start gap-2 text-body">
-      <input type="checkbox" class="mt-1" bind:checked={neededOnly} />
-      Only videos that are not HD yet and have no upscale
-    </label>
-  {/if}
-  <label class="block text-meta text-fg-2">
-    What is it?
-    <select
-      class="select mt-1 w-full"
-      bind:value={
-        () => presetId, (id) => choose(presets.find((candidate) => candidate.id === id) ?? preset)
-      }
-    >
-      <optgroup label="Built in">
-        {#each presets.filter((p) => p.built_in) as p (p.id)}
-          <option value={p.id}>{p.name}</option>
-        {/each}
-      </optgroup>
-      {#if presets.some((p) => !p.built_in)}
-        <optgroup label="Your own">
-          {#each presets.filter((p) => !p.built_in) as p (p.id)}
+      What is it?
+      <select
+        class="select mt-1 w-full"
+        bind:value={
+          () => presetId, (id) => choose(presets.find((candidate) => candidate.id === id) ?? preset)
+        }
+      >
+        <optgroup label="Built in">
+          {#each presets.filter((p) => p.built_in) as p (p.id)}
             <option value={p.id}>{p.name}</option>
           {/each}
         </optgroup>
-      {/if}
-    </select>
-  </label>
-  {#if !folder}
-    <SuggestSettings {root} {path} {presets} onuse={take} />
-  {/if}
-  <p class="text-body text-fg-2">
-    {preset.summary}{changed ? ', with your changes' : ''}.
-    {#if !overrides.engine}<span class="chip">{preset.basis_label}</span>{/if}
-  </p>
+        {#if presets.some((p) => !p.built_in)}
+          <optgroup label="Your own">
+            {#each presets.filter((p) => !p.built_in) as p (p.id)}
+              <option value={p.id}>{p.name}</option>
+            {/each}
+          </optgroup>
+        {/if}
+      </select>
+    </label>
+    {#if !folder}
+      <SuggestSettings {root} {path} {presets} onuse={take} />
+    {/if}
+    <p class="text-body text-fg-2">
+      {preset.summary}{changed ? ', with your changes' : ''}.
+      {#if !overrides.engine}<span class="chip">{preset.basis_label}</span>{/if}
+    </p>
 
-  {#if engine?.state === 'unavailable'}
-    <p class="text-body text-warn-text" role="status">
-      {engine.name} cannot run here: {engine.note}. Choose another model below.
-    </p>
-  {:else if engine && !engine.installed}
-    <p class="text-body text-warn-text" role="status">
-      {engine.name} is not downloaded.
-      <a class="underline" href={resolve('/models')}>Download it on the Models page</a>, or choose
-      another model below.
-    </p>
-  {:else if engine && lines && lines < engine.min_lines}
-    <p class="text-body text-warn-text" role="status">
-      This video has {lines} lines and {engine.name} is advised from {engine.min_lines}. Another
-      model may suit it better.
-    </p>
-  {/if}
+    {#if engine}<MissingModel {engine} bind:engines />{/if}
+    {#if engine?.installed && lines && lines < engine.min_lines}
+      <p class="text-body text-warn-text" role="status">
+        This video has {lines} lines and {engine.name} is advised from {engine.min_lines}. Another
+        model may suit it better.
+      </p>
+    {/if}
 
-  {#if engine?.cost === 'extreme'}
-    <p class="text-body text-warn-text" role="status">
-      {engine.name} is very slow. {engine.weak_at} Try a short preview first.
-    </p>
-  {/if}
+    {#if engine?.cost === 'extreme'}
+      <p class="text-body text-warn-text" role="status">
+        {engine.name} is very slow. {engine.weak_at} Try a short preview first.
+      </p>
+    {/if}
 
-  <details>
-    <summary class="cursor-pointer py-1 text-meta text-fg-2">Change settings</summary>
-    <div class="mt-1 space-y-2">
-      <label class="block text-meta text-fg-2">
-        Model
-        <select class="select mt-1 w-full" bind:value={draft.engine}>
-          {#each engines as m (m.id)}
-            <option value={m.id} disabled={!m.installed}>
-              {m.name}{m.cost === 'extreme' ? ' (very slow)' : ''}{m.installed
-                ? ''
-                : m.state === 'unavailable'
-                  ? ' (cannot run here)'
-                  : ' (not downloaded)'}
-            </option>
-          {/each}
-        </select>
-      </label>
-      <div class="grid grid-cols-2 gap-2">
-        <RenderOptions bind:height={draft.height} bind:motion={draft.motion} />
-      </div>
-      <ChoiceSelect
-        label="Picture shape"
-        choices={optionsStore.all.aspects}
-        bind:value={draft.aspect}
-        help
-      />
-      <CleanupOptions bind:steps={draft.cleanup} />
-      {#if cards.length > 1}
+    <details>
+      <summary class="cursor-pointer py-1 text-meta text-fg-2">Change settings</summary>
+      <div class="mt-1 space-y-2">
         <label class="block text-meta text-fg-2">
-          Graphics card
-          <select class="select mt-1 w-full" bind:value={card}>
-            <option value={null}>The first that is free</option>
-            {#each cards as gpu (gpu.index)}
-              <option value={gpu.index}>Card {gpu.index}: {gpu.name}</option>
+          Model
+          <select class="select mt-1 w-full" bind:value={draft.engine}>
+            {#each enlarging(engines, 'video') as m (m.id)}
+              <option value={m.id} disabled={!m.installed}>
+                {m.name}{m.cost === 'extreme' ? ' (very slow)' : ''}{m.installed
+                  ? ''
+                  : m.state === 'unavailable'
+                    ? ' (cannot run here)'
+                    : ' (not downloaded)'}
+              </option>
             {/each}
           </select>
         </label>
-      {/if}
-      <OutputOptions bind:settings={draft.output_settings} bind:onExisting />
-      <div class="flex flex-wrap gap-2">
-        <button type="button" class="btn-sm" onclick={() => (asking = 'save')}>
-          Save as preset
-        </button>
-        {#if !preset.built_in}
-          <button type="button" class="btn-sm" disabled={!changed || busy} onclick={update}>
-            Save changes
-          </button>
-          <button type="button" class="btn-sm" disabled={busy} onclick={() => (asking = 'delete')}>
-            Delete preset
-          </button>
+        <div class="grid grid-cols-2 gap-2">
+          <RenderOptions bind:height={draft.height} bind:motion={draft.motion} />
+        </div>
+        <ChoiceSelect
+          label="Picture shape"
+          choices={optionsStore.all.aspects}
+          bind:value={draft.aspect}
+          help
+        />
+        <CleanupOptions bind:steps={draft.cleanup} />
+        {#if cards.length > 1}
+          <label class="block text-meta text-fg-2">
+            Graphics card
+            <select class="select mt-1 w-full" bind:value={card}>
+              <option value={null}>The first that is free</option>
+              {#each cards as gpu (gpu.index)}
+                <option value={gpu.index}>Card {gpu.index}: {gpu.name}</option>
+              {/each}
+            </select>
+          </label>
         {/if}
+        <OutputOptions bind:settings={draft.output_settings} bind:onExisting />
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn-sm" onclick={() => (asking = 'save')}>
+            Save as preset
+          </button>
+          {#if !preset.built_in}
+            <button type="button" class="btn-sm" disabled={!changed || busy} onclick={update}>
+              Save changes
+            </button>
+            <button
+              type="button"
+              class="btn-sm"
+              disabled={busy}
+              onclick={() => (asking = 'delete')}
+            >
+              Delete preset
+            </button>
+          {/if}
+        </div>
       </div>
-    </div>
-  </details>
-  <button type="submit" class="btn" disabled={!engine?.installed || busy}>
+    </details>
+  </form>
+</Step>
+{#if folder}
+  <Step number={3} title="Preview">
+    <p class="text-body text-fg-2">Select one video to try the settings on it first.</p>
+  </Step>
+{:else if duration !== null}
+  <Step number={3} title="Preview">
+    <PreviewForm
+      {root}
+      {path}
+      {duration}
+      setting={{ preset_id: preset.id, overrides }}
+      name={[
+        preset.name,
+        engine?.name,
+        `${draft.height}p`,
+        labelsOf(optionsStore.all.cleanups, draft.cleanup),
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      installed={engine?.installed ?? false}
+    />
+    <details bind:open={excerpting}>
+      <summary class="cursor-pointer py-1 text-meta text-fg-2">
+        Add an excerpt to a blind round
+      </summary>
+      {#if excerpting}<ClipForm {root} {path} {duration} />{/if}
+    </details>
+  </Step>
+{/if}
+<Step number={4} title="Queue" pinned>
+  <p class="text-body break-words text-fg-2">{what}</p>
+  <button
+    type="submit"
+    form={id}
+    class="btn btn-primary w-full"
+    disabled={!engine?.installed || busy}
+  >
     <Icon name="list" /> Queue
   </button>
-</form>
-{#if duration !== null && !folder}
-  <PreviewForm
-    {root}
-    {path}
-    {duration}
-    setting={{ preset_id: preset.id, overrides }}
-    name={[
-      preset.name,
-      engine?.name,
-      `${draft.height}p`,
-      labelsOf(optionsStore.all.cleanups, draft.cleanup),
-    ]
-      .filter(Boolean)
-      .join(', ')}
-    installed={engine?.installed ?? false}
-  />
-{/if}
+</Step>
 
 {#if asking === 'queue'}
   <ConfirmQueue name={name ?? ''} {request} onconfirm={queue} oncancel={() => (asking = '')} />

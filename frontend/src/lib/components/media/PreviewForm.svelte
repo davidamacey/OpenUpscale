@@ -56,9 +56,9 @@
 </script>
 
 <div class="space-y-2">
-  <h3 class="text-body font-semibold">Preview a few seconds first</h3>
   <p class="text-meta text-fg-3">
-    With the settings above, beside a plain resize and the original. It goes before the next video.
+    A few seconds with the settings above, beside a plain resize and the original. It goes before
+    the next video.
   </p>
   <ExcerptFields {excerpt} />
   <CompareSettings {setting} {name} {installed} ready={excerpt.valid && !busy} onask={ask} />

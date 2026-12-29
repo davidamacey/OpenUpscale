@@ -28,12 +28,15 @@
     label,
     media = 'video',
     clip,
+    reduced = false,
     broken = $bindable({}),
     start = {},
   }: {
     label: string;
     media?: Media;
     clip: Viewed;
+    /** The pictures are smaller copies of the files, so their pixels say nothing. */
+    reduced?: boolean;
     /** By output ID, and by clip ID for the original: it could not be shown. */
     broken?: Record<string, boolean>;
     /** How it opens: by default the first output alone, and a wipe from the original. */
@@ -232,7 +235,7 @@
         </button>
       {/if}
     </div>
-    {#if original}
+    {#if original && !reduced}
       <label class="flex items-center gap-2 text-body">
         <input type="checkbox" bind:checked={truePixels} />
         Original in its own size
@@ -274,7 +277,7 @@
         active={(layout === 'wipe' && left === clip.id) || alone}
         clip={partOf(clip.id, false)}
         {truePixels}
-        showSize
+        showSize={!reduced}
         transform={zoomTransform(zoom)}
         zoomed={zoom.scale > 1}
         failed={broken[clip.id] ?? false}
@@ -352,7 +355,9 @@
   {#if still}
     <div class="flex">
       <ZoomControls scale={zoom.scale} {run}>
-        <button type="button" class="btn" onclick={actualPixels}>True pixels</button>
+        {#if !reduced}
+          <button type="button" class="btn" onclick={actualPixels}>True pixels</button>
+        {/if}
       </ZoomControls>
     </div>
   {:else}

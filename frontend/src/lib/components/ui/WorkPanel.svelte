@@ -17,7 +17,7 @@
 {#if wide.current}
   <aside
     aria-label={title}
-    class="surface space-y-5 p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
+    class="surface space-y-5 p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-14rem)] lg:overflow-y-auto"
   >
     {@render children()}
   </aside>

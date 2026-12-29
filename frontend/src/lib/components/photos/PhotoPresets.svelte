@@ -1,5 +1,6 @@
 <!-- Saved photo settings: start from them, save the form as one, or delete one. -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import ConfirmDialog from '../ConfirmDialog.svelte';
   import Modal from '../Modal.svelte';
   import { api } from '#lib/api/index.js';
@@ -11,7 +12,12 @@
   let {
     recipe = $bindable(),
     presets = $bindable(),
-  }: { recipe: PhotoRecipe; presets: PhotoPreset[] } = $props();
+    children,
+  }: {
+    recipe: PhotoRecipe;
+    presets: PhotoPreset[];
+    /** The settings. */ children: Snippet;
+  } = $props();
 
   let asking = $state<'' | 'save' | 'delete'>('');
   let name = $state('');
@@ -78,6 +84,7 @@
     </select>
   </label>
 {/if}
+{@render children()}
 <div class="flex flex-wrap gap-2">
   {#if current}
     <button type="button" class="btn-sm" onclick={() => (asking = 'delete')}>Delete preset</button>

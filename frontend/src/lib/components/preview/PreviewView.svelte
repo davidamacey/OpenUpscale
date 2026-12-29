@@ -130,7 +130,7 @@
     </p>
   {/if}
   {#if !isLive && preview.status !== 'cancelled'}
-    <div class="card-grid">
+    <div class="card-grid mt-4">
       {#each preview.outputs as output (output.id)}
         {#if photo}
           <PhotoPreviewCard previewId={preview.id} {output} engine={nameOf(output.engine)} />

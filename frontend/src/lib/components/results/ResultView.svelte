@@ -124,7 +124,13 @@
           </div>
         {/if}
         {#key clip.original_picture_url}
-          <SyncedViewer label="Before and after" media="photo" {clip} start={{ layout: 'wipe' }} />
+          <SyncedViewer
+            label="Before and after"
+            media="photo"
+            reduced={!part}
+            {clip}
+            start={{ layout: 'wipe' }}
+          />
         {/key}
       </div>
       {#if part && info && area}

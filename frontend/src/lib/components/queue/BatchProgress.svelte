@@ -38,7 +38,7 @@
   </div>
   <progress class="progress" aria-label={batch.label} max={total} value={total - left}></progress>
   {#if running?.progress}
-    <p class="text-meta break-all text-fg-2">
+    <p class="text-meta break-words text-fg-2">
       {running.source.split('/').at(-1)}: {progressText(running, running.progress)}
     </p>
   {/if}

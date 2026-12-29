@@ -5,8 +5,12 @@ import ClipForm from '#lib/components/media/ClipForm.svelte';
 import type { MediaEntry } from '#lib/api/types.js';
 import { basket } from '#lib/stores/basket.svelte.js';
 import VideosPage from '../routes/videos/+page.svelte';
-import { answer, page } from './server';
+import { openAt } from './navigation.svelte';
+import { answer, changes, ENGINES, engine, job, page, QUEUE } from './server';
 import { screenSize } from './setup';
+
+vi.mock('$app/state', () => import('./navigation.svelte'));
+vi.mock('$app/navigation', () => import('./navigation.svelte'));
 
 const file: MediaEntry = {
   name: 'pilot.mkv',
@@ -21,6 +25,7 @@ const file: MediaEntry = {
 };
 
 beforeEach(() => {
+  openAt('/videos');
   basket.clear();
   answer('GET /media/roots', () => ['tv']);
   answer('GET /media/browse', () => page([file]));
@@ -57,6 +62,68 @@ describe('choosing a video', () => {
     await pick();
     expect(await screen.findByText('640 x 480, pixel shape 1:1')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('the steps of a video', () => {
+  const step = (name: string) => within(screen.getByRole('region', { name }));
+
+  it('go from the options over a preview to the queue', async () => {
+    answer('POST /jobs', () => ({ batch: null, already: 1, finished: 0, hd: 0, skipped: 0 }));
+    await pick();
+    expect(await screen.findByLabelText('What is it?')).toBeVisible();
+    expect(step('Options').getByLabelText('What is it?')).toBeVisible();
+    expect(step('Preview').getByText('Add an excerpt to a blind round')).toBeVisible();
+    await userEvent.click(step('Queue').getByRole('button', { name: 'Queue' }));
+    expect(changes.map(([where]) => where)).toEqual(['POST /jobs']);
+  });
+
+  it('downloads a missing model in place', async () => {
+    const missing = { state: 'missing' as const, installed: false };
+    answer('GET /engines', () => ENGINES.map((one) => ({ ...one, ...missing })));
+    answer('POST /engines/span/download', () => engine('span', { state: 'ready' }));
+    await pick();
+    const queue = () => screen.getByRole('button', { name: 'Queue' });
+    const download = await screen.findByRole('button', { name: /^Download \(/ });
+    expect(queue()).toBeDisabled();
+    await userEvent.click(download);
+    await vi.waitFor(() => expect(queue()).toBeEnabled());
+  });
+
+  it('offers only models that enlarge videos', async () => {
+    const photos = engine('webphoto', { media: ['photo'] });
+    answer('GET /engines', () => [...ENGINES, photos]);
+    await pick();
+    await userEvent.click(await screen.findByText('Change settings'));
+    const models = [...screen.getByLabelText<HTMLSelectElement>('Model').options];
+    expect(models.map((one) => one.value)).toContain('span');
+    expect(models.map((one) => one.value)).not.toContain('webphoto');
+  });
+
+  it('take a whole folder too, on a phone from the bar at the bottom', async () => {
+    screenSize.width = 390;
+    render(VideosPage);
+    const bar = within(await screen.findByRole('region', { name: 'Chosen videos' }));
+    expect(bar.getByText('Every video in tv')).toBeVisible();
+    await userEvent.click(bar.getByRole('button', { name: 'Continue' }));
+    const drawer = within(screen.getByRole('dialog', { name: 'Every video in tv' }));
+    expect(drawer.getByRole('checkbox', { name: /^Only videos/ })).toBeChecked();
+    expect(drawer.getByText('Select one video to try the settings on it first.')).toBeVisible();
+  });
+
+  it('end in the results of videos', async () => {
+    openAt('/videos?view=results');
+    let asked: object = {};
+    answer('GET /queue', () => QUEUE);
+    answer('GET /jobs', ({ params }) => {
+      if (params.view !== 'finished') return page([]);
+      asked = params;
+      return page([job('pilot', 'done', { output: 'tv/pilot.mkv' })]);
+    });
+    render(VideosPage);
+    expect(await screen.findByRole('button', { name: 'Check the result' })).toBeVisible();
+    expect(asked).toMatchObject({ media: 'video', view: 'finished' });
+    expect(screen.queryByRole('search')).toBeNull();
   });
 });
 

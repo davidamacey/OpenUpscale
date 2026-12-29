@@ -26,7 +26,6 @@
 </script>
 
 <form class="space-y-2" onsubmit={add}>
-  <h3 class="text-body font-semibold">Excerpt for a blind round</h3>
   <ExcerptFields {excerpt} />
   <button type="submit" class="btn" disabled={!excerpt.valid}>
     <Icon name="plus" /> Add to blind round
