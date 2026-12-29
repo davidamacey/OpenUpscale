@@ -46,6 +46,8 @@ source "$ROOT/scripts/doctor.sh"
 source "$ROOT/scripts/help.sh"
 # shellcheck source=scripts/own_models.sh
 source "$ROOT/scripts/own_models.sh"
+# shellcheck source=scripts/photos.sh
+source "$ROOT/scripts/photos.sh"
 
 die() {
     echo "error: $*" >&2
@@ -220,6 +222,7 @@ need() {
 }
 
 require_video() { # require_video <file>
+    [[ ! ${1,,} =~ $PHOTO_RE || ${1,,} == *.gif ]] || die "$1 is a photo: use ./openupscale.sh photo"
     [[ -n $(probe "$1" width 2> /dev/null) ]] \
         || die "cannot read a video stream from $1 (damaged, not a video, or not readable)"
 }
@@ -347,8 +350,8 @@ cmd_upscale() {
     local input=$1 files=() names=() f i failed=0
     [[ -e $input ]] || die "no such file or folder: $input"
     check_output_dir "$input"
-    if [[ -f $input ]]; then files=("$input"); else find_videos "$input"; fi
-    ((${#files[@]})) || die "no video files in $input"
+    if [[ -f $input ]]; then files=("$input"); else find_files "$input" "$VIDEO_RE" videos; fi
+    ((${#files[@]})) || die "no video files in $input (for photos: ./openupscale.sh photo)"
     name_results "$input"
     stop_on_signals
     for i in "${!files[@]}"; do
@@ -416,6 +419,11 @@ main() {
     done
     if [[ $command =~ ^(start|stop|status|logs)$ ]]; then
         cmd_stack "$command" "$@"
+        return
+    fi
+    # So has photo.
+    if [[ $command == photo ]]; then
+        cmd_photo "$@"
         return
     fi
     while (($#)); do

@@ -31,6 +31,7 @@ case "$1 $2" in
         echo "$2" >> "$FAKE/images" ;;
     "compose ps")
         if [[ ${!#} == migrate ]]; then echo "${FAKE_MIGRATE_EXIT-0}"; else printf '%s\\n' ${FAKE_SERVICES-}; fi ;;
+    "run --rm") exit "${FAKE_NO_PHOTOS-0}" ;;
     "compose exec") [[ -z ${FAKE_DUMP_FAIL-} ]] && echo dump ;;
 esac
 """
@@ -745,3 +746,11 @@ def test_doctor_warns_of_a_page_open_to_the_network(machine: Machine) -> None:
     edit_env(machine, "APP_BIND", "APP_BIND=0.0.0.0")
     lines = machine.doctor().stdout.splitlines()
     assert [line.split()[0] for line in lines if "without sign-in" in line] == ["WARN"]
+
+
+def test_doctor_names_a_runner_image_that_cannot_do_photos(machine: Machine) -> None:
+    assert machine.setup("--build", "--cli", "--yes").returncode == 0
+    assert "ok    the model runner image can do photos" in machine.doctor().stdout
+    result = machine.doctor(FAKE_NO_PHOTOS="1")
+    assert result.returncode == 1
+    assert "FAIL  the model runner image cannot do photos" in result.stdout

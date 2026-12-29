@@ -12,6 +12,7 @@ OpenUpscale: make old SD video sharper and bigger.
   ./openupscale.sh preview <file> [options]  30 s sample plus a side-by-side picture
   ./openupscale.sh upscale <file|folder> [options]
   ./openupscale.sh compare <file> [options]  blind test of several engines on one excerpt
+  ./openupscale.sh photo <file|folder>... [options]  upscale photos (options: ./openupscale.sh help photo)
   ./openupscale.sh add-model <file> [options]  use a model of your own
   ./openupscale.sh start|stop|status|logs    the web app
   ./openupscale.sh help <command>            options and examples of one command
@@ -115,6 +116,29 @@ EOF
             printf '%s\n' "  --models A,B engines, 2 to 6 (default: lanczos,anime,x4plus)" \
                 "  --seconds N  length of each excerpt (default 10)" "  --start SEC  where it begins (default 300)" \
                 "" "Example: ./openupscale.sh compare episode.avi --models lanczos,span,x2plus"
+            ;;
+        photo)
+            cat << 'EOF'
+./openupscale.sh photo [options] <file or folder>...
+
+Upscales photos: JPEG, PNG, TIFF, WebP, AVIF and HEIC. Results are named like holiday.2x.x4plus.jpg, below the output
+folder. They keep the colours, the date and the other metadata. The model stays loaded, so give many at once. Finished
+photos are skipped on a rerun, and one that fails does not stop the others.
+
+  -o DIR         output folder (default: ./output; never inside a media folder)
+  --scale N      2 (default) or 4
+  --engine NAME  x4plus (default), webphoto (from the web or a phone), bhi-dat2 (most careful, very slow),
+                 anime6b (drawings), text2hd (printed text), general, x2plus, span, anime, lanczos (plain resize),
+                 own-... (one that you added with add-model)
+  --clean WHAT   jpeg (blocks of strong compression) or noise, removed before the model; off by default
+  --format F     same (default), jpeg, png or tiff. With same, HEIC, WebP and AVIF become JPEG, or PNG with transparency
+  --quality N    of a JPEG, 1 to 100 (default 95)
+  --no-location  leave out where the photo was taken
+  --gpu N        GPU number (default 0, or OPENUPSCALE_GPU)
+  --dry-run      print what would happen, change nothing
+
+Example: ./openupscale.sh photo ~/Pictures/2004 --clean jpeg -o /path/out
+EOF
             ;;
         add-model)
             cat << 'EOF'

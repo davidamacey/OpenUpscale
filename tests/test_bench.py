@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import bench
+import photo_bench
 
 
 def row(seconds: float, disturbed: str | None = None, *, ok: bool = True) -> dict:
@@ -83,3 +84,22 @@ def test_the_picture_check_names_the_worst_picture_and_what_was_not_used() -> No
     assert "FAILED" in str(bench.picture_line({"ok": False, "report": {}}))
     assert "none" in str(bench.picture_line({"ok": True, "report": {}}))
     assert bench.picture_line(None) is None
+
+
+def test_the_figures_of_photos_leave_out_loading_the_model() -> None:
+    card = photo_bench.Card(0)
+    card.before = 1000
+    # Idle while the first photo is on its way, then busy.
+    card.readings = [(5.0, 0, 1500), (11.0, 90, 3000), (13.0, 80, 3500), (20.0, 0, 1000)]
+    stages = [
+        {"read": 0.2, "card": 6.0, "write": 1.0},
+        *[{"read": 0.4, "card": 1.8, "write": 1.0}] * 2,
+    ]
+    rows = [(at, {"stages": each}) for at, each in zip((10.0, 12.0, 14.0), stages, strict=True)]
+    figures = photo_bench.summary(1.0, rows, card)
+    assert figures["first_s"] == 9.0
+    assert figures["model_s"] == 1.8
+    assert figures["s_per_photo"] == 2.0
+    assert figures["over_model_percent"] == 11
+    assert figures["busy_percent"] == 85
+    assert figures["card_mb"] == 2500

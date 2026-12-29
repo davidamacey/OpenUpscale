@@ -118,6 +118,8 @@ libvips is told once, at import, to block every loader (`operation_block_set("Vi
 | --- | --- |
 | `runner/upscale_photos.py` | the program: reads jobs as JSON lines, starts and watches the child, prints progress and one result line a photo |
 | `runner/photo_run.py` | the child: readers, card, writers |
+| `runner/photo_jobs.py` | one job as a line of JSON |
+| `runner/photo_batch.py` | the command line's part: names, what is done already, what is said |
 | `runner/tiles.py` | cut, run, blend, resize |
 
 - **One process, one model.** The engine is loaded once and kept until the input ends or another model is asked for. Start of the runner takes about 6 s today, so this matters most for small photos.
@@ -414,6 +416,8 @@ def enlarge(photo: Photo, chain: Sequence[Model], scale: Literal[2, 4], stop: Ca
  "format": "same", "quality": 95, "location": true, "area": null}
 {"id": "...", "state": "started" | "done" | "failed", "note": "...", "seconds": 7.1, "pixels": 12000000}
 ```
+
+As built (`runner/upscale_photos.py`, `runner/photo_jobs.py`): `area` is `{"x", "y", "w", "h"}`, and its result has no metadata. The program gives `target` the extension of what it writes, and a "done" says the whole name as `target`, with the seconds of each stage as `stages`. `seconds` leaves out waiting, and `pixels` are those of the source. `--work` is a folder of that run alone, on the disk of the results.
 
 Merge: 1A, 1B, 1C, 1D. **Exit**: all of section 9 for files, tiles and the command; `scripts/gpu_tests.sh`; `scripts/photo_bench.py` on both cards with the targets of section 6 met or explained; 50 mixed real photos done and looked at, in the browser and in one colour-managed viewer; a HEIC through the published worker image.
 

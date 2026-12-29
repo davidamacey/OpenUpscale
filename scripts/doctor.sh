@@ -95,6 +95,7 @@ cmd_doctor() {
     list_gpus
     check_gpus "$card"
     check_images
+    check_photo_tools
     check_weights
     check_disk "the output folder" "${out_dir:?}"
     check_disk "the model store" "$model_store"
