@@ -182,10 +182,9 @@ def test_photos_start_while_a_video_runs(bench, monkeypatch):
 def test_a_preview_goes_before_the_queue_and_has_all_its_pictures(bench):
     bench.queue("a.png", *(f"{n}.png" for n in range(5)))
     asked = bench.preview()
+    bench.turns(1)
+    assert {one.piece.table for one in bench.lane._open.values()} == {Preview}
     bench.until(lambda: bench.states(Preview) == ["done"])
-    # The plain resize is as large as the largest version.
-    began = list(dict.fromkeys(line.split()[1] for line in bench.said("load")))
-    assert began == ["lanczos", "x4plus", "webphoto"], "the queue would have begun with x4plus"
     preview = bench.client.get(f"/api/previews/{asked['id']}").json()
     urls = [preview["original_picture_url"], *(o["picture_url"] for o in preview["outputs"])]
     for url, size in zip(urls, [(64, 48), *[(128, 96)] * 3], strict=True):
