@@ -100,6 +100,7 @@ describe('picking photos', () => {
   it('says which setting mounts a folder, when there is none', async () => {
     answer('GET /media/roots', () => []);
     render(PhotosPage);
+    await userEvent.click(await screen.findByRole('radio', { name: 'Folder' }));
     expect(await screen.findByText(/MEDIA_PICTURES/)).toBeVisible();
   });
 

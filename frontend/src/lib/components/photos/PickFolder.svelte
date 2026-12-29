@@ -12,7 +12,16 @@
   import { photoWork as work } from '#lib/stores/photoWork.svelte.js';
   import type { MediaEntry } from '#lib/api/types.js';
 
-  let { roots, extensions }: { roots: string[]; extensions: string[] } = $props();
+  let {
+    roots,
+    extensions,
+    base = null,
+  }: {
+    roots: string[];
+    extensions: string[];
+    /** Only this folder, such as an upload. */
+    base?: { path: string; name: string } | null;
+  } = $props();
 
   /** Files of this folder that are not photos. */
   let others = $state(0);
@@ -25,7 +34,9 @@
     },
     (entry) => entry.path
   );
-  const name = $derived(work.path.split('/').at(-1) || work.root);
+  const name = $derived(
+    (work.path === base?.path && base.name) || work.path.split('/').at(-1) || work.root
+  );
   const here = $derived<MediaEntry>({
     name,
     path: work.path,
@@ -68,7 +79,7 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-1">
-  <FolderPath {roots} bind:root={work.root} path={work.path} onopen={open} />
+  <FolderPath {roots} bind:root={work.root} path={work.path} {base} onopen={open} />
   {#if list.items.length && (whole || !covered)}
     <button
       type="button"

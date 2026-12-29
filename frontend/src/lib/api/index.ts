@@ -88,4 +88,13 @@ export const api = {
   batches: () => get<T.Page<T.Batch>>('/batches', { limit: 100 }),
   activeBatches: () => get<T.Page<T.Batch>>('/batches', { active: true, limit: 100 }),
   cancelBatch: (batchId: string) => post<T.Batch>(`/batches/${id(batchId)}/cancel`),
+  uploadLimits: () => get<T.UploadLimits>('/uploads/limits'),
+  uploads: (media: T.Media | null, cursor: string | null) =>
+    get<T.Page<T.UploadSet>>('/uploads', { media, cursor, limit: 100 }),
+  upload: (setId: string) => get<T.UploadSet>(`/uploads/${id(setId)}`),
+  uploadFiles: (setId: string, params: object) =>
+    get<T.Page<T.UploadFile>>(`/uploads/${id(setId)}/files`, params),
+  createUpload: (body: T.UploadRequest) => post<T.UploadSet>('/uploads', body),
+  deleteUpload: (setId: string, results: boolean) =>
+    http.delete<void>(`/uploads/${id(setId)}`, { params: { results } }),
 };

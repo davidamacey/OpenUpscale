@@ -25,12 +25,14 @@ import SquareDashed from '@lucide/svelte/icons/square-dashed';
 import SquareSplitHorizontal from '@lucide/svelte/icons/square-split-horizontal';
 import Trash2 from '@lucide/svelte/icons/trash-2';
 import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+import Upload from '@lucide/svelte/icons/upload';
 import Volume2 from '@lucide/svelte/icons/volume-2';
 import X from '@lucide/svelte/icons/x';
 import ZoomIn from '@lucide/svelte/icons/zoom-in';
 import ZoomOut from '@lucide/svelte/icons/zoom-out';
 
 export const ICONS = {
+  upload: Upload,
   check: Check,
   'columns-2': Columns2,
   cpu: Cpu,

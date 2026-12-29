@@ -73,6 +73,11 @@ export type ProfileRequest = Schemas['ProfileRequest'];
 export type PresetRequest = Schemas['PresetRequest'];
 export type JobRequest = Schemas['JobRequest'];
 
+export type UploadLimits = Sent<Schemas['UploadLimits']>;
+export type UploadSet = Sent<Schemas['UploadSet']>;
+export type UploadFile = Sent<Schemas['UploadFile']>;
+export type UploadRequest = Schemas['UploadRequest'];
+
 export type Media = JobSummary['media'];
 export type CleanupStep = Suggestion['cleanup'][number];
 export type Area = PhotoClipRequest['area'];
