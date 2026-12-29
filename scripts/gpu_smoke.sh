@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run every GPU engine on a 2 s generated clip and check the result. Needs Docker and an NVIDIA GPU.
+# Run every GPU engine on a 2 s generated clip, and two on a photo, and check the results. Needs Docker and an NVIDIA GPU.
 # Usage: scripts/gpu_smoke.sh [gpu number] [engine ...]
 set -euo pipefail
 
@@ -63,6 +63,27 @@ for line in "${encoders[@]}" "hevc 8 mp4 yes"; do
         echo "ok   $codec $bits-bit in $container ($name)"
     else
         echo "FAIL $codec $bits-bit in $container ($name): got ${got:-nothing}" >&2
+        failed=1
+    fi
+done
+
+# Photos: a picture through the default model and through a cleaning one first, against the plain resize.
+mkdir "$work/photos"
+ffmpeg -nostdin -v error -f lavfi -i testsrc=size=900x700 -frames:v 1 "$work/photos/a.png"
+"$root/openupscale.sh" photo "$work/photos" -o "$work/photo-lanczos" --engine lanczos --gpu "$gpu"
+for options in "x4plus" "webphoto --clean jpeg"; do
+    read -r -a words <<< "$options"
+    out="$work/photo-${words[0]}"
+    set +e
+    "$root/openupscale.sh" photo "$work/photos" -o "$out" --gpu "$gpu" --engine "${words[@]}"
+    got=$(ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$out/a.2x.${words[0]}.png")
+    ssim=$(ffmpeg -nostdin -hide_banner -i "$out/a.2x.${words[0]}.png" -i "$work/photo-lanczos/a.2x.lanczos.png" \
+        -lavfi ssim -f null - 2>&1 | sed -n 's/.*SSIM.* All:\([0-9.]*\).*/\1/p')
+    set -e
+    if [[ $got == "1800,1400" ]] && awk -v s="${ssim:-0}" 'BEGIN { exit !(s > 0.5) }'; then
+        echo "ok   photo with $options: $got, similarity to plain resize $ssim"
+    else
+        echo "FAIL photo with $options: expected 1800,1400 and similarity over 0.5, got ${got:-nothing} and ${ssim:-none}" >&2
         failed=1
     fi
 done
