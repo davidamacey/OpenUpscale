@@ -18,16 +18,15 @@ from sqlalchemy.orm import Session
 from app import schemas
 from app.models import Job, utcnow
 from app.repositories import jobs as repo
-from app.repositories import library
 from app.services import cards, media, queue
 from app.services.errors import ServiceError
 from app.worker import process, progress
 from app.worker.context import Context
 from app.worker.excerpts import clean_args, output_args
 from app.worker.lease import Lease, closed_on_error, stored, tried
+from app.worker.publish import SKIPPED, close
 
 JOB_TIMEOUT_S = 48 * 3600
-SKIPPED = "skipped: this file was already there"
 BIG_ALREADY = "the video has this height or width already: choose a larger one"
 UNEXPECTED = "stopped by an unexpected error, the reason is in the worker's log"
 
@@ -58,52 +57,6 @@ def _fell_back(log: str) -> str | None:
     return next((line for line in said if line.startswith("this card has no AV1 encoder")), None)
 
 
-def _close(
-    context: Context,
-    job: Job,
-    status: str,
-    log: str,
-    made: Path | None = None,
-    final: Path | None = None,
-    note: str | None = None,
-) -> None:
-    """Finish a job that is still running, and move the file it made to its place.
-
-    A cancelled one keeps its status and publishes nothing; one that waits again or that another worker took over is
-    left alone. The move and the commit are not one step, so a
-    second try finds the file moved, and takes it back if the job was cancelled in between.
-    """
-    published = False
-
-    def write(session: Session) -> None:
-        nonlocal published
-        row = repo.get(session, job.public_id, lock=True)
-        if row.worker != context.worker or row.status == "queued":
-            return
-        row.log = log
-        if row.status == "running":
-            row.note = note or (_reason(log) if status == "failed" else None)
-            if made and final and not published:
-                # Never over a file that is there.
-                if final.exists():
-                    row.note = SKIPPED
-                else:
-                    row.output_bytes = made.stat().st_size
-                    made.replace(final)
-                    published = True
-            row.status, row.heartbeat_at, row.finished_at = status, None, utcnow()
-            if status == "done":
-                library.was_upscaled(session, row.root, row.path)
-        elif row.status == "cancelled":
-            # Says that the job can be tried again.
-            row.heartbeat_at = None
-            if published:
-                row.output_bytes = None
-                final.unlink(missing_ok=True)
-
-    stored(context, write)
-
-
 def _reporter(context: Context, job: Job) -> Callable[[str], None]:
     """Stores what the script prints and how far it is, when that has changed."""
     before = ""
@@ -127,7 +80,7 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
     settings = context.settings
     final = settings.output_dir / job.target
     if final.exists():
-        _close(context, job, "done", "", note=SKIPPED)
+        close(context, job, "done", "", note=SKIPPED)
         return
     source = media.resolve_video(settings, job.root, job.path)
     shutil.rmtree(staging, ignore_errors=True)
@@ -150,10 +103,10 @@ def _upscale(context: Context, job: Job, staging: Path) -> None:
         final.parent.mkdir(parents=True, exist_ok=True)
         notes = [_loss(done.log), _fell_back(done.log)]
         said = "; ".join(note for note in notes if note)
-        _close(context, job, "done", done.log, made, final, said or None)
+        close(context, job, "done", done.log, made, final, said or None)
     else:
         big = done.ok and "lines already" in done.log
-        _close(context, job, "failed", done.log, note=BIG_ALREADY if big else None)
+        close(context, job, "failed", done.log, note=BIG_ALREADY if big else _reason(done.log))
 
 
 def _claim(context: Context) -> UUID | None:
@@ -183,11 +136,11 @@ def run_next(context: Context) -> bool:
     # This worker's own: another one may start on the job before this one has cleaned up.
     staging = context.settings.output_dir / ".staging" / f"{job_id}.{context.worker}"
     try:
-        with closed_on_error(lambda: _close(context, job, "failed", UNEXPECTED)):
+        with closed_on_error(lambda: close(context, job, "failed", UNEXPECTED, note=UNEXPECTED)):
             try:
                 _upscale(context, job, staging)
             except (ServiceError, OSError) as error:
-                _close(context, job, "failed", str(error))
+                close(context, job, "failed", str(error), note=_reason(str(error)))
     finally:
         shutil.rmtree(staging, ignore_errors=True)
     return True
