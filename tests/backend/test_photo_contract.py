@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
+import sys
+from typing import get_args
 from uuid import uuid4
 
 import pytest
+from app import schemas_photo_values as values
 from app.models import Clip, Job, Output, Round
+from conftest import ROOT
+
+sys.path.extend([str(ROOT), str(ROOT / "runner")])
+import photo_jobs
+
+from photos import formats
 
 SETTINGS = {"format": "same", "quality": 95, "clean": "jpeg", "location": False}
 AREA = {"x": 5, "y": 6, "w": 512, "h": 400}
@@ -42,6 +51,12 @@ def photo_round(context) -> str:
         session.add(round_)
         session.flush()
         return str(round_.public_id)
+
+
+def test_the_choices_are_those_of_the_program_that_makes_the_photos():
+    assert get_args(values.PhotoFormat) == formats.OUTPUT_FORMATS
+    assert get_args(values.PhotoScale) == photo_jobs.SCALES
+    assert set(get_args(values.PhotoClean)) == set(photo_jobs.CLEANERS)
 
 
 def test_the_list_of_jobs_holds_both_media_and_can_show_one(client, both):
