@@ -16,6 +16,7 @@
   import WorkPanel from '#lib/components/ui/WorkPanel.svelte';
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
+  import { rememberSection } from '#lib/lastSection.js';
   import { photoBasket } from '#lib/stores/basket.svelte.js';
   import { photoOptionsStore } from '#lib/stores/options.svelte.js';
   import { photoWork as work } from '#lib/stores/photoWork.svelte.js';
@@ -58,7 +59,10 @@
     }
   }
 
-  onMount(() => void load());
+  onMount(() => {
+    rememberSection(localStorage, '/photos');
+    void load();
+  });
 </script>
 
 <PageShell title="Photos">

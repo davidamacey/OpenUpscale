@@ -23,6 +23,7 @@
   import { errorText } from '#lib/api/client.js';
   import { labels } from '#lib/choices.js';
   import { loadView, saveView, type MediaView } from '#lib/gallery.js';
+  import { rememberSection } from '#lib/lastSection.js';
   import { basket } from '#lib/stores/basket.svelte.js';
   import { optionsStore } from '#lib/stores/options.svelte.js';
   import { UrlFilters } from '#lib/urlFilters.svelte.js';
@@ -109,7 +110,10 @@
     }
   }
 
-  onMount(() => void load());
+  onMount(() => {
+    rememberSection(localStorage, '/videos');
+    void load();
+  });
 </script>
 
 {#snippet details({ root, entry }: { root: string; entry: MediaEntry | MediaHit })}

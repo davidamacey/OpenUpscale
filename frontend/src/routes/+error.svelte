@@ -14,7 +14,7 @@
     description={page.error?.message}
   >
     {#snippet action()}
-      <a href={resolve('/judge')} class="btn btn-primary">Go to Judge</a>
+      <a href={resolve('/')} class="btn btn-primary">Go to the start</a>
     {/snippet}
   </EmptyState>
 </PageShell>

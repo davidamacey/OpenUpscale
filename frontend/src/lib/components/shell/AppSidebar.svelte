@@ -15,7 +15,7 @@
   aria-label="Main"
 >
   <a
-    href={resolve('/judge')}
+    href={resolve('/')}
     class="flex min-h-11 w-full items-center gap-2 rounded-control px-2 text-title font-semibold hover:bg-surface-2 md:min-h-8"
   >
     <img src="/favicon.svg" alt="" class="size-6" />
@@ -23,7 +23,9 @@
   </a>
   {#each NAV as group (group.label)}
     <div class="contents md:block">
-      <p class="mb-1 hidden px-2 text-caption font-medium text-fg-3 md:block">{group.label}</p>
+      {#if group.label}
+        <p class="mb-1 hidden px-2 text-caption font-medium text-fg-3 md:block">{group.label}</p>
+      {/if}
       {#each group.items as item (item.href)}
         <a
           href={resolve(item.href)}
