@@ -31,6 +31,12 @@ def test_the_model_judged_best_goes_before_the_suggestion(client):
     assert queue_one(client, preset_id="plain-resize")["engine"] == "lanczos"
 
 
+def test_the_summary_is_of_what_was_chosen(client):
+    chosen = {"engine": "lanczos", "height": 720, "output_settings": {"codec": "h264"}}
+    answer = client.post("/api/presets/film/summary", json=chosen)
+    assert answer.json() == {"summary": "Plain resize to 720p, H.264 in MKV"}
+
+
 def test_what_the_person_changes_goes_before_the_preset(client):
     settings = {"codec": "h264", "container": "mp4"}
     job = queue_one(

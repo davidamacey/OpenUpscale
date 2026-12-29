@@ -21,6 +21,13 @@ def create_preset(request: schemas.PresetRequest, db: Db, settings: Config) -> s
     return presets.create(db, settings, request)
 
 
+@router.post("/{preset_id}/summary")
+def summarise_preset(
+    preset_id: str, own: schemas.Overrides, db: Db, settings: Config
+) -> schemas.PresetSummary:
+    return presets.summary(db, settings, preset_id, own)
+
+
 @router.put("/{preset_id}")
 def update_preset(
     preset_id: str, request: schemas.PresetRequest, db: Db, settings: Config

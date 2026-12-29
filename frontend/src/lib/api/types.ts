@@ -71,6 +71,8 @@ export type PhotoRoundRequest = Schemas['PhotoRoundRequest'];
 export type PhotoClipRequest = Schemas['PhotoClipRequest'];
 export type ProfileRequest = Schemas['ProfileRequest'];
 export type PresetRequest = Schemas['PresetRequest'];
+export type PresetSummary = Sent<Schemas['PresetSummary']>;
+export type Overrides = Schemas['Overrides'];
 export type JobRequest = Schemas['JobRequest'];
 
 export type UploadLimits = Sent<Schemas['UploadLimits']>;

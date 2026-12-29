@@ -69,6 +69,8 @@ export const api = {
   createPhotoPreset: (body: T.PhotoPresetRequest) => post<T.PhotoPreset>('/photos/presets', body),
   deletePhotoPreset: (presetId: string) => http.delete<void>(`/photos/presets/${id(presetId)}`),
   presets: () => get<T.Preset[]>('/presets'),
+  presetSummary: (presetId: string, body: T.Overrides) =>
+    post<T.PresetSummary>(`/presets/${id(presetId)}/summary`, body),
   createPreset: (body: T.PresetRequest) => post<T.Preset>('/presets', body),
   updatePreset: (presetId: string, body: T.PresetRequest) =>
     put<T.Preset>(`/presets/${id(presetId)}`, body),

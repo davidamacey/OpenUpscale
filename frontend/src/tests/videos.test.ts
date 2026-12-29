@@ -78,6 +78,17 @@ describe('the steps of a video', () => {
     expect(changes.map(([where]) => where)).toEqual(['POST /jobs']);
   });
 
+  it('names the chosen model in the summary', async () => {
+    answer('POST /presets/live-action/summary', ({ body }) => ({
+      summary: `Engine ${(body as { engine: string }).engine} to 1080p`,
+    }));
+    await pick();
+    await userEvent.click(await screen.findByText('Change settings'));
+    await userEvent.selectOptions(screen.getByLabelText('Model'), 'lanczos');
+    expect(await screen.findByText(/Engine lanczos to 1080p, with your changes/)).toBeVisible();
+    expect(screen.queryByText(/Engine span to 1080p/)).toBeNull();
+  });
+
   it('downloads a missing model in place', async () => {
     const missing = { state: 'missing' as const, installed: false };
     answer('GET /engines', () => ENGINES.map((one) => ({ ...one, ...missing })));

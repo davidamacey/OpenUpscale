@@ -580,6 +580,10 @@ class Overrides(BaseModel):
     output_settings: OutputSettings | None = None
 
 
+class PresetSummary(BaseModel):
+    summary: str = Field(description="what will be made, in one line")
+
+
 class PreviewSetting(BaseModel):
     preset_id: str
     overrides: Overrides = Overrides()
