@@ -1,6 +1,6 @@
 # OpenUpscale
 
-Make old TV shows and home videos sharper and bigger, on your own NVIDIA GPU. One script, no accounts,
+Make old TV shows, home videos and photos sharper and bigger, on your own NVIDIA GPU. One script or a web app, no accounts,
 nothing leaves your machine. Built on Real-ESRGAN, SPAN, NVIDIA's video libraries and ffmpeg.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
@@ -9,7 +9,7 @@ nothing leaves your machine. Built on Real-ESRGAN, SPAN, NVIDIA's video librarie
 
 Linux, an NVIDIA GPU with its driver, Docker with Compose and the
 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html),
-`ffmpeg` and `curl`, and about 20 GB of free disk.
+`ffmpeg` and `curl`, and about 25 GB of free disk.
 
 ## Install
 
@@ -45,13 +45,24 @@ From the command line, in the `openupscale` folder:
 
 `compare` makes a blind test of the models; `help <command>` lists the options.
 
+## Photos
+
+```bash
+./openupscale.sh photo ~/Pictures/2004                 # a folder, twice as wide and high, in output/
+./openupscale.sh photo old.jpg --scale 4 --clean jpeg  # one photo, four times, compression marks removed first
+```
+
+It takes JPEG, PNG, TIFF, WebP, AVIF and HEIC and keeps colours and metadata; in the web app, go to **Photos** and upload
+them or pick a folder. A model can get small lettering and faces wrong: keep your originals and look at a preview first.
+[Photos](docs/photos.md)
+
 ## Web app
 
-Browse your media, compare models blind and queue upscales: `./openupscale.sh start`, then <http://127.0.0.1:5480>.
+Browse or upload your videos and photos, compare models blind and queue upscales: `./openupscale.sh start`, then <http://127.0.0.1:5480>.
 
 > **There is no sign-in until you turn it on.** The page therefore listens on your own machine only. Before you open it to
 > your home network (`APP_BIND=0.0.0.0` in `.env`), run `scripts/set_passphrase.sh`; otherwise everybody on the network can
-> use it and see your videos. Do not put it on the internet. [Who can open it](docs/usage.md#who-can-open-it)
+> use it, see your videos and photos, upload and download. Do not put it on the internet. [Who can open it](docs/usage.md#who-can-open-it)
 
 [Plex](docs/usage.md#plex), [sign-in](docs/usage.md#who-can-open-it) and a home sign-in gate are optional.
 
@@ -64,6 +75,8 @@ The same, easier to read: [davidamacey.github.io/OpenUpscale](https://davidamace
 
 | Doc | What |
 | --- | --- |
+| [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md) | what is new in 0.3.0 |
+| [docs/photos.md](docs/photos.md) | photos: how to use them, which model, what is kept and dropped, limits |
 | [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md) | what is new in 0.2.0 |
 | [docs/licences.md](docs/licences.md) | what the images hold and leave out, and NVIDIA's terms |
 | [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md) | what it does, what was tested and what was not |
