@@ -77,6 +77,44 @@ class Shared(Leased):
     worker: Mapped[str | None] = mapped_column(String(32))
 
 
+class OfMedium:
+    """A table that holds both video and photo rows. Which columns a row then has is in its table's check."""
+
+    media: Mapped[str] = mapped_column(String(8), default="video", server_default="video")
+
+
+class WithArea:
+    """The part of a photo that is shown, in pixels of the source once it is upright. NULL for a video."""
+
+    area_x: Mapped[int | None]
+    area_y: Mapped[int | None]
+    area_w: Mapped[int | None]
+    area_h: Mapped[int | None]
+
+
+class ForPhotos:
+    """What is made of a photo. NULL for a video."""
+
+    # How many times wider and higher: 2 or 4.
+    scale: Mapped[int | None]
+    # schemas.PhotoSettings, as they were when it was asked for.
+    photo_settings: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+
+
+def _shape(video: str, photo: str) -> CheckConstraint:
+    """Every column named must be there: a check that comes out as NULL would let the row in."""
+    return CheckConstraint(
+        f"(media = 'video' AND {video}) OR (media = 'photo' AND {photo})", name="media_shape"
+    )
+
+
+SCALED = "scale IS NOT NULL AND scale IN (2, 4)"
+AREA = (
+    "area_x IS NOT NULL AND area_x >= 0 AND area_y IS NOT NULL AND area_y >= 0"
+    " AND area_w IS NOT NULL AND area_w > 0 AND area_h IS NOT NULL AND area_h > 0"
+)
+
+
 def _trigrams(table: str, column: str) -> Index:
     """For search: finds a word anywhere in the text."""
     return Index(
@@ -87,7 +125,7 @@ def _trigrams(table: str, column: str) -> Index:
     )
 
 
-class Round(Public, Timed, Shared, Base):
+class Round(Public, Timed, Shared, OfMedium, Base):
     """Its lease is that of the grade. While it is rendered each output has its own."""
 
     __tablename__ = "rounds"
@@ -96,6 +134,7 @@ class Round(Public, Timed, Shared, Base):
         Index(None, "status", "id"),
         Index(None, "grade_status", "id"),
         _trigrams("rounds", "search"),
+        _shape("height IS NOT NULL AND motion IS NOT NULL", SCALED),
     )
 
     name: Mapped[str] = mapped_column(String(120))
@@ -103,8 +142,10 @@ class Round(Public, Timed, Shared, Base):
     search: Mapped[str] = mapped_column(Text, default="", server_default="")
     source_kind: Mapped[str] = mapped_column(String(32))
     held_out: Mapped[bool]
-    height: Mapped[int]
-    motion: Mapped[str] = mapped_column(String(16))
+    # NULL for photos, which have a scale instead.
+    height: Mapped[int | None]
+    motion: Mapped[str | None] = mapped_column(String(16))
+    scale: Mapped[int | None]
     status: Mapped[str] = mapped_column(String(16))
     # Shown for a failed round, so it never names an engine or a label.
     error: Mapped[str | None] = mapped_column(Text)
@@ -113,7 +154,9 @@ class Round(Public, Timed, Shared, Base):
     clips: Mapped[list[Clip]] = relationship(order_by="Clip.position", cascade="all, delete-orphan")
 
 
-class Clip(Public, Base):
+class Clip(Public, OfMedium, WithArea, Base):
+    """A few seconds of a video, or an area of a photo."""
+
     __tablename__ = "clips"
     __table_args__ = (
         UniqueConstraint("round_id", "position"),
@@ -124,14 +167,15 @@ class Clip(Public, Base):
             postgresql_where=text("original_status = 'queued'"),
             sqlite_where=text("original_status = 'queued'"),
         ),
+        _shape("start_s IS NOT NULL AND seconds IS NOT NULL", AREA),
     )
 
     round_id: Mapped[int] = mapped_column(BigKey, ForeignKey("rounds.id"))
     position: Mapped[int]
     root: Mapped[str] = mapped_column(String(32))
     path: Mapped[str] = mapped_column(Text)
-    start_s: Mapped[float]
-    seconds: Mapped[int]
+    start_s: Mapped[float | None]
+    seconds: Mapped[int | None]
     # Of the review copies; 0 until the excerpt is cut.
     frame_rate: Mapped[float] = mapped_column(default=0.0)
     # The unscaled excerpt shown beside the outputs: queued, done or failed.
@@ -153,6 +197,8 @@ class Output(Public, Shared, Base):
     status: Mapped[str] = mapped_column(String(16), default="queued")
     rank: Mapped[int | None]
     severe: Mapped[bool | None]
+    # Asked of photos only: is it still the same picture?
+    same_picture: Mapped[bool | None]
     note: Mapped[str | None] = mapped_column(String(500))
 
 
@@ -171,19 +217,19 @@ class OutputGrade(Keyed, Timed, Base):
 
 
 class Batch(Public, Timed, Base):
-    """What was queued together: one video, or those of a folder."""
+    """What was queued together: one video or photo, or those of a folder."""
 
     __tablename__ = "batches"
 
     label: Mapped[str] = mapped_column(Text)
 
 
-class Job(Public, Timed, Shared, Base):
+class Job(Public, Timed, Shared, OfMedium, ForPhotos, Base):
     __tablename__ = "jobs"
     __table_args__ = (
         # The worker's sweep reads jobs by status.
         Index(None, "status", "id"),
-        # The order of the queue.
+        # The order of the queue, as it is shown.
         Index(
             "ix_jobs_waiting",
             "position",
@@ -191,11 +237,23 @@ class Job(Public, Timed, Shared, Base):
             postgresql_where=text("status = 'queued'"),
             sqlite_where=text("status = 'queued'"),
         ),
+        # The same for each medium: its next job, however many of the other wait before it.
+        *(
+            Index(
+                f"ix_jobs_waiting_{media}",
+                "position",
+                "id",
+                postgresql_where=text(f"status = 'queued' AND media = '{media}'"),
+                sqlite_where=text(f"status = 'queued' AND media = '{media}'"),
+            )
+            for media in ("video", "photo")
+        ),
         Index(None, "batch_id", "status"),
         _trigrams("jobs", "path"),
-        # The finished jobs that time estimates read, newest first.
+        # The finished jobs of a medium that time estimates read, newest first.
         Index(
             "ix_jobs_finished",
+            "media",
             "id",
             postgresql_where=text(
                 "status = 'done' AND started_at IS NOT NULL AND output_bytes IS NOT NULL"
@@ -212,6 +270,10 @@ class Job(Public, Timed, Shared, Base):
             postgresql_where=text("status IN ('queued', 'running')"),
             sqlite_where=text("status IN ('queued', 'running')"),
         ),
+        _shape(
+            "height IS NOT NULL AND motion IS NOT NULL",
+            f"{SCALED} AND photo_settings IS NOT NULL",
+        ),
     )
 
     root: Mapped[str] = mapped_column(String(32))
@@ -219,8 +281,9 @@ class Job(Public, Timed, Shared, Base):
     # The name of the preset it was queued with; what follows is what that meant then.
     preset: Mapped[str | None] = mapped_column(String(120))
     engine: Mapped[str] = mapped_column(String(32))
-    height: Mapped[int]
-    motion: Mapped[str] = mapped_column(String(16))
+    # This, motion, aspect, cleanup and output_settings are about videos, and say nothing of a photo.
+    height: Mapped[int | None]
+    motion: Mapped[str | None] = mapped_column(String(16))
     # The shape of the whole picture, for a file that has it wrong: source, 4:3 or 16:9.
     aspect: Mapped[str] = mapped_column(String(8), default="source", server_default="source")
     cleanup: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
@@ -228,6 +291,8 @@ class Job(Public, Timed, Shared, Base):
     target: Mapped[str] = mapped_column(Text)
     # schemas.OutputSettings, as they were when the job was queued.
     output_settings: Mapped[dict] = mapped_column(JSON, server_default=OUTPUT_DEFAULTS)
+    # Of the source, for the estimates; NULL for a video, and until a photo has been read.
+    pixels: Mapped[int | None] = mapped_column(BigInteger)
     log: Mapped[str] = mapped_column(Text, default="")
     # One line for people: why it failed or was skipped.
     note: Mapped[str | None] = mapped_column(Text)
@@ -248,21 +313,28 @@ class Job(Public, Timed, Shared, Base):
     interrupted: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
-class Preview(Public, Timed, Shared, Base):
-    """A few seconds of a video with some settings, to look at before the whole is made."""
+class Preview(Public, Timed, Shared, OfMedium, WithArea, Base):
+    """A few seconds of a video, or an area of a photo, with some settings, to look at before the whole is made."""
 
     __tablename__ = "previews"
-    __table_args__ = (Index(None, "status", "id"),)
+    __table_args__ = (
+        Index(None, "status", "id"),
+        _shape(
+            "start_s IS NOT NULL AND seconds IS NOT NULL AND duration_s IS NOT NULL"
+            " AND motion IS NOT NULL",
+            AREA,
+        ),
+    )
 
     root: Mapped[str] = mapped_column(String(32))
     path: Mapped[str] = mapped_column(Text)
-    start_s: Mapped[float]
-    seconds: Mapped[int]
+    start_s: Mapped[float | None]
+    seconds: Mapped[int | None]
     # Of the whole video, for the estimates.
-    duration_s: Mapped[float]
-    motion: Mapped[str] = mapped_column(String(16))
+    duration_s: Mapped[float | None]
+    motion: Mapped[str | None] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16))
-    # Of the copies for the browser; 0 until the excerpt is cut.
+    # Of the copies for the browser; 0 until the excerpt is cut, and for a photo.
     frame_rate: Mapped[float]
     note: Mapped[str | None] = mapped_column(Text)
     outputs: Mapped[list[PreviewOutput]] = relationship(
@@ -270,11 +342,18 @@ class Preview(Public, Timed, Shared, Base):
     )
 
 
-class PreviewOutput(Public, Base):
+class PreviewOutput(Public, ForPhotos, Base):
     """One of the settings compared. The first is a plain resize."""
 
     __tablename__ = "preview_outputs"
-    __table_args__ = (UniqueConstraint("preview_id", "position"),)
+    __table_args__ = (
+        UniqueConstraint("preview_id", "position"),
+        CheckConstraint(
+            "(height IS NOT NULL AND output_settings IS NOT NULL)"
+            f" OR ({SCALED} AND photo_settings IS NOT NULL)",
+            name="media_shape",
+        ),
+    )
 
     preview_id: Mapped[int] = mapped_column(BigKey, ForeignKey("previews.id", ondelete="CASCADE"))
     position: Mapped[int]
@@ -282,10 +361,10 @@ class PreviewOutput(Public, Base):
     # As in jobs: what the preset meant when the preview was asked for.
     preset: Mapped[str] = mapped_column(String(120))
     engine: Mapped[str] = mapped_column(String(32))
-    height: Mapped[int]
+    height: Mapped[int | None]
     aspect: Mapped[str] = mapped_column(String(8), default="source", server_default="source")
     cleanup: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    output_settings: Mapped[dict] = mapped_column(JSON)
+    output_settings: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     # The finished file of a job, below the output folder: it is shown instead of rendering anything.
     finished: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16))
@@ -360,20 +439,26 @@ class Profile(Keyed, Base):
     round_id: Mapped[int | None] = mapped_column(BigKey, ForeignKey("rounds.id"))
 
 
-class Preset(Public, Base):
+class Preset(Public, OfMedium, ForPhotos, Base):
     """Saved by a person. The built-in ones are in presets.toml."""
 
     __tablename__ = "presets"
+    __table_args__ = (
+        _shape(
+            "height IS NOT NULL AND motion IS NOT NULL AND output_settings IS NOT NULL",
+            f"{SCALED} AND photo_settings IS NOT NULL",
+        ),
+    )
 
     name: Mapped[str] = mapped_column(String(120), unique=True)
     source_kind: Mapped[str] = mapped_column(String(32))
     # NULL: the model judged best for the kind of source.
     engine: Mapped[str | None] = mapped_column(String(32))
-    height: Mapped[int]
-    motion: Mapped[str] = mapped_column(String(16))
+    height: Mapped[int | None]
+    motion: Mapped[str | None] = mapped_column(String(16))
     aspect: Mapped[str] = mapped_column(String(8), default="source", server_default="source")
     cleanup: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    output_settings: Mapped[dict] = mapped_column(JSON)
+    output_settings: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
 
 
 class TaskRun(Keyed, Shared, Base):
@@ -438,5 +523,7 @@ class Preferences(Base):
     min_free_disk_gb: Mapped[int] = mapped_column(default=10, server_default="10")
     # The id of a built-in or saved preset; NULL: by media folder.
     default_preset: Mapped[str | None] = mapped_column(String(36))
+    # The id of a saved photo preset; NULL: the settings the app starts with.
+    default_photo_preset: Mapped[str | None] = mapped_column(String(36))
     # The largest model measured needs 3 GB, and 2 GB are left to the others on the card.
     min_free_gpu_mb: Mapped[int] = mapped_column(default=5120, server_default="5120")
