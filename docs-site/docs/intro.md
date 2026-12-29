@@ -1,5 +1,5 @@
 ---
-slug: /
+sidebar_label: Introduction
 ---
 
 # OpenUpscale

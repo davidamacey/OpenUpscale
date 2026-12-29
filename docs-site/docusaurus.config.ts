@@ -46,7 +46,7 @@ const config: Config = {
       'classic',
       {
         docs: {
-          // The documentation is the whole site: its introduction is the front page.
+          // Docs live at the root beside the home page (src/pages/index.tsx), so none of them needs a /docs prefix.
           routeBasePath: '/',
           sidebarPath: './sidebars.ts',
           editUrl: siteConfig.editUrlBase,
@@ -67,7 +67,10 @@ const config: Config = {
     navbar: {
       title: siteConfig.title,
       logo: {alt: '', src: siteConfig.favicon},
-      items: [{href: siteConfig.githubRepo, position: 'right', label: 'GitHub'}],
+      items: [
+        {type: 'docSidebar', sidebarId: 'docsSidebar', position: 'left', label: 'Documentation'},
+        {href: siteConfig.githubRepo, position: 'right', label: 'GitHub'},
+      ],
     },
     footer: {
       style: 'dark',
