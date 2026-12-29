@@ -361,6 +361,14 @@ Everything in P1 to P3 can be built before the bake-off. Each phase can be shipp
 
 Stop and change the plan if 1 or 3 fails. For 1, the fallback is HEIC through the `ffmpeg` program.
 
+**Results of 1, 2 and 4, 2026-12-28**, on generated pictures in the images of this plan, on the CPU. 3 is open.
+
+- **1, passed.** A 1999 x 1333 HEIC of 4 x 3 tiles decodes exactly when lossless (largest difference 0), in the worker and in the api.
+- **2, passed**, whichever of PyTorch, pyvips and pillow-heif is imported first. The libvips of pyvips-binary reads AVIF and refuses HEVC, and our libheif reads HEVC only: **HEIC goes through pillow-heif, AVIF through pyvips**.
+- **4:** for a PNG with cICP, libvips and Pillow report nothing. For nclx-only HEIC and AVIF, libvips reports nothing either. pillow-heif gives `nclx_profile` (HEIC), and ExifTool reads all three (`PNG-cICP:*`, `QuickTime:ColorPrimaries`, `TransferCharacteristics`). `photos/inspect.py` takes the numbers from these two.
+
+Alpine's `libheif` pulls in a plugin for every codec library that is there, x265 among them, since FFmpeg brings those. `backend/Dockerfile` keeps the HEVC decoder only, and fails to build otherwise.
+
 ### P1 Command line
 
 | Lane | Files | Its checks |
