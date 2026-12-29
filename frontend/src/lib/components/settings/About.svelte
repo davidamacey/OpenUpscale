@@ -1,4 +1,7 @@
-<!-- The version, the licences of the models, and a report to paste into a question. -->
+<!--
+  The version, the licences of the models, and a report to paste into a question.
+  `bare` drops the card and its heading, for the About dialog.
+-->
 <script lang="ts">
   import { onMount } from 'svelte';
   import ErrorState from '../ui/ErrorState.svelte';
@@ -10,7 +13,7 @@
   import { toast } from '#lib/stores/toast.svelte.js';
   import type { Engine, System } from '#lib/api/types.js';
 
-  let { system }: { system: System } = $props();
+  let { system, bare = false }: { system: System; bare?: boolean } = $props();
 
   let engines = $state<Engine[]>([]);
   let report = $state('');
@@ -44,16 +47,17 @@
   onMount(() => void load());
 </script>
 
-<section class="surface space-y-3 p-4">
-  <div class="flex flex-wrap items-center gap-2">
-    <h2 class="mr-auto text-title font-semibold">About</h2>
+<section class={['space-y-3', !bare && 'surface p-4']}>
+  <div class="flex flex-wrap items-center justify-end gap-2">
+    {#if !bare}<h2 class="mr-auto text-title font-semibold">About</h2>{/if}
     <button type="button" class="btn" disabled={!engines.length} onclick={copy}>
       Copy a report for help
     </button>
   </div>
   <p class="text-body text-fg-2">
     OpenUpscale {system.version}, licensed under the GNU AGPL, version 3:
-    <a class="underline" href="https://github.com/davidamacey/OpenUpscale">source code</a>. The
+    <a class="underline" href="https://github.com/davidamacey/OpenUpscale">source code</a> and
+    <a class="underline" href="https://davidamacey.github.io/OpenUpscale/">documentation</a>. The
     report names your graphics card, models and free space, and no folder, address or password.
   </p>
   {#if report}<LogView text={report} />{/if}
