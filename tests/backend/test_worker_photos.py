@@ -283,6 +283,14 @@ def running(bench):
     return lambda: any(job.started_at and job.status == "running" for job in bench.all(Job))
 
 
+def test_a_running_photo_says_that_it_is_upscaled(bench, monkeypatch):
+    monkeypatch.setenv("STAND_IN_TAKES", "1")
+    bench.queue("a.png")
+    bench.until(running(bench))
+    [job] = bench.client.get("/api/jobs").json()["items"]
+    assert job["progress"]["stage"] == "upscaling"
+
+
 def test_a_cancelled_photo_is_thrown_away_and_can_be_tried_again(bench, monkeypatch):
     monkeypatch.setenv("STAND_IN_TAKES", "1")
     bench.queue("a.png")

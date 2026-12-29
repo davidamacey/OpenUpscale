@@ -115,7 +115,7 @@ def _of_job(context: Context, job: Job) -> list[Piece]:
             began=lambda: stored(
                 context,
                 lambda s: jobs_repo.set_progress(
-                    s, job.public_id, context.worker, started_at=utcnow()
+                    s, job.public_id, context.worker, stage="upscaling", started_at=utcnow()
                 ),
             ),
         )
