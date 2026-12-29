@@ -43,6 +43,7 @@ describe('making a round of photos', () => {
       'webphoto',
       'lines',
     ]);
+    expect(screen.getByRole('checkbox', { name: /^Held-out parts/ })).toBeVisible();
     await userEvent.type(screen.getByLabelText('Name'), 'Birds');
     await userEvent.selectOptions(
       within(screen.getByRole('form', { name: 'New blind round' })).getByLabelText(
@@ -126,6 +127,7 @@ describe('the list of rounds', () => {
     expect(photos.getByText('Engine lines')).toBeVisible();
     expect(photos.queryByText('Engine span')).toBeNull();
     expect(photos.queryByText(/AI/)).toBeNull();
+    expect(photos.getByRole('columnheader', { name: 'Parts won' })).toBeVisible();
     expect((await table('Results for videos')).getByText('Engine span')).toBeVisible();
   });
 });
@@ -170,6 +172,19 @@ describe('judging photos', () => {
         },
       ],
     ]);
+  });
+
+  it('calls each part a part, not a clip', async () => {
+    const round = readyPhotoRound({ held_out: true });
+    round.clips.push({ ...round.clips[0], id: 'c2' });
+    answer('GET /rounds/r1', () => round);
+    render(RoundView, { id: 'r1' });
+    const parts = within(await screen.findByRole('group', { name: 'Part' }));
+    expect(
+      parts.getAllByRole('button').map((b) => b.textContent?.replace(/\s+/g, ' ').trim())
+    ).toEqual(['Part 1', 'Part 2']);
+    expect(screen.getByText(/held-out parts/)).toBeVisible();
+    expect(screen.queryByText(/clip/i)).toBeNull();
   });
 
   it('makes the best model the one for that kind of photo', async () => {

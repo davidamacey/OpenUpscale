@@ -8,12 +8,15 @@
     rows,
     engineName,
     graded,
+    unit,
   }: {
     title: string;
     rows: Result[];
     engineName: (id: string) => string;
     /** Whether the AI grades this kind of file at all. */
     graded: boolean;
+    /** What was judged, in the plural. */
+    unit: string;
   } = $props();
 </script>
 
@@ -24,7 +27,7 @@
       <tr class="border-b border-line">
         <th class="p-2">Kind of source</th>
         <th class="p-2">Model</th>
-        <th class="p-2">Clips won</th>
+        <th class="p-2">{unit} won</th>
         <th class="p-2">Held-out won</th>
         <th class="p-2">Severe</th>
         <th class="p-2">Rule</th>

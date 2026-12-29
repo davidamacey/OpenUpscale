@@ -24,13 +24,14 @@
   } = $props();
 
   const MEDIA = [
-    { media: 'video', name: 'Videos', title: 'Results for videos' },
-    { media: 'photo', name: 'Photos', title: 'Results for photos' },
+    { media: 'video', name: 'Videos', title: 'Results for videos', unit: 'Clips' },
+    { media: 'photo', name: 'Photos', title: 'Results for photos', unit: 'Parts' },
   ] as const;
   const tables = $derived(
-    MEDIA.map(({ media, title }) => ({
+    MEDIA.map(({ media, title, unit }) => ({
       media,
       title,
+      unit,
       rows: results.filter((r) => kindsOf(media).some(({ value }) => value === r.source_kind)),
     }))
   );
@@ -74,9 +75,9 @@
     A model passes when it wins at least six of eight held-out clips with no severe defect.
   </p>
   {#if results.length}
-    {#each tables as { media, title, rows } (media)}
+    {#each tables as { media, title, unit, rows } (media)}
       {#if rows.length}
-        <ResultTable {title} {rows} {engineName} graded={media === 'video'} />
+        <ResultTable {title} {rows} {unit} {engineName} graded={media === 'video'} />
       {/if}
     {/each}
     <div class="space-y-1 text-body text-fg-2">
