@@ -46,6 +46,7 @@ ROOM_MP = 400
 CARD_GB = 3
 # Of a file name, in bytes: the limit of Linux file systems.
 LONGEST_NAME = 255
+PLAIN = "lanczos"
 # A sign of life for each photo at most so often.
 SIGN_EVERY_S = 1.0
 
@@ -92,8 +93,9 @@ class Models:
         self._loaded: dict[str, Any] = {}
 
     def chain(self, names: tuple[str, ...]) -> list[Any]:
-        # The others go first, to make room.
-        self._loaded = {name: model for name, model in self._loaded.items() if name in names}
+        # The others go first, to make room. A plain resize needs none.
+        if names != (PLAIN,):
+            self._loaded = {name: model for name, model in self._loaded.items() if name in names}
         for name in names:
             if name not in self._loaded:
                 self._loaded[name] = photo_model(name, self._folder, self._catalogue)

@@ -474,6 +474,16 @@ def test_jobs_come_one_by_one_while_the_model_stays(bench: Bench) -> None:
     assert len(bench.said("start")) == 1
 
 
+def test_a_plain_resize_leaves_the_model_on_the_card(bench: Bench) -> None:
+    """A preview begins with one, and the photo after it is mostly for the same model as the one before."""
+    lines = Lines(bench)
+    for name, engine in (("one", "x4plus"), ("two", "lanczos"), ("three", "x4plus")):
+        lines.ask(name, bench.photo(f"{name}.png"), engine=engine)
+        assert lines.answer()["state"] == "done"
+    assert lines.end() == 0
+    assert [line.split()[1] for line in bench.said("load")] == ["x4plus", "lanczos"]
+
+
 def test_a_line_that_is_no_job_is_answered(bench: Bench) -> None:
     lines = Lines(bench)
     photo = bench.photo("a.png")
