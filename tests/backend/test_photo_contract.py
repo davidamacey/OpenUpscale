@@ -71,7 +71,7 @@ def test_a_round_of_photos_is_shown_blind_and_scored_with_its_own_question(clien
     [clip] = round_["clips"]
     assert (round_["scale"], round_["height"], round_["motion"]) == (2, None, None)
     assert (clip["area"], clip["start_s"], clip["seconds"]) == (AREA, None, None)
-    assert clip["original"]["picture_url"] == f"/api/clips/{clip['id']}/original/picture"
+    assert clip["original_picture_url"] == f"/api/clips/{clip['id']}/original/picture"
     assert clip["original"]["video_url"] is None
     for output in clip["outputs"]:
         assert output["picture_url"] == f"/api/outputs/{output['id']}/picture"

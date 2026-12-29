@@ -241,7 +241,7 @@ describe('the blind viewer', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const round = readyRound();
-      round.clips[0].original = { status: 'queued', video_url: null, picture_url: null };
+      round.clips[0].original = { status: 'queued', video_url: null };
       const container = await open(round);
       expect(screen.getByText(/original is being made/)).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Wipe' })).toBeNull();
@@ -259,7 +259,7 @@ describe('the blind viewer', () => {
 
   it('offers to make an original again that failed', async () => {
     const round = readyRound();
-    round.clips[0].original = { status: 'failed', video_url: null, picture_url: null };
+    round.clips[0].original = { status: 'failed', video_url: null };
     await open(round);
     answer('POST /rounds/r1/originals', () => readyRound());
     answer('GET /rounds/r1', () => readyRound());

@@ -190,11 +190,17 @@ def retry_originals(session: Session, dispatcher: Dispatcher, round_id: UUID) ->
 def _original(round_: Round, clip: Clip) -> schemas.Original:
     if round_.status not in repo.JUDGED:
         return schemas.Original(status="queued")
-    url = f"/api/clips/{clip.public_id}/original"
+    done = clip.original_status == "done" and clip.media == "video"
     return schemas.Original(
         status=clip.original_status,
-        **_shown_at(clip, url, f"{url}/picture", clip.original_status == "done"),
+        video_url=f"/api/clips/{clip.public_id}/original" if done else None,
     )
+
+
+def _original_picture(round_: Round, clip: Clip) -> str | None:
+    if round_.status not in repo.JUDGED or clip.original_status != "done":
+        return None
+    return f"/api/clips/{clip.public_id}/original/picture" if clip.media == "photo" else None
 
 
 def _shown_at(clip: Clip, video: str, picture: str, done: bool) -> dict[str, str]:
@@ -238,6 +244,7 @@ def to_wire(round_: Round, grades: dict[int, OutputGrade] | None = None) -> sche
             area=area(clip),
             frame_rate=clip.frame_rate,
             original=_original(round_, clip),
+            original_picture_url=_original_picture(round_, clip),
             outputs=[
                 schemas.Output(
                     id=output.public_id,

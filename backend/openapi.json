@@ -439,6 +439,18 @@
           "original": {
             "$ref": "#/components/schemas/Original"
           },
+          "original_picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "of a photo, instead of the original's video",
+            "title": "Original Picture Url"
+          },
           "outputs": {
             "items": {
               "$ref": "#/components/schemas/Output"
@@ -2590,18 +2602,6 @@
       "Original": {
         "description": "The excerpt before any upscaling, to compare with. Not an entry: it has no label and no score.",
         "properties": {
-          "picture_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "of a photo, instead of a video",
-            "title": "Picture Url"
-          },
           "status": {
             "enum": [
               "queued",
@@ -4364,6 +4364,18 @@
           },
           "original": {
             "$ref": "#/components/schemas/Original"
+          },
+          "original_picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "of a photo, instead of the original's video",
+            "title": "Original Picture Url"
           },
           "outputs": {
             "items": {

@@ -1337,6 +1337,11 @@ export interface components {
              */
             id: string;
             original: components["schemas"]["Original"];
+            /**
+             * Original Picture Url
+             * @description of a photo, instead of the original's video
+             */
+            original_picture_url?: string | null;
             /** Outputs */
             outputs: components["schemas"]["Output"][];
             /**
@@ -2198,11 +2203,6 @@ export interface components {
          */
         Original: {
             /**
-             * Picture Url
-             * @description of a photo, instead of a video
-             */
-            picture_url?: string | null;
-            /**
              * Status
              * @enum {string}
              */
@@ -3028,6 +3028,11 @@ export interface components {
             /** Note */
             note: string | null;
             original: components["schemas"]["Original"];
+            /**
+             * Original Picture Url
+             * @description of a photo, instead of the original's video
+             */
+            original_picture_url?: string | null;
             /** Outputs */
             outputs: components["schemas"]["PreviewOutput"][];
             /**

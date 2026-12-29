@@ -44,7 +44,8 @@ const preview = (changed: Partial<Preview> = {}): Preview => ({
   note: null,
   hidden: false,
   created_at: '2026-12-26T10:00:00Z',
-  original: { status: 'done', video_url: '/api/previews/p1/original', picture_url: null },
+  original: { status: 'done', video_url: '/api/previews/p1/original' },
+  original_picture_url: null,
   outputs: [output('plain', 'Plain resize', { engine: 'lanczos' }), output('film', 'Film')],
   ...changed,
 });
@@ -52,7 +53,7 @@ const waiting = (text: string | null) =>
   preview({
     status: 'queued',
     waits_for: text,
-    original: { status: 'queued', video_url: null, picture_url: null },
+    original: { status: 'queued', video_url: null },
     outputs: preview().outputs.map((o) => ({ ...o, status: 'queued', video_url: null })),
   });
 
@@ -199,7 +200,7 @@ describe('a preview', () => {
     answer('GET /previews/p1', () =>
       preview({
         hidden: true,
-        original: { status: 'done', video_url: null, picture_url: null },
+        original: { status: 'done', video_url: null },
         outputs: preview().outputs.map((o) => ({ ...o, video_url: null })),
       })
     );

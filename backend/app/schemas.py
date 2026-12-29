@@ -431,7 +431,6 @@ class Original(BaseModel):
 
     status: Literal["queued", "done", "failed"]
     video_url: str | None = None
-    picture_url: str | None = Field(default=None, description="of a photo, instead of a video")
 
 
 class Clip(BaseModel):
@@ -446,6 +445,9 @@ class Clip(BaseModel):
         description="frames per second of the review copies; 0 until the clip has been cut"
     )
     original: Original
+    original_picture_url: str | None = Field(
+        default=None, description="of a photo, instead of the original's video"
+    )
     outputs: list[Output]
 
 
@@ -639,6 +641,9 @@ class Preview(BaseModel):
     )
     created_at: datetime
     original: Original
+    original_picture_url: str | None = Field(
+        default=None, description="of a photo, instead of the original's video"
+    )
     outputs: list[PreviewOutput]
 
 
