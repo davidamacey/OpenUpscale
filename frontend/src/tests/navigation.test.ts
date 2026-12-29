@@ -7,7 +7,7 @@ import { systemStore } from '#lib/stores/system.svelte.js';
 import { load } from '../routes/+page';
 import PhotosPage from '../routes/photos/+page.svelte';
 import { openAt } from './navigation.svelte';
-import { answer, ENGINES, page, SYSTEM } from './server';
+import { answer, engine, ENGINES, page, SYSTEM } from './server';
 
 vi.mock('$app/state', () => import('./navigation.svelte'));
 vi.mock('$app/navigation', () => import('./navigation.svelte'));
@@ -51,6 +51,26 @@ describe('getting around', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(logo).toHaveFocus();
+  });
+
+  it('credits the authors of the models whose licence asks for it, with links', async () => {
+    systemStore.data = SYSTEM;
+    const credit = 'Webphoto by its author, CC-BY-4.0';
+    answer('GET /engines', () => [engine('span'), engine('webphoto', { credit })]);
+    render(AppSidebar);
+    await userEvent.click(screen.getByRole('button', { name: 'About OpenUpscale' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'About OpenUpscale' }));
+    await userEvent.click(dialog.getByText('Licences of the models'));
+    expect(await dialog.findByText(credit)).toBeVisible();
+    expect(dialog.getByRole('link', { name: 'About this model: Engine webphoto' })).toHaveAttribute(
+      'href',
+      'https://example.org/webphoto'
+    );
+    expect(dialog.getByRole('link', { name: 'Licence of Engine webphoto' })).toHaveAttribute(
+      'href',
+      'https://example.org/webphoto/licence'
+    );
+    expect(dialog.queryByRole('link', { name: 'Licence of Engine span' })).not.toBeInTheDocument();
   });
 
   it('opens videos first, and then what was used last', async () => {
