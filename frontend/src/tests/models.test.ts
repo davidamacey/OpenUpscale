@@ -5,7 +5,16 @@ import { systemStore } from '#lib/stores/system.svelte.js';
 import type { Engine } from '#lib/api/types.js';
 import ModelsPage from '../routes/models/+page.svelte';
 import { openAt } from './navigation.svelte';
-import { answer, changes, engine, PRESETS, refuse, SYSTEM } from './server';
+import {
+  answer,
+  changes,
+  engine,
+  PHOTO_ENGINES,
+  PHOTO_OPTIONS,
+  PRESETS,
+  refuse,
+  SYSTEM,
+} from './server';
 
 vi.mock('$app/state', () => import('./navigation.svelte'));
 vi.mock('$app/navigation', () => import('./navigation.svelte'));
@@ -106,6 +115,21 @@ describe('the Models page', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Remove' }));
     expect(changes).toEqual([['DELETE /engines/span/weights', undefined]]);
     expect(card('Engine span').getByText('Ready')).toBeVisible();
+  });
+
+  it('shows only the models for photos, with what they are for and whom to credit', async () => {
+    answer('GET /photos/options', () => PHOTO_OPTIONS);
+    const credit = 'Webphoto by its author, CC-BY-4.0';
+    models = [...models, ...PHOTO_ENGINES.map((one) => ({ ...one, credit }))];
+    await open();
+    await userEvent.selectOptions(screen.getByLabelText('Videos or photos'), 'Photos');
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Engine span' })).toBeNull());
+    expect(screen.queryByLabelText('Kind of source')).toBeNull();
+    const web = card('Engine webphoto');
+    expect(web.getByText(credit)).toBeVisible();
+    expect(web.getByText(/^Suggested for Photo/)).toBeVisible();
+    expect(card('Engine dejpg').getByText('Cleans first')).toBeVisible();
+    expect(web.queryByText('Cleans first')).toBeNull();
   });
 
   it('shows only the models for one kind of source', async () => {

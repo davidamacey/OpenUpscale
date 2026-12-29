@@ -13,13 +13,17 @@
   import { labels } from '#lib/choices.js';
   import { isMoving } from '#lib/models.js';
   import { poll } from '#lib/poll.js';
-  import { optionsStore } from '#lib/stores/options.svelte.js';
+  import { optionsStore, photoOptionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import { UrlFilters } from '#lib/urlFilters.svelte.js';
   import type { Engine, Preset } from '#lib/api/types.js';
 
+  const MEDIA = { video: 'Videos', photo: 'Photos' };
   const kinds = labels(optionsStore.all.source_kinds);
-  const filters = new UrlFilters('/models', { kind: Object.keys(kinds) });
+  const filters = new UrlFilters('/models', {
+    media: Object.keys(MEDIA),
+    kind: Object.keys(kinds),
+  });
 
   let engines = $state<Engine[] | null>(null);
   let presets = $state<Preset[]>([]);
@@ -27,9 +31,13 @@
   let busy = $state(false);
   let stop = () => {};
 
+  /** Of videos: a model for photos has none. */
+  const kind = $derived(filters.values.media === 'photo' ? undefined : filters.values.kind);
   const shown = $derived(
     (engines ?? []).filter(
-      ({ kinds }) => !filters.values.kind || kinds.some((kind) => kind === filters.values.kind)
+      ({ media, kinds }) =>
+        (!filters.values.media || media.some((one) => one === filters.values.media)) &&
+        (!kind || kinds.some((one) => one === kind))
     )
   );
   const groups = $derived([
@@ -66,6 +74,7 @@
   }
 
   onMount(() => {
+    void photoOptionsStore.load();
     follow();
     return () => stop();
   });
@@ -74,7 +83,7 @@
 <PageShell title="Models">
   <PageHeader
     title="Models"
-    description="What can upscale. Pick them for a round on Judge, or for the queue on Videos."
+    description="What can upscale. Pick them on Videos and Photos, or for a round on Judge."
   >
     {#snippet actions()}
       <button
@@ -90,12 +99,21 @@
   <div class="space-y-6">
     <div class="flex flex-wrap items-center gap-3">
       <FilterSelect
-        label="Kind of source"
-        all="Every kind of source"
-        options={kinds}
-        value={filters.values.kind}
-        onchange={(value) => filters.set('kind', value)}
+        label="Videos or photos"
+        all="Videos and photos"
+        options={MEDIA}
+        value={filters.values.media}
+        onchange={(value) => filters.set('media', value)}
       />
+      {#if filters.values.media !== 'photo'}
+        <FilterSelect
+          label="Kind of source"
+          all="Every kind of source"
+          options={kinds}
+          value={filters.values.kind}
+          onchange={(value) => filters.set('kind', value)}
+        />
+      {/if}
       <p class="text-meta text-fg-3">
         The suggested ones are those the presets start with, and what the AI grade needs.
       </p>
@@ -122,7 +140,7 @@
         {/if}
       {/each}
       {#if !shown.length}
-        <EmptyState title="No model for that" description="Choose another kind of source." />
+        <EmptyState title="No model for that" description="Choose another filter." />
       {/if}
     {:else if !error}
       <Skeleton />

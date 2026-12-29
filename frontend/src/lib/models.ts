@@ -1,4 +1,4 @@
-import type { Engine, ModelState, Preset } from './api/types';
+import type { Engine, ModelState, PhotoOptions, Preset } from './api/types';
 
 /** Changes by itself, so the page goes on asking. */
 export const isMoving = ({ state }: Engine) =>
@@ -23,6 +23,10 @@ export function stateText({ state, bytes_done, size_bytes }: Engine): string {
     ? `${text}, ${Math.floor((100 * bytes_done) / size_bytes)}%`
     : text;
 }
+
+/** The kinds of photo that use the model, as long as nobody picks another. */
+export const photoKinds = (engine: Engine, options: PhotoOptions | null) =>
+  (options?.kinds ?? []).filter((kind) => kind.engine === engine.id).map((kind) => kind.label);
 
 /** The kinds of source whose built-in preset uses the model, and on what ground. */
 export function usedFor(engine: Engine, presets: Preset[]) {

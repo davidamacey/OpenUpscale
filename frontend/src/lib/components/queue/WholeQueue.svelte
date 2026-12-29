@@ -91,7 +91,7 @@
     </p>
     <button type="button" class="btn" onclick={() => change(() => api.pauseQueue(!queue?.paused))}>
       <Icon name={queue.paused ? 'play' : 'pause'} />
-      {queue.paused ? 'Resume the queue' : 'Pause after this video'}
+      {queue.paused ? 'Resume the queue' : 'Pause after this file'}
     </button>
     {#if queue.paused}
       <p class="basis-full text-meta text-fg-3">Blind rounds and the smoke test still run.</p>
@@ -106,7 +106,7 @@
     <section class="space-y-3">
       <h2 class="text-title font-semibold">Now</h2>
       {@render cards(running)}
-      <p class="text-meta text-fg-3">Cancelling loses what is done of a video so far.</p>
+      <p class="text-meta text-fg-3">Cancelling loses what is done of a file so far.</p>
     </section>
   {/if}
 

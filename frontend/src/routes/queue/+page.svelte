@@ -10,18 +10,25 @@
   import { api } from '#lib/api/index.js';
   import { errorText } from '#lib/api/client.js';
   import { labels } from '#lib/choices.js';
-  import { optionsStore } from '#lib/stores/options.svelte.js';
+  import { optionsStore, photoOptionsStore } from '#lib/stores/options.svelte.js';
   import { toast } from '#lib/stores/toast.svelte.js';
   import { UrlFilters } from '#lib/urlFilters.svelte.js';
   import type { Engine } from '#lib/api/types.js';
 
+  const MEDIA = { video: 'Videos', photo: 'Photos' };
   const statuses = labels(optionsStore.all.job_statuses);
-  const filters = new UrlFilters('/queue', { q: null, status: Object.keys(statuses) });
+  const filters = new UrlFilters('/queue', {
+    q: null,
+    media: Object.keys(MEDIA),
+    status: Object.keys(statuses),
+  });
   let engines = $state<Engine[]>([]);
   let waiting = $state(0);
   const nameOf = (id: string) => engines.find((e) => e.id === id)?.name ?? id;
 
   onMount(() => {
+    // For the words of what is made of a photo.
+    void photoOptionsStore.load();
     api.engines().then(
       (list) => (engines = list),
       (err: unknown) => toast.error(errorText(err))
@@ -30,9 +37,10 @@
 </script>
 
 <PageShell title={waiting ? `Queue (${waiting} waiting)` : 'Queue'}>
-  <PageHeader title="Queue" description="Videos being upscaled, one at a time on each card.">
+  <PageHeader title="Queue" description="What is being upscaled, one at a time on each card.">
     {#snippet actions()}
-      <a href={resolve('/videos')} class="btn btn-primary">Add videos</a>
+      <a href={resolve('/videos')} class="btn">Add videos</a>
+      <a href={resolve('/photos')} class="btn">Add photos</a>
     {/snippet}
   </PageHeader>
 
@@ -42,6 +50,13 @@
         label="Search the queue"
         value={filters.values.q ?? ''}
         onsearch={(text) => filters.set('q', text)}
+      />
+      <FilterSelect
+        label="Videos or photos"
+        all="Videos and photos"
+        options={MEDIA}
+        value={filters.values.media}
+        onchange={(value) => filters.set('media', value)}
       />
       <FilterSelect
         label="Status"

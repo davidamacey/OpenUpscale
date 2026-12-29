@@ -367,7 +367,7 @@ describe('the Queue page', () => {
     );
     await userEvent.click(await screen.findByRole('button', { name: 'Move to top' }));
     await press('Try again');
-    await press('Pause after this video');
+    await press('Pause after this file');
     await press('Cancel all of these');
     expect(changes.map(([where]) => where)).not.toContain('POST /batches/b/cancel');
     // Two buttons that both say Cancel would be a trap.
@@ -379,6 +379,41 @@ describe('the Queue page', () => {
       ['PUT /queue', { paused: true }],
       ['POST /batches/b/cancel', undefined],
     ]);
+  });
+
+  it('shows photos in their own words, with the way to the comparison', async () => {
+    const photo = {
+      media: 'photo' as const,
+      height: null,
+      motion: null,
+      output_settings: null,
+      scale: 4 as const,
+      photo_settings: { format: 'png' as const, quality: 95, clean: null, location: true },
+      output: 'pictures/a.png',
+    };
+    views([], [], [job('a', 'done', photo)]);
+    const card = within(
+      (await screen.findByRole('heading', { name: 'a.mkv' })).closest('article')!
+    );
+    expect(card.getByText('4x')).toBeVisible();
+    expect(card.queryByText(/null|\dp$/)).toBeNull();
+    expect(card.queryByRole('button', { name: 'Check the result' })).toBeNull();
+    expect(card.getByRole('link', { name: 'Before and after' })).toHaveAttribute(
+      'href',
+      '/photos/results/a'
+    );
+  });
+
+  it('shows only photos when asked', async () => {
+    let asked: object = {};
+    answer('GET /jobs', ({ params }) => {
+      asked = params;
+      return page([]);
+    });
+    openAt('/queue');
+    render(QueuePage);
+    await userEvent.selectOptions(await screen.findByLabelText('Videos or photos'), 'Photos');
+    await vi.waitFor(() => expect(asked).toMatchObject({ media: 'photo' }));
   });
 
   it('names a preset once when it is called like its model', async () => {
