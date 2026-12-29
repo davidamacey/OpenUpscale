@@ -77,6 +77,7 @@ export type UploadLimits = Sent<Schemas['UploadLimits']>;
 export type UploadSet = Sent<Schemas['UploadSet']>;
 export type UploadFile = Sent<Schemas['UploadFile']>;
 export type UploadRequest = Schemas['UploadRequest'];
+export type BatchFiles = Sent<Schemas['BatchFiles']>;
 
 export type Media = JobSummary['media'];
 export type CleanupStep = Suggestion['cleanup'][number];

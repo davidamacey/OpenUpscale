@@ -12,6 +12,10 @@ const id = encodeURIComponent;
 export const jobPicture = (jobId: string, of: 'result' | 'source', area: T.Area | null) =>
   `/api/jobs/${id(jobId)}/picture?of=${of}${area ? `&area=${areaText(area)}` : ''}`;
 
+/** Where the browser saves a finished file from, and all of a batch. */
+export const jobFile = (jobId: string) => `/api/jobs/${id(jobId)}/file`;
+export const batchArchive = (batchId: string) => `/api/batches/${id(batchId)}/archive`;
+
 export const api = {
   session: () => get<T.Session>('/session'),
   signIn: (passphrase: string) => post<void>('/session', { passphrase }),
@@ -88,6 +92,10 @@ export const api = {
   batches: () => get<T.Page<T.Batch>>('/batches', { limit: 100 }),
   activeBatches: () => get<T.Page<T.Batch>>('/batches', { active: true, limit: 100 }),
   cancelBatch: (batchId: string) => post<T.Batch>(`/batches/${id(batchId)}/cancel`),
+  /** Its first byte: refused with the reason when the file cannot be had. */
+  tryJobFile: (jobId: string) =>
+    http.get<string>(`/jobs/${id(jobId)}/file`, { headers: { Range: 'bytes=0-0' } }),
+  batchFiles: (batchId: string) => get<T.BatchFiles>(`/batches/${id(batchId)}/files`),
   uploadLimits: () => get<T.UploadLimits>('/uploads/limits'),
   uploads: (media: T.Media | null, cursor: string | null) =>
     get<T.Page<T.UploadSet>>('/uploads', { media, cursor, limit: 100 }),
