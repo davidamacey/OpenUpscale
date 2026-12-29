@@ -59,6 +59,10 @@ def test_the_choices_name_the_model_of_each_kind(client, context):
     assert {kind["value"]: kind["engine"] for kind in options["kinds"]}["web-photo"] == "webphoto"
     assert [kind["value"] for kind in options["kinds"] if kind["default"]] == ["photo"]
     assert ".heic" in options["extensions"] and ".gif" not in options["extensions"]
+    assert {clean["value"]: clean["engine"] for clean in options["cleans"]} == {
+        "jpeg": "dejpg",
+        "noise": "scunet",
+    }
     assert [scale["value"] for scale in options["scales"]] == [2, 4]
     with context.sessions.begin() as session:
         session.add(Profile(source_kind="web-photo", engine="span"))

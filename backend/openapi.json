@@ -3046,6 +3046,11 @@
             "title": "Default",
             "type": "boolean"
           },
+          "engine": {
+            "description": "the model that does it, which has to be installed",
+            "title": "Engine",
+            "type": "string"
+          },
           "help": {
             "title": "Help",
             "type": "string"
@@ -3083,7 +3088,8 @@
         "required": [
           "value",
           "label",
-          "help"
+          "help",
+          "engine"
         ],
         "title": "PhotoCleanChoice",
         "type": "object"

@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 
 from app import schemas, schemas_photos
 from app.repositories import state
-from app.schemas_photo_values import PhotoKind, PhotoSettings
+from app.schemas_photo_values import PhotoClean, PhotoKind, PhotoSettings
+from app.services.engines import CLEANERS
 from photos import formats
 
 DEFAULTS = schemas_photos.PhotoRecipe()
@@ -39,7 +40,7 @@ FORMATS = {
     "png": ("PNG", "Without loss, and several times larger."),
     "tiff": ("TIFF", "Without loss, for editing and printing."),
 }
-CLEANS = {
+CLEANS: dict[PhotoClean, tuple[str, str]] = {
     "jpeg": ("Compression marks", "Takes away the blocks and halos of a strongly compressed JPEG."),
     "noise": ("Noise", "Takes away grain and noise, and a little fine texture."),
 }
@@ -69,7 +70,12 @@ def listing(session: Session) -> schemas_photos.PhotoOptions:
         ],
         scales=_choices(schemas_photos.PhotoScaleChoice, SCALES, DEFAULTS.scale),
         formats=_choices(schemas_photos.PhotoFormatChoice, FORMATS, DEFAULTS.settings.format),
-        cleans=_choices(schemas_photos.PhotoCleanChoice, CLEANS),
+        cleans=[
+            schemas_photos.PhotoCleanChoice(
+                value=value, label=label, help=text, default=False, engine=CLEANERS[value]
+            )
+            for value, (label, text) in CLEANS.items()
+        ],
         extensions=sorted(formats.PHOTO_EXTENSIONS),
         limits=schemas_photos.PhotoLimits(
             source_pixels=formats.MAX_SOURCE_PIXELS,

@@ -2344,6 +2344,11 @@ export interface components {
              * @default false
              */
             default: boolean;
+            /**
+             * Engine
+             * @description the model that does it, which has to be installed
+             */
+            engine: string;
             /** Help */
             help: string;
             /** Label */
