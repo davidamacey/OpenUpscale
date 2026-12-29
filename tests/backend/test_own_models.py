@@ -122,4 +122,8 @@ def test_a_model_of_the_owner_for_photos_is_not_offered_for_a_video(client, sett
     add(settings, "own-both", media=["video", "photo"])
     add(settings, "own-photo", media=["photo"])
     add(settings, "own-wrong", media=["sound"])
-    assert set(shown(client)) == {"own-old", "own-both"}
+    assert {name: card["media"] for name, card in shown(client).items()} == {
+        "own-old": ["video"], "own-both": ["video", "photo"], "own-photo": ["photo"],
+    }  # fmt: skip
+    answer = client.post("/api/jobs", json=job_body("Show/one.mkv", engine="own-photo"))
+    assert answer.status_code == 400, answer.text

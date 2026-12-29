@@ -14,7 +14,8 @@ import pytest
 from app.models import utcnow
 from app.services.cards import worker_name
 from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, CeleryDispatcher
-from conftest import job_body
+from app.worker import process
+from conftest import install, job_body
 
 ROOT = Path(__file__).resolve().parents[2]
 WAIT_S = 5
@@ -109,19 +110,20 @@ def test_a_grade_is_sent_after_a_render_that_failed(tasks, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("role", "beats", "expected"), [("gpu", 1, ["openupscale.next_job"]), ("download", 0, [])]
+    ("role", "threads", "expected"), [("gpu", 2, ["openupscale.next_job"]), ("download", 0, [])]
 )
 def test_only_the_gpu_worker_picks_up_jobs_at_start(
-    tasks, client, monkeypatch, role, beats, expected
+    tasks, client, monkeypatch, role, threads, expected
 ):
     started = []
-    monkeypatch.setattr(tasks.heartbeat, "start", lambda *args: started.append(args))
+    for thread in (tasks.heartbeat, tasks.photos):
+        monkeypatch.setattr(thread, "start", lambda *args: started.append(args))
     monkeypatch.setenv("WORKER_ROLE", role)
     client.post("/api/jobs", json=job_body("Show/one.mkv")).raise_for_status()
     tasks.on_ready(SimpleNamespace(hostname="gpu0@here"))
     sent = received(tasks.app, "gpu0", wait_s=WAIT_S if expected else 0.5)
     assert [name for name, *_ in sent] == expected
-    assert len(started) == beats
+    assert len(started) == threads
 
 
 @pytest.mark.parametrize(
@@ -138,3 +140,16 @@ def test_a_command_that_fails_is_reported_as_failed(client, context, monkeypatch
     task = client.get("/api/system/smoke").json()
     assert task["status"] == "failed"
     assert log in task["log"]
+
+
+def test_the_smoke_test_of_a_video_leaves_out_the_models_for_photos(client, context, monkeypatch):
+    from app.worker import maintenance
+
+    install(context.settings, context.sessions, "bhi-dat2", "text2hd", "x4plus")
+    client.post("/api/system/smoke")
+    ran = []
+    monkeypatch.setattr(
+        maintenance.process, "run", lambda cmd, **_: ran.append(cmd) or process.Done(0, "")
+    )
+    maintenance.smoke(context)
+    assert {"span", "x4plus"} <= set(ran[0]) and "text2hd" not in ran[0]

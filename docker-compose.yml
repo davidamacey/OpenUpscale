@@ -228,8 +228,8 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-    # ffmpeg makes the stills.
-    mem_limit: 2g
+    # ffmpeg makes the stills. Two photos are read at once, which takes 1.5 GB each for the largest.
+    mem_limit: 4g
     pids_limit: 512
 
   # One worker for each graphics card, with one task at a time. Each takes from the queue of all cards and from its

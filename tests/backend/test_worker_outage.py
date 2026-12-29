@@ -12,7 +12,7 @@ from app.models import Job, Round, utcnow
 from app.repositories import jobs, state
 from app.repositories import rounds as rounds_repo
 from app.services.dispatch import GPU_QUEUE, CeleryDispatcher
-from app.worker import excerpts, grade, maintenance, process, recover, render, upscale
+from app.worker import excerpts, grade, maintenance, process, publish, recover, render, upscale
 from app.worker.celery_app import make_celery
 from conftest import outputs_of, render_round
 from sqlalchemy import select, update
@@ -92,7 +92,7 @@ def test_a_job_whose_commit_was_lost_after_the_file_was_moved_is_still_done(clie
         return LostCommit() if len(failures) == 1 else real()
 
     shaky.sessions.begin = begin
-    upscale._close(shaky, row, "done", "", made, final)
+    publish.close(shaky, row, "done", "", made, final)
     assert len(failures) == 2
     assert status_of(context, job["id"]) == "done"
     assert final.is_file()

@@ -19,6 +19,9 @@ RAW_EXTENSIONS = frozenset(
 )
 # Listed in a folder like a photo, so that the refusal names them instead of leaving them out.
 REFUSED_EXTENSIONS = RAW_EXTENSIONS | {".gif", ".jxl"}
+RAW_REASON = "RAW pictures are not developed here: export it as TIFF or JPEG first"
+GIF_REASON = "GIF is not taken: save the picture as PNG"
+JXL_REASON = "JPEG XL is not taken: save the picture as PNG or TIFF"
 # What is written, and the extension of each.
 SUFFIXES = {"jpeg": ".jpg", "png": ".png", "tiff": ".tif"}
 OUTPUT_FORMATS = ("same", *SUFFIXES)
@@ -35,6 +38,14 @@ HEAD_BYTES = 64
 
 class Refused(Exception):
     """A picture that is not taken. The message is the reason, for the user."""
+
+
+def refused_by_name(suffix: str) -> str | None:
+    """Why no file with this extension is taken, so that it need not be opened."""
+    suffix = suffix.lower()
+    if suffix in RAW_EXTENSIONS:
+        return RAW_REASON
+    return {".gif": GIF_REASON, ".jxl": JXL_REASON}.get(suffix)
 
 
 def sniff(head: bytes) -> str | None:

@@ -717,8 +717,9 @@ class Job(JobSummary):
 
 
 class Batch(BatchName):
-    """How many of its jobs have each status."""
+    """How many of its jobs have each status. All of them are of one medium."""
 
+    media: Media
     created_at: datetime
     queued: int
     running: int

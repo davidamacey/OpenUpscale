@@ -8,6 +8,7 @@ import { answer, changes, job, page, QUEUE } from './server';
 const batch = (changed: Partial<Batch> = {}): Batch => ({
   id: 'b',
   label: 'pictures/Summer',
+  media: 'photo',
   created_at: '2026-12-28T10:00:00Z',
   queued: 3,
   running: 1,

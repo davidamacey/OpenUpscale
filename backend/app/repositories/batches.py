@@ -1,4 +1,4 @@
-"""Queries on batches: the videos that were queued together."""
+"""Queries on batches: what was queued together."""
 
 from __future__ import annotations
 
@@ -44,6 +44,14 @@ def counts(session: Session, keys: list[int]) -> dict[int, dict[str, int]]:
     for key, status, number in session.execute(query):
         found[key][status] = number
     return found
+
+
+def media(session: Session, keys: list[int]) -> dict[int, str]:
+    """What each batch is of: a batch is made with its jobs, which are all of one medium. Index: pk_batches, then
+    ix_jobs_batch_id_status for one job of each."""
+    of_one = select(Job.media).where(Job.batch_id == Batch.id).limit(1).scalar_subquery()
+    query = select(Batch.id, of_one).where(Batch.id.in_(keys))
+    return {key: found for key, found in session.execute(query)}
 
 
 def cancel(session: Session, key: int, now: datetime) -> None:

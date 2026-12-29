@@ -6,12 +6,12 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app import schemas
 from app.config import Settings
+from app.schemas_photo_values import Media
 
 LOG = logging.getLogger("openupscale.own_models")
 FOLDER = "own"
@@ -32,7 +32,7 @@ class OwnModel(BaseModel):
     cost: schemas.Cost
     size_bytes: int = Field(gt=0)
     # Those from before 0.3.0 do not say it.
-    media: tuple[Literal["video", "photo"], ...] = ("video",)
+    media: tuple[Media, ...] = ("video",)
 
 
 def _read(about: Path) -> OwnModel | None:
@@ -64,6 +64,7 @@ def card(engine: str, model: OwnModel) -> schemas.Engine:
         min_lines=0,
         cost=model.cost,
         needs_gb=0,
+        media=list(model.media),
         kinds=["live-action", "film", "interlaced", "black-and-white", "animation", "home-video"],
         good_for="Your own model: nobody has judged it here. Try it in a blind round.",
         weak_at="It runs in PyTorch in full precision, which is slower than the built-in models.",

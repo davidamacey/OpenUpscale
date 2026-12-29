@@ -17,7 +17,8 @@ from app import schemas
 from app.config import Settings
 from app.repositories import grades, previews, rounds, state
 from app.repositories import jobs as repo
-from app.services import cards, media
+from app.schemas_photo_values import Media
+from app.services import cards, media, photo_estimates
 from app.services.dispatch import Dispatcher
 from app.services.errors import Unavailable
 
@@ -31,11 +32,10 @@ def free_disk_gb(settings: Settings) -> float:
     return round(shutil.disk_usage(settings.output_dir).free / 1e9, 1)
 
 
-def _media_away(session: Session, settings: Settings) -> str | None:
+def _media_away(session: Session, settings: Settings, medium: Media | None) -> str | None:
     """A share that is gone looks like an empty folder; its jobs would fail one after the other."""
-    away = [
-        name for name in repo.waiting_roots(session) if media.is_empty(settings.media_dir / name)
-    ]
+    wanted = {root for its, root in repo.waiting_media(session) if medium in (None, its)}
+    away = [name for name in wanted if media.is_empty(settings.media_dir / name)]
     if not away:
         return None
     return (
@@ -44,12 +44,12 @@ def _media_away(session: Session, settings: Settings) -> str | None:
     )
 
 
-def blocked(session: Session, settings: Settings) -> str | None:
-    """Why no job starts on any card, for people."""
+def blocked(session: Session, settings: Settings, medium: Media | None = None) -> str | None:
+    """Why no job of this medium starts on any card, for people; None: of either."""
     wanted = state.preferences(session)
     if wanted.queue_paused:
         return PAUSED
-    if away := _media_away(session, settings):
+    if away := _media_away(session, settings, medium):
         return away
     free = free_disk_gb(settings)
     if free < wanted.min_free_disk_gb:
@@ -66,7 +66,7 @@ def hold(session: Session, settings: Settings) -> str | None:
 
 
 def goes_first(session: Session, without: Collection[str] = ()) -> bool:
-    """Something with a message of its own waits for a card, and needs none of these models."""
+    """Something of a video with a message of its own waits for a card, and needs none of these models."""
     smoke = state.task_run(session, "smoke")
     return bool(
         previews.waiting_ids(session, without)
@@ -78,9 +78,10 @@ def goes_first(session: Session, without: Collection[str] = ()) -> bool:
 
 
 def wake(session: Session, dispatcher: Dispatcher) -> None:
-    """Every card at once: each takes another job, and one that can take none does nothing. Without a broker the
-    workers' sweeps do this a little later."""
-    if not repo.waiting(session):
+    """For the videos: the photos have a lane that looks by itself (worker/photos.py). Every card at once: each takes
+    another job, and one that can take none does nothing. Without a broker the workers' sweeps do this a little
+    later."""
+    if not repo.any_waiting(session, "video"):
         return
     try:
         for card in cards.listing(session):
@@ -95,7 +96,16 @@ def wake_card(dispatcher: Dispatcher, card: int) -> None:
 
 
 def _time_left(session: Session) -> int | None:
-    """Of the waiting jobs, from finished ones with the same model and height; unknown if one has none."""
+    """Of everything that waits. Videos and photos run beside each other."""
+    videos, waiting = _videos_left(session), photo_estimates.waiting_s(session)
+    if videos is None or waiting is None:
+        return None
+    working = sum(cards.is_open(card) for card in cards.listing(session))
+    return round(max(videos, waiting) / max(1, working))
+
+
+def _videos_left(session: Session) -> float | None:
+    """On one card, from finished ones with the same model and height; unknown if one has none."""
     times: dict[tuple[str, int], list[timedelta]] = {}
     for engine, height, started, finished in repo.recent_times(session, RECENT):
         times.setdefault((engine, height), []).append(finished - started)
@@ -105,8 +115,7 @@ def _time_left(session: Session) -> int | None:
         if not known:
             return None
         total += number * sum(known, timedelta()) / len(known)
-    working = sum(cards.is_open(card) for card in cards.listing(session))
-    return round(total.total_seconds() / max(1, working))
+    return total.total_seconds()
 
 
 def report(session: Session, settings: Settings) -> schemas.Queue:

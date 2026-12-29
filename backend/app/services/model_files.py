@@ -25,9 +25,10 @@ def in_use(session: Session, engine: str) -> str | None:
     one model would tell what is in the round."""
     if rounds.any_rendering(session):
         return "a blind round is being rendered: no model can be removed until it is done"
-    if jobs.any_live_with(session, engine):
-        return "a video in the queue needs it"
-    if previews.any_live_with(session, engine):
+    clean = next((step for step, model in engines.CLEANERS.items() if model == engine), None)
+    if medium := jobs.medium_with(session, engine, clean):
+        return f"a {medium} in the queue needs it"
+    if previews.any_live_with(session, engine, clean):
         return "a preview needs it"
     return None
 
@@ -82,7 +83,7 @@ def _start(session: Session, dispatcher: Dispatcher) -> None:
 
 
 def _card(session: Session, settings: Settings, engine_id: str) -> schemas.Engine:
-    return next(e for e in engines.listing(session, settings, None) if e.id == engine_id)
+    return next(e for e in engines.listing(session, settings) if e.id == engine_id)
 
 
 def download(

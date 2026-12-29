@@ -72,7 +72,7 @@ def gpu(context: Context, dispatcher: Dispatcher, stale_before: datetime) -> Non
     if smoke:
         dispatcher.smoke()
     with context.sessions() as session:
-        job = jobs.waiting(session) > 0
+        job = jobs.any_waiting(session, "video")
     if job:
         queue.wake_card(dispatcher, context.card)
 

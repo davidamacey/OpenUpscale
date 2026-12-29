@@ -23,67 +23,9 @@ PROGRAM = ROOT / "runner" / "upscale_photos.py"
 sys.path[:0] = [str(ROOT), str(ROOT / "runner"), str(ROOT / "tests" / "photos")]
 import make
 import photo_jobs
+from stand_in import CARD_FAULT, CRASHES, CRASHES_ONCE, HANGS, NO_ROOM, ODD, STAND_IN
 
 from photos import formats, metadata
-
-# Loaded by every Python below this test, before anything else. The top left pixel of a photo says what happens to it.
-STAND_IN = """
-import os, signal, sys, time, types
-
-class Model:
-    tile, margin = 64, 8
-    def __init__(self, name):
-        self.name, self.scale = name, 1 if name in ("dejpg", "scunet") else 4
-    def __call__(self, rgb, scale, exact):
-        marks = {tuple(row) for row in (rgb[:20, :20] * 255).round().astype(int).reshape(-1, rgb.shape[2]).tolist()}
-        note(f"run {self.name} {scale}")
-        if (1, 2, 3) in marks: os.kill(os.getpid(), signal.SIGSEGV)
-        if (4, 5, 6) in marks: time.sleep(60)
-        if (7, 8, 9) in marks: raise sys.modules["tiles"].NoRoom("the card is full")
-        if (10, 11, 12) in marks: raise RuntimeError("CUDA error: an illegal memory access was encountered")
-        if (13, 14, 15) in marks and not os.path.exists(os.environ["STAND_IN_LOG"] + ".once"):
-            open(os.environ["STAND_IN_LOG"] + ".once", "w").close()
-            os.kill(os.getpid(), signal.SIGSEGV)
-        if (16, 17, 18) in marks: raise RuntimeError("the model is odd")
-        time.sleep(float(os.environ.get("STAND_IN_TAKES", "0")))
-        return rgb.repeat(scale, 0).repeat(scale, 1)
-
-def note(line):
-    with open(os.environ["STAND_IN_LOG"], "a") as file:
-        file.write(line + "\\n")
-
-def photo_model(name, models, catalogue):
-    note(f"load {name} {models} {catalogue}")
-    if name not in ("x4plus", "webphoto", "lanczos", "dejpg", "scunet"):
-        raise ValueError(f"not a model for photos: {name}")
-    return Model(name)
-
-def hold_to(gigabytes):
-    note("start")
-    if os.environ.get("STAND_IN_BROKEN") == "hangs": time.sleep(60)
-    if os.environ.get("STAND_IN_BROKEN"): raise RuntimeError("no card")
-
-sys.modules["photo_models"] = types.SimpleNamespace(photo_model=photo_model, hold_to=hold_to)
-"""
-# Only until lane/photo-tiles is merged, whose tiles.py these tests then use: remove it with that merge.
-TILES = """
-from dataclasses import replace
-
-class NoRoom(RuntimeError): pass
-
-def enlarge(photo, chain, scale, stop):
-    stop()
-    rgb = photo.pixels / 255
-    try:
-        for model in chain[:-1]: rgb = model(rgb, 1, False)
-        rgb = chain[-1](rgb, scale, False)
-    except NoRoom as error:
-        raise NoRoom(f"not even a small tile fits the card: {error}") from error
-    return replace(photo, pixels=(rgb * 255).round().astype("uint8"))
-"""
-CRASHES, HANGS, NO_ROOM, CARD_FAULT, CRASHES_ONCE, ODD = (
-    (1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12), (13, 14, 15), (16, 17, 18),
-)  # fmt: skip
 
 
 class Bench:
@@ -94,8 +36,6 @@ class Bench:
         self.source.mkdir()
         (tmp / "stand-in").mkdir()
         (tmp / "stand-in" / "sitecustomize.py").write_text(STAND_IN)
-        if not (ROOT / "runner" / "tiles.py").exists():
-            (tmp / "stand-in" / "tiles.py").write_text(TILES)
         self.env = {
             **os.environ,
             "PYTHONPATH": str(tmp / "stand-in"),
@@ -358,11 +298,22 @@ def test_wrong_options_are_refused(bench: Bench, args: list[str], why: str) -> N
     assert why in result.stderr
 
 
-def test_a_model_that_is_not_for_photos_is_named(bench: Bench) -> None:
-    bench.photo("a.png")
-    result = bench.folder("--engine", "vsr")
+@pytest.mark.parametrize("engine", ["vsr", "dejpg", "nonsense", "own-films", "own-gone"])
+def test_a_model_that_is_not_for_photos_is_named(bench: Bench, tmp_path: Path, engine: str) -> None:
+    own = tmp_path / "models/own"
+    own.mkdir(parents=True)
+    for name, about in (("own-films", '{"name": "Films"}'), ("own-scans", '{"media": ["photo"]}')):
+        (own / f"{name}.safetensors").touch()
+        (own / f"{name}.json").write_text(about)
+    for number in range(3):
+        bench.photo(f"{number}.png")
+    result = bench.folder("--engine", engine)
     assert result.returncode == 1
-    assert "not a model for photos: vsr" in result.stderr
+    assert result.stderr.count(engine) == 1
+    assert bench.said("start") == [], "no photo is read for it"
+    # One of the owner's that is for photos gets as far as the models, which are stand-ins here.
+    bench.folder("--engine", "own-scans")
+    assert any(line.startswith("load own-scans") for line in bench.said("load"))
 
 
 def test_each_command_names_the_other(bench: Bench) -> None:
@@ -521,6 +472,16 @@ def test_jobs_come_one_by_one_while_the_model_stays(bench: Bench) -> None:
     assert lines.end() == 0
     assert [line.split()[1] for line in bench.said("load")] == ["x4plus", "webphoto"]
     assert len(bench.said("start")) == 1
+
+
+def test_a_plain_resize_leaves_the_model_on_the_card(bench: Bench) -> None:
+    """A preview begins with one, and the photo after it is mostly for the same model as the one before."""
+    lines = Lines(bench)
+    for name, engine in (("one", "x4plus"), ("two", "lanczos"), ("three", "x4plus")):
+        lines.ask(name, bench.photo(f"{name}.png"), engine=engine)
+        assert lines.answer()["state"] == "done"
+    assert lines.end() == 0
+    assert [line.split()[1] for line in bench.said("load")] == ["x4plus", "lanczos"]
 
 
 def test_a_line_that_is_no_job_is_answered(bench: Bench) -> None:

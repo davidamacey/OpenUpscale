@@ -50,6 +50,7 @@ class PhotoFormatChoice(Choice):
 
 class PhotoCleanChoice(Choice):
     value: PhotoClean
+    engine: str = Field(description="the model that does it, which has to be installed")
 
 
 class PhotoLimits(BaseModel):

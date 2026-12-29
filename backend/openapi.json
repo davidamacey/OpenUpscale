@@ -243,7 +243,7 @@
         "type": "object"
       },
       "Batch": {
-        "description": "How many of its jobs have each status.",
+        "description": "How many of its jobs have each status. All of them are of one medium.",
         "properties": {
           "cancelled": {
             "title": "Cancelled",
@@ -271,6 +271,14 @@
             "title": "Label",
             "type": "string"
           },
+          "media": {
+            "enum": [
+              "video",
+              "photo"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
           "queued": {
             "title": "Queued",
             "type": "integer"
@@ -283,6 +291,7 @@
         "required": [
           "id",
           "label",
+          "media",
           "created_at",
           "queued",
           "running",
@@ -3046,6 +3055,11 @@
             "title": "Default",
             "type": "boolean"
           },
+          "engine": {
+            "description": "the model that does it, which has to be installed",
+            "title": "Engine",
+            "type": "string"
+          },
           "help": {
             "title": "Help",
             "type": "string"
@@ -3083,7 +3097,8 @@
         "required": [
           "value",
           "label",
-          "help"
+          "help",
+          "engine"
         ],
         "title": "PhotoCleanChoice",
         "type": "object"
@@ -8738,7 +8753,8 @@
           "200": {
             "content": {
               "image/jpeg": {},
-              "image/png": {}
+              "image/png": {},
+              "image/webp": {}
             },
             "description": "Successful Response"
           },

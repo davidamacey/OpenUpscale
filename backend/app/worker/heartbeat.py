@@ -38,14 +38,19 @@ def parse(report: str) -> dict:
     }
 
 
-def beat(context: Context, *, busy: bool = False, starting: bool = False) -> str | None:
-    """Records the card, and gives the reason why it takes nothing now (cards.record)."""
+def ask_card() -> dict | None:
+    """None when it does not answer."""
     try:
         done = subprocess.run(QUERY, capture_output=True, text=True, timeout=10, check=True)
-        gpu = parse(done.stdout)
+        return parse(done.stdout)
     except (OSError, subprocess.SubprocessError, ValueError, IndexError) as error:
         LOG.warning("nvidia-smi: %s", error)
-        gpu = None
+        return None
+
+
+def beat(context: Context, *, busy: bool = False, starting: bool = False) -> str | None:
+    """Records the card, and gives the reason why it takes nothing now (cards.record)."""
+    gpu = ask_card()
     return stored(
         context, lambda s: cards.record(s, context.card, gpu, busy=busy, starting=starting)
     )

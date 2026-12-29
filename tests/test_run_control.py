@@ -157,6 +157,12 @@ def test_gpu_smoke_accepts_a_picture_and_rejects_black(
     )
     assert (result.returncode == 0) is passes, result.stdout + result.stderr
     assert ("ok   anime" in result.stdout) is passes
+    # For its picture, and not for something else that went wrong.
+    assert (
+        "FAIL anime: expected 960,720,50 and similarity over 0.5, got 960,720,50" in result.stderr
+    ) is not passes
+    assert [line for line in result.stderr.splitlines() if line.startswith("FAIL")][1:] == []
+    assert "photo with" not in result.stdout + result.stderr, "only what was named"
 
 
 def test_a_model_runs_in_the_runner_image(tmp_path: Path) -> None:

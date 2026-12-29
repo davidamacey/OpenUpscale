@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from datetime import timedelta
 from functools import cache
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy.orm import Session
@@ -15,18 +15,21 @@ from app.config import REPO_ROOT, Settings
 from app.models import ModelFile
 from app.repositories import model_files
 from app.repositories import state as worker_state
+from app.schemas_photo_values import Media as Medium
+from app.schemas_photo_values import PhotoClean, PhotoKind
 from app.services import own_models, weights
 from app.services.errors import Invalid
 
 CATALOGUE = REPO_ROOT / "models" / "engines.tsv"
 READY = ("ready", "built-in")
-Medium = Literal["video", "photo"]
 # Of a model with several files, the first of these that one of them is in.
 WORST_FIRST: tuple[schemas.ModelState, ...] = (
     "failed", "damaged", "removing", "downloading", "waiting", "checking", "missing", "ready",
 )  # fmt: skip
 
 
+# The model that does each clean-up of a photo, as in runner/photo_jobs.py.
+CLEANERS: dict[PhotoClean, str] = {"jpeg": "dejpg", "noise": "scunet"}
 # Workers that were seen this long before the last one are gone.
 TOGETHER = timedelta(seconds=60)
 
@@ -58,10 +61,10 @@ class Described(BaseModel):
     # For photos, in pixels of the source: runner/tiles.py. 0 for a model that takes none.
     tile: int
     margin: int
-    # The line that the licence asks for; empty where it asks for none.
-    credit: str
+    # The line that the licence asks for.
+    credit: str | None
 
-    @field_validator("licence_page", mode="before")
+    @field_validator("licence_page", "credit", mode="before")
     @classmethod
     def _none_when_empty(cls, value: str) -> str | None:
         return value or None
@@ -88,20 +91,21 @@ def lacking(session: Session) -> dict[str, str]:
     return {name: why for name, why in found[0].items() if all(name in lacks for lacks in found)}
 
 
-# What the pages do not get: which file, and what only photos need.
-INSIDE = {"weights", "media", "step", "tile", "margin", "credit"}
+# What the pages do not get: which file, and how a photo is cut for it.
+INSIDE = {"weights", "tile", "margin"}
 
 
-def listing(
-    session: Session, settings: Settings, medium: Medium | None = "video"
-) -> list[schemas.Engine]:
-    """The models for one medium; None: all."""
+def medium_of(source_kind: str) -> Medium:
+    """No kind of source is in both lists."""
+    return "photo" if source_kind in get_args(PhotoKind) else "video"
+
+
+def listing(session: Session, settings: Settings) -> list[schemas.Engine]:
+    """All of them: each says what it is for."""
     files, rows = weights.manifest(settings), model_files.listing(session)
     lacks = lacking(session)
     found = []
     for engine in catalogue().values():
-        if medium and medium not in engine.media:
-            continue
         items = [files[name] for name in engine.weights if name in files]
         states = {item.name: weights.state(settings, item, rows.get(item.name)) for item in items}
         state = min(states.values(), key=WORST_FIRST.index, default="missing")
@@ -127,12 +131,7 @@ def listing(
                 and any(name in rows and rows[name].managed for name in states),
             )
         )
-    own = own_models.listing(settings).items()
-    return found + [
-        own_models.card(engine, model)
-        for engine, model in own
-        if medium is None or medium in model.media
-    ]
+    return found + [own_models.card(*own) for own in own_models.listing(settings).items()]
 
 
 def _bytes_done(
@@ -149,18 +148,29 @@ def too_large(free_mb: int) -> list[str]:
     return [engine.id for engine in catalogue().values() if engine.needs_gb * 1024 > free_mb]
 
 
-def require_known(settings: Settings, engine: str) -> None:
-    known = catalogue().get(engine) or own_models.listing(settings).get(engine)
-    if known is None or "video" not in known.media:
+def require_known(settings: Settings, engine: str, medium: Medium = "video") -> None:
+    """A model that enlarges a video, or a photo."""
+    known = catalogue().get(engine)
+    media = known.media if known and known.step == "upscale" else ()
+    if own := own_models.listing(settings).get(engine):
+        media = own.media
+    if medium not in media:
         raise Invalid(f"unknown engine: {engine}")
 
 
-def require_installed(session: Session, settings: Settings, wanted: list[str]) -> None:
-    offered = {engine.id: engine for engine in listing(session, settings)}
+def require_installed(
+    session: Session,
+    settings: Settings,
+    wanted: list[str],
+    medium: Medium = "video",
+    cleaners: Collection[str] = (),
+) -> None:
+    """Cleaners: the models that repair a photo first."""
     for name in wanted:
-        engine = offered.get(name)
-        if engine is None:
-            raise Invalid(f"unknown engine: {name}")
+        require_known(settings, name, medium)
+    offered = {engine.id: engine for engine in listing(session, settings)}
+    for name in (*wanted, *cleaners):
+        engine = offered[name]
         if engine.state == "damaged":
             raise Invalid(f"a file of {engine.name} is damaged: download it again")
         if engine.state == "unavailable":

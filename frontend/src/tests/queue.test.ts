@@ -30,6 +30,7 @@ const queue = () => userEvent.click(screen.getByRole('button', { name: 'Queue' }
 const batch = (number: number, changed: Partial<Batch> = {}): Batch => ({
   id: 'b',
   label: 'tv/Show',
+  media: 'video',
   created_at: '2026-12-26T10:00:00Z',
   queued: number,
   running: 0,

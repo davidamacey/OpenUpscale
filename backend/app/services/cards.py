@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import schemas
 from app.models import WorkerState, utcnow
+from app.repositories import photos as photos_repo
 from app.repositories import state
 from app.services import engines
 from app.services.errors import Invalid, NotFound
@@ -17,6 +18,8 @@ from app.services.wire import aware
 ONLINE_WITHIN = timedelta(seconds=60)
 # One that was taken out of .env is forgotten after that; until then it is shown as not running.
 KNOWN_FOR = timedelta(days=7)
+# What the program for photos may use (runner/photo_run.py).
+PHOTOS_MB = 3072
 UNKNOWN = {"uuid": None, "name": "Graphics card", "memory_used_mb": 0, "memory_total_mb": 0}
 
 
@@ -110,6 +113,36 @@ def waits_for(card: int, known: list[schemas.Gpu]) -> str | None:
     if found is None or not found.online:
         return f"card {card} is not running: start it, or cancel this and queue it for any card"
     return found.hold
+
+
+def _photos_held(card: schemas.Gpu, needed_mb: int) -> str | None:
+    """Why this card starts no photo now. One may run beside a video, which `hold` says nothing of."""
+    if not card.online:
+        return f"card {card.index} is not running"
+    if not card.enabled:
+        return f"card {card.index} is switched off"
+    free = _free_mb(card)
+    if card.memory_total_mb and free >= needed_mb:
+        return None
+    return card.hold or (
+        f"waiting for memory on card {card.index}: {free / 1024:.1f} GB are free, "
+        f"and photos start from {needed_mb / 1024:g} GB"
+    )
+
+
+def photos_need_mb(session: Session) -> int:
+    """Free memory from which a card starts photos, also beside a video."""
+    return max(PHOTOS_MB, state.preferences(session).min_free_gpu_mb)
+
+
+def photos_wait_for(session: Session, card: int | None = None) -> str | None:
+    """What keeps the photos that this card may take; None: any. Nothing, while one is made: the next follows it."""
+    if photos_repo.any_running(session):
+        return None
+    needed = photos_need_mb(session)
+    asked = [found for found in listing(session) if card in (None, found.index)]
+    held = [_photos_held(found, needed) for found in asked]
+    return "; ".join(filter(None, held)) or None if all(held) else None
 
 
 def require(session: Session, card: int) -> None:

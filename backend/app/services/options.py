@@ -83,7 +83,7 @@ AUDIO = {
     "aac": ("Convert to AAC", "Plays everywhere."),
 }
 ON_EXISTING = {
-    "skip": ("Skip the video", "The finished file stays as it is."),
+    "skip": ("Skip it", "The finished file stays as it is."),
     "keep_both": ("Keep both", "The new file gets a number in its name."),
 }
 RESOLUTIONS = {
@@ -92,7 +92,7 @@ RESOLUTIONS = {
     "uhd": ("Above 1080p", ""),
 }
 JOB_STAGES = {
-    "preparing": ("Looking at the video", ""),
+    "preparing": ("Reading the file", ""),
     "repairing": ("Repairing motion", ""),
     "upscaling": ("Upscaling", ""),
     "writing": ("Writing the file", ""),

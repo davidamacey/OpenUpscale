@@ -11,6 +11,7 @@ services:
               "--reload", "--reload-dir", "app"]
     volumes:
       - ./backend:/app/backend:ro
+      - ./photos:/app/photos:ro
 
   worker: &worker
     volumes:
@@ -19,6 +20,7 @@ services:
       - ./scripts:/app/scripts:ro
       - ./runner:/app/runner:ro
       - ./grader:/app/grader:ro
+      - ./photos:/app/photos:ro
       - ./third_party/uvq:/app/third_party/uvq:ro
       - ./models:/app/models:ro
 

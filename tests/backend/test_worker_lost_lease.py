@@ -108,7 +108,7 @@ def test_a_cancelled_job_tried_again_on_another_card_keeps_its_folder(
         seen.append(made.is_file())
         return process.Done(0, "done")
 
-    close = upscale._close
+    close = upscale.close
 
     def close_then_retry(*args, **options):
         close(*args, **options)
@@ -119,7 +119,7 @@ def test_a_cancelled_job_tried_again_on_another_card_keeps_its_folder(
             assert started.wait(20)
 
     monkeypatch.setattr(process, "run", run)
-    monkeypatch.setattr(upscale, "_close", close_then_retry)
+    monkeypatch.setattr(upscale, "close", close_then_retry)
     upscale.run_next(context)
     released.set()
     threads[0].join(20)

@@ -48,6 +48,10 @@ def smoke(context: Context) -> None:
     """Card 0 is the only one that the container of a worker sees, whatever its number outside."""
     offered = stored(context, lambda s: engines.listing(s, context.settings))
     # One that is very slow is tried with a preview instead.
-    tested = [e.id for e in offered if e.installed and e.id != "lanczos" and e.cost != "extreme"]
+    tested = [
+        e.id
+        for e in offered
+        if e.installed and "video" in e.media and e.id != "lanczos" and e.cost != "extreme"
+    ]
     script = context.settings.repo_root / "scripts" / "gpu_smoke.sh"
     _run(context, "smoke", [str(script), "0", *tested], SMOKE_TIMEOUT_S)

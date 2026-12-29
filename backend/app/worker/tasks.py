@@ -24,6 +24,7 @@ from app.worker import (
     maintenance,
     model_files,
     originals,
+    photos,
     previews,
     recover,
     render,
@@ -145,3 +146,4 @@ def on_ready(sender: Consumer, **_: object) -> None:
         return
     heartbeat.start(context(), partial(admission.look, app, context(), sender.hostname))
     recover.start(context(), CeleryDispatcher(app), recover.gpu)
+    photos.start(context())

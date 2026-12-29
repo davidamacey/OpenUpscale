@@ -10,16 +10,18 @@ from photos import heif
 from photos.colour import ColourTags, refuse_unsupported
 from photos.containers import PngChunks, png_chunks, tiff_tags
 from photos.formats import (
+    GIF_REASON,
     HEAD_BYTES,
+    JXL_REASON,
     MAX_SOURCE_BYTES,
     MAX_SOURCE_PIXELS,
     RAW_EXTENSIONS,
+    RAW_REASON,
     Refused,
     sniff,
 )
 from photos.libvips import load, pyvips
 
-_RAW = "RAW pictures are not developed here: export it as TIFF or JPEG first"
 # TIFF tags: NewSubfileType, SubIFDs, DNGVersion.
 _REDUCED, _SUB_IFDS, _DNG_VERSION = 254, 330, 50706
 _KINDS = {"b-w": "grey", "grey16": "grey", "srgb": "rgb", "rgb": "rgb", "rgb16": "rgb",
@@ -82,13 +84,13 @@ def _format(path: Path, max_bytes: int) -> str:
     found = sniff(head)
     raw_name = path.suffix.lower() in RAW_EXTENSIONS
     if found == "raw" or (raw_name and found in (None, "tiff")):
-        raise Refused(_RAW)
+        raise Refused(RAW_REASON)
     if found == "tiff":
         _refuse_raw_tiff(path, head)
     if found == "gif":
-        raise Refused("GIF is not taken: save the picture as PNG")
+        raise Refused(GIF_REASON)
     if found == "jxl":
-        raise Refused("JPEG XL is not taken: save the picture as PNG or TIFF")
+        raise Refused(JXL_REASON)
     if found == "animation":
         raise Refused("it is an animation or a burst, not one picture")
     if found is None:
@@ -101,7 +103,7 @@ def _refuse_raw_tiff(path: Path, head: bytes) -> None:
     tags = tiff_tags(path)
     preview_first = tags.get(_REDUCED) == 1 and _SUB_IFDS in tags
     if _DNG_VERSION in tags or preview_first or head[8:10] == b"CR":
-        raise Refused(_RAW)
+        raise Refused(RAW_REASON)
 
 
 def _facts(path: Path, format_: str) -> Facts:

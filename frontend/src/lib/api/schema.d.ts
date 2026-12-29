@@ -1229,7 +1229,7 @@ export interface components {
         };
         /**
          * Batch
-         * @description How many of its jobs have each status.
+         * @description How many of its jobs have each status. All of them are of one medium.
          */
         Batch: {
             /** Cancelled */
@@ -1250,6 +1250,11 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+            /**
+             * Media
+             * @enum {string}
+             */
+            media: "video" | "photo";
             /** Queued */
             queued: number;
             /** Running */
@@ -2344,6 +2349,11 @@ export interface components {
              * @default false
              */
             default: boolean;
+            /**
+             * Engine
+             * @description the model that does it, which has to be installed
+             */
+            engine: string;
             /** Help */
             help: string;
             /** Label */
@@ -5822,6 +5832,7 @@ export interface operations {
                 content: {
                     "image/jpeg": unknown;
                     "image/png": unknown;
+                    "image/webp": unknown;
                 };
             };
             /** @description Bad Request */

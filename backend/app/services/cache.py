@@ -13,10 +13,18 @@ from pathlib import Path
 from app.config import Settings
 
 
-def target(settings: Settings, root: str, path: str, source: os.stat_result, *extra: str) -> Path:
+def target(
+    settings: Settings,
+    root: str,
+    path: str,
+    source: os.stat_result,
+    *extra: str,
+    folder: str = "thumbs",
+    suffix: str = ".jpg",
+) -> Path:
     """Where the picture of this version of the file or folder is kept."""
     key = json.dumps([root, path, source.st_size, source.st_mtime_ns, *extra])
-    return settings.work_dir / "thumbs" / f"{hashlib.sha256(key.encode()).hexdigest()}.jpg"
+    return settings.work_dir / folder / f"{hashlib.sha256(key.encode()).hexdigest()}{suffix}"
 
 
 @contextmanager
