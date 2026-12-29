@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.models import utcnow
 from app.repositories import jobs as jobs_repo
 from app.repositories import state
+from app.services.engines import catalogue
 from app.worker import heartbeat, maintenance, recover
 from conftest import on_card, queue_videos
 
@@ -34,16 +35,9 @@ def test_gpus_come_from_the_worker(client, context, monkeypatch):
 
 def test_engines_report_what_is_installed(client):
     found = {e["id"]: e["installed"] for e in client.get("/api/engines").json()}
-    assert found == {
-        "lanczos": True,
-        "span": True,
-        "x2plus": False,
-        "x4plus": False,
-        "anime": False,
-        "general": False,
-        "vsr": True,
-        "vsr-ultra": True,
-    }
+    # All of the catalogue. The fixtures install span; a plain resize and NVIDIA's have no file.
+    there = {"lanczos", "span", "vsr", "vsr-ultra"}
+    assert found == {name: name in there for name in catalogue()}
 
 
 def test_a_model_that_the_worker_has_no_program_for_is_not_offered(client, context, monkeypatch):
