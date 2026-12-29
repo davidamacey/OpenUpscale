@@ -20,6 +20,7 @@ depends_on = None
 
 MEDIA = ("video", "photo")
 WITH_MEDIA = ("jobs", "rounds", "clips", "previews", "presets")
+LISTED = ("jobs", "rounds")
 AREA_COLUMNS = ("area_x", "area_y", "area_w", "area_h")
 JSON = sa.JSON(none_as_null=True)
 FINISHED = sa.text("status = 'done' AND started_at IS NOT NULL AND output_bytes IS NOT NULL")
@@ -113,6 +114,9 @@ def upgrade() -> None:
             postgresql_where=waiting,
             sqlite_where=waiting,
         )
+    # repositories.jobs and repositories.rounds: page, for one medium
+    for table in LISTED:
+        op.create_index(op.f(f"ix_{table}_media_id"), table, ["media", "id"])
     # repositories.jobs: recent_times
     _finished_index("media", "id")
 
@@ -126,6 +130,8 @@ def downgrade() -> None:
                 f"{table} has {count} photo rows, which version 0018 cannot hold: remove them first"
             )
     _finished_index("id")
+    for table in LISTED:
+        op.drop_index(op.f(f"ix_{table}_media_id"), table_name=table)
     for media in reversed(MEDIA):
         op.drop_index(op.f(f"ix_jobs_waiting_{media}"), table_name="jobs")
     op.drop_column("preferences", "default_photo_preset")

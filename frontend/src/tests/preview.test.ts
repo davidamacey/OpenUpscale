@@ -16,12 +16,15 @@ const output = (id: string, label: string, changed: Partial<PreviewOutput> = {})
   label,
   status: 'done' as const,
   video_url: `/api/previews/p1/outputs/${id}/video`,
+  picture_url: null,
   note: null,
   engine: 'span',
   height: 1080 as const,
   aspect: 'source' as const,
   cleanup: ['deblock' as const],
   output_settings: WRITTEN,
+  scale: null,
+  photo_settings: null,
   time_s: { low: 600, high: 1200 },
   size_bytes: { low: 700_000_000, high: 1_300_000_000 },
   can_queue: true,
@@ -29,17 +32,19 @@ const output = (id: string, label: string, changed: Partial<PreviewOutput> = {})
 });
 const preview = (changed: Partial<Preview> = {}): Preview => ({
   id: 'p1',
+  media: 'video',
   source: 'tv/Show/one.mkv',
   start_s: 60,
   seconds: 8,
   motion: 'auto',
+  area: null,
   status: 'done',
   frame_rate: 25,
   waits_for: null,
   note: null,
   hidden: false,
   created_at: '2026-12-26T10:00:00Z',
-  original: { status: 'done', video_url: '/api/previews/p1/original' },
+  original: { status: 'done', video_url: '/api/previews/p1/original', picture_url: null },
   outputs: [output('plain', 'Plain resize', { engine: 'lanczos' }), output('film', 'Film')],
   ...changed,
 });
@@ -47,7 +52,7 @@ const waiting = (text: string | null) =>
   preview({
     status: 'queued',
     waits_for: text,
-    original: { status: 'queued', video_url: null },
+    original: { status: 'queued', video_url: null, picture_url: null },
     outputs: preview().outputs.map((o) => ({ ...o, status: 'queued', video_url: null })),
   });
 
@@ -194,7 +199,7 @@ describe('a preview', () => {
     answer('GET /previews/p1', () =>
       preview({
         hidden: true,
-        original: { status: 'done', video_url: null },
+        original: { status: 'done', video_url: null, picture_url: null },
         outputs: preview().outputs.map((o) => ({ ...o, video_url: null })),
       })
     );

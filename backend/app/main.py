@@ -13,6 +13,7 @@ from app.api import (
     errors,
     jobs,
     media,
+    photos,
     preferences,
     presets,
     previews,
@@ -69,6 +70,8 @@ def create_app(
         hosts=settings.allowed_host_names(),
     )
     errors.install(app)
-    for module in (system, session, media, presets, preferences, rounds, previews, jobs, queue):
+    for module in (
+        system, session, media, photos, presets, preferences, rounds, previews, jobs, queue,
+    ):  # fmt: skip
         app.include_router(module.router, prefix="/api", responses=errors.RESPONSES)
     return app

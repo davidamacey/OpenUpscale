@@ -42,8 +42,10 @@
     {#if output.cleanup.length}
       <span class="chip">{labelsOf(options.cleanups, output.cleanup)}</span>
     {/if}
-    <span class="chip">{labelOf(options.codecs, written.codec)}</span>
-    <span class="chip">{labelOf(options.qualities, written.quality)}</span>
+    {#if written}
+      <span class="chip">{labelOf(options.codecs, written.codec)}</span>
+      <span class="chip">{labelOf(options.qualities, written.quality)}</span>
+    {/if}
   </div>
   {#if output.note}<p class="text-body break-words text-warn-text">{output.note}</p>{/if}
   {#if output.time_s && output.size_bytes}

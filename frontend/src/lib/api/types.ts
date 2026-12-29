@@ -58,10 +58,10 @@ export type PresetRequest = Schemas['PresetRequest'];
 export type JobRequest = Schemas['JobRequest'];
 
 export type CleanupStep = Suggestion['cleanup'][number];
-export type SourceKind = RoundSummary['source_kind'];
-export type Motion = Round['motion'];
+export type SourceKind = RoundRequest['source_kind'];
+export type Motion = NonNullable<Round['motion']>;
 export type OnExisting = JobRequest['on_existing'];
-export type Height = Round['height'];
+export type Height = NonNullable<Round['height']>;
 export type GradeFlag = Grade['flags'][number];
 export type GradeMetric = Grade['parts'][number]['name'];
 export type GradeState = Grade['parts'][number]['state'];

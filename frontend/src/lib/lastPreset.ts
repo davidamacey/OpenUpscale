@@ -1,4 +1,4 @@
-import type { Preset } from '#lib/api/types.js';
+import type { Preset, Round } from '#lib/api/types.js';
 
 const key = (root: string) => `openupscale:preset:${root}`;
 
@@ -32,7 +32,7 @@ export function rememberPreset(storage: Pick<Storage, 'setItem'>, root: string, 
 }
 
 /** The presets that follow the model judged best for a kind of source, for "used by". */
-export const followers = (presets: Preset[], kind: Preset['source_kind']): string =>
+export const followers = (presets: Preset[], kind: Round['source_kind']): string =>
   presets
     .filter((preset) => preset.source_kind === kind && preset.engine === null)
     .map((preset) => preset.name)

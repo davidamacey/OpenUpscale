@@ -221,7 +221,9 @@ def get(session: Session, job_id: UUID) -> schemas.Job:
 
 def page(session: Session, asked: schemas.JobQuery) -> schemas.Page[schemas.JobSummary]:
     limit = asked.limit
-    rows = repo.page(session, asked.cursor, limit + 1, asked.q, asked.status, asked.view)
+    rows = repo.page(
+        session, asked.cursor, limit + 1, asked.q, asked.status, asked.view, asked.media
+    )
     known = cards.listing(session)
     items = [schemas.JobSummary(**_fields(job, known)) for job in rows[:limit]]
     return schemas.Page[schemas.JobSummary](
@@ -303,6 +305,7 @@ def _fields(job: Job, known: list[schemas.Gpu]) -> dict:
         waits_for = waits_for or cards.waits_for_room(job.engine, mine)
     return {
         "id": job.public_id,
+        "media": job.media,
         "source": f"{job.root}/{job.path}",
         "batch": schemas.BatchName(id=job.batch.public_id, label=job.batch.label)
         if job.batch
@@ -314,7 +317,10 @@ def _fields(job: Job, known: list[schemas.Gpu]) -> dict:
         "aspect": job.aspect,
         "cleanup": job.cleanup,
         "status": job.status,
-        "output_settings": job.output_settings,
+        "output_settings": job.output_settings if job.media == "video" else None,
+        "scale": job.scale,
+        "photo_settings": job.photo_settings,
+        "pixels": job.pixels,
         "progress": progress(job),
         "output": job.target if job.status == "done" else None,
         "output_bytes": job.output_bytes,

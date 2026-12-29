@@ -75,14 +75,16 @@
     {#if job.preset && job.preset !== engine}<span class="chip">{job.preset}</span>{/if}
     <span class="chip">{engine}</span>
     <span class="chip">{job.height}p</span>
-    {#if job.motion !== 'auto'}
+    {#if job.motion && job.motion !== 'auto'}
       <span class="chip">{labelOf(options.motions, job.motion)}</span>
     {/if}
     {#if job.aspect !== 'source'}<span class="chip">{job.aspect}</span>{/if}
     {#if job.cleanup.length}
       <span class="chip">{labelsOf(options.cleanups, job.cleanup)}</span>
     {/if}
-    <span class="chip">{labelOf(options.containers, job.output_settings.container)}</span>
+    {#if job.output_settings}
+      <span class="chip">{labelOf(options.containers, job.output_settings.container)}</span>
+    {/if}
     {#if job.runs_on !== null}
       <span class="chip">On card {job.runs_on}</span>
     {:else if job.card !== null}

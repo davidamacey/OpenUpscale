@@ -66,7 +66,7 @@
 {#if preview}
   <PageHeader
     title="Preview"
-    description="{preview.source}, from {formatTime(preview.start_s)} for {preview.seconds} s"
+    description="{preview.source}, from {formatTime(preview.start_s ?? 0)} for {preview.seconds} s"
   >
     {#snippet actions()}
       <a href={resolve('/videos')} class="btn">Videos</a>

@@ -23,7 +23,7 @@ from app.services import cards, engines, jobs, media, options, presets, probe
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, Invalid, NotFound, Unavailable
 from app.services.selection import Place
-from app.services.wire import aware
+from app.services.wire import area, aware
 
 LOG = logging.getLogger("openupscale.previews")
 MAX_WAITING = 10
@@ -272,10 +272,12 @@ def to_wire(session: Session, settings: Settings, preview: Preview) -> schemas.P
     share = preview.duration_s / min(preview.seconds, preview.duration_s - preview.start_s)
     return schemas.Preview(
         id=preview.public_id,
+        media=preview.media,
         source=f"{preview.root}/{preview.path}",
         start_s=preview.start_s,
         seconds=preview.seconds,
         motion=preview.motion,
+        area=area(preview),
         status=preview.status,
         frame_rate=preview.frame_rate,
         waits_for=_waits_for(session, preview),
@@ -300,6 +302,8 @@ def to_wire(session: Session, settings: Settings, preview: Preview) -> schemas.P
                 aspect=output.aspect,
                 cleanup=output.cleanup,
                 output_settings=output.output_settings,
+                scale=output.scale,
+                photo_settings=output.photo_settings,
                 time_s=_time(preview, output, share),
                 size_bytes=_size(output, share),
                 can_queue=output.finished is None and output.status == "done",

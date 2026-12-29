@@ -57,12 +57,17 @@ def page_query(
     q: str = "",
     status: str | None = None,
     view: str | None = None,
+    media: str | None = None,
 ) -> Select:
     """Index: pk_jobs (newest first), uq_jobs_public_id for the cursor; ix_jobs_path_trgm for words,
-    ix_jobs_status_id for a status and ix_jobs_waiting for those waiting, which come in their order."""
+    ix_jobs_status_id for a status and ix_jobs_waiting for those waiting, which come in their order, or
+    ix_jobs_waiting_video and ix_jobs_waiting_photo for those of one medium; ix_jobs_media_id for the others of
+    one."""
     query = select(Job).where(*(has(Job.path, word) for word in words(q)))
     if status:
         query = query.where(Job.status == status)
+    if media:
+        query = query.where(Job.media == media)
     if view == "waiting":
         query = query.where(Job.status == "queued").order_by(Job.position, Job.id)
         if cursor:
@@ -85,8 +90,9 @@ def page(
     q: str = "",
     status: str | None = None,
     view: str | None = None,
+    media: str | None = None,
 ) -> list[Job]:
-    return list(session.scalars(page_query(cursor, limit, q, status, view)))
+    return list(session.scalars(page_query(cursor, limit, q, status, view, media)))
 
 
 def waiting(session: Session) -> int:

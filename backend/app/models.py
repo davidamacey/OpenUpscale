@@ -133,6 +133,8 @@ class Round(Public, Timed, Shared, OfMedium, Base):
     __table_args__ = (
         Index(None, "status", "id"),
         Index(None, "grade_status", "id"),
+        # The list of one medium, newest first.
+        Index(None, "media", "id"),
         _trigrams("rounds", "search"),
         _shape("height IS NOT NULL AND motion IS NOT NULL", SCALED),
     )
@@ -248,6 +250,8 @@ class Job(Public, Timed, Shared, OfMedium, ForPhotos, Base):
             )
             for media in ("video", "photo")
         ),
+        # The list of one medium, newest first.
+        Index(None, "media", "id"),
         Index(None, "batch_id", "status"),
         _trigrams("jobs", "path"),
         # The finished jobs of a medium that time estimates read, newest first.
