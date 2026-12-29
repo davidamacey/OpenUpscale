@@ -26,6 +26,9 @@ DEEP = 65535
 BLUR = 16
 # The colours are compared as means of squares of so many pixels of the source, which is enough for that blur.
 SQUARE = 8
+# Models with windows (SCUNet, DAT2) see a picture in squares of up to this. Tiles begin at multiples of it, so that two
+# neighbours have the same squares where one fades into the other. SCUNet left traces otherwise.
+WINDOW = 64
 
 
 class NoRoom(RuntimeError):
@@ -64,8 +67,9 @@ class Cut:
 def cuts(length: int, tile: int, margin: int, scale: int) -> list[Cut]:
     """Tiles of one size. Two neighbours share a strip of `margin` pixels in which one fades into the other, and
     see `margin` / 2 pixels more, so what they made up at their edges is never used."""
-    count = math.ceil(length / (tile - 2 * margin))
-    core = math.ceil(length / count)
+    largest = tile - 2 * margin
+    count = math.ceil(length / largest)
+    core = min(largest, math.ceil(length / count / WINDOW) * WINDOW)
     half = margin // 2
     found = []
     for number in range(count):

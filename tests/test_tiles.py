@@ -81,6 +81,17 @@ def test_a_margin_that_is_too_small_would_show():
     assert np.abs(values(made) - values(whole)).max() > 1
 
 
+@pytest.mark.parametrize(
+    ("tile", "margin"), [(512, 32), (512, 64), (448, 32), (256, 32), (128, 32)]
+)
+def test_every_tile_starts_at_the_same_place_in_the_windows_of_a_model(tile, margin):
+    for length in range(1, 3000, 7):
+        cut = tiles.cuts(length, tile, margin, 1)
+        assert {c.seen.start % 64 for c in cut} == {-margin % 64}
+        assert cut[-1].seen.stop - cut[-1].seen.start <= tile
+        assert sum(c.weight.sum() for c in cut) == pytest.approx(length, rel=1e-5)
+
+
 def test_the_margins_of_a_chain_add_up():
     source = photo(noise(150, 150))
     chain = [Small(scale=1, tile=96), Small(tile=64)]
