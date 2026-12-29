@@ -28,6 +28,7 @@ release notes [0.3.0](docs/releases/v0.3.0.md), [0.2.0](docs/releases/v0.2.0.md)
 - The web app has **Videos** and **Photos** first, and opens the one you used last. Videos go through the same steps as photos, and both list their results and the batches
   that finished before.
 - The queue and the models page hold videos and photos, with a filter.
+- ExifTool 13.68 in all images; the worker takes its author's release instead of Ubuntu's 12.76.
 - Setup also downloads the photo models (about 320 MB).
 - The api container may use 4 GB of memory (2 GB before), to read large photos.
 - `upscale` and `preview` refuse a photo and name `photo` instead.

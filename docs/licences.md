@@ -63,7 +63,7 @@ in `/opt/nvidia`, and GPL code that Python can load. No release is uploaded with
 - **libvips** reads and writes the other formats. It comes in the [pyvips-binary](https://github.com/kleisauke/pyvips-binary) package, as published by its authors, with
   the libraries it needs inside, under the LGPL 3.0 or later. What is in it, and its source: [libvips-packaging](https://github.com/kleisauke/libvips-packaging). Its Python
   part, [pyvips](https://github.com/libvips/pyvips), is under the MIT licence.
-- **ExifTool** keeps the metadata of a photo. It is a program of its own, under the same terms as Perl (Artistic or GPL).
+- **ExifTool** keeps the metadata of a photo. It is a program of its own, under the same terms as Perl (Artistic or GPL). The worker holds its author's release, unchanged, in `/opt/exiftool`: it is Perl, so what runs is the source ([exiftool/exiftool](https://github.com/exiftool/exiftool)).
 
 ## Where to read them
 
@@ -77,7 +77,7 @@ Each package in the worker has its own text beside it:
 docker run --rm --entrypoint sh davidamacey/openupscale-worker -c 'ls -d /opt/venv/lib/python3.12/site-packages/*.dist-info/licenses /opt/nvidia/*.dist-info/licenses /opt/ffmpeg/share/licenses /opt/heif/share/licenses'
 ```
 
-Ubuntu's packages in the worker, the `ffmpeg` program with x264 and x265 and ExifTool among them, are unchanged. `dpkg-query -W` in the image lists their versions, and their sources are at
+Ubuntu's packages in the worker, the `ffmpeg` program with x264 and x265 among them, are unchanged. `dpkg-query -W` in the image lists their versions, and their sources are at
 [Launchpad](https://launchpad.net/ubuntu/+source/ffmpeg), under each package's name. The source of the FFmpeg in the api image is that of
 [Alpine Linux](https://gitlab.alpinelinux.org/alpine/aports/-/tree/master/community/ffmpeg).
 

@@ -43,8 +43,15 @@ jobs:
           python -m venv .venv
           .venv/bin/pip install -r requirements-dev.txt
           (cd frontend && npm ci --no-fund)
-      - name: Install ffmpeg, which the tests generate their clips with, and ExifTool for the photo tests
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg libimage-exiftool-perl
+      - name: Install ffmpeg, which the tests generate their clips with
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install ExifTool for the photo tests, the release that the worker image holds
+        run: |
+          curl -fsSL -o /tmp/exiftool.tar.gz https://github.com/exiftool/exiftool/archive/refs/tags/13.68.tar.gz
+          echo "d258d058c14feaefbffcc6a1776c45cadd1d29ee3fa6ff5533f558ca8c8a9523  /tmp/exiftool.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.local/exiftool"
+          tar -xzf /tmp/exiftool.tar.gz -C "$HOME/.local/exiftool" --strip-components=1
+          echo "$HOME/.local/exiftool" >> "$GITHUB_PATH"
       - name: Install hadolint
         run: |
           mkdir -p "$HOME/.local/bin"

@@ -97,6 +97,13 @@ def test_the_runners_build_the_heic_reader_alike() -> None:
     assert {"libde265-1.1.3.tar.gz", "libheif-1.23.7.tar.gz"} <= set(archives(RUNNERS[0]))
 
 
+def test_the_runners_and_the_ci_have_one_exiftool() -> None:
+    assert stage(RUNNERS[0], "exiftool-source") == stage(RUNNERS[1], "exiftool-source")
+    checksum, address = archives(RUNNERS[0])["exiftool.tar.gz"]
+    ci = (ROOT / ".github/workflows/ci.yml").read_text()
+    assert checksum in ci and address in ci
+
+
 @pytest.mark.parametrize("name", [*RUNNERS, "backend/Dockerfile"])
 def test_python_reads_heic_with_the_same_releases_everywhere(name: str) -> None:
     ours = {

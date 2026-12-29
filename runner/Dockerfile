@@ -17,6 +17,11 @@ ADD --checksum=sha256:5fa47cdce4e7f450747c118c12fde913e0710850c6015d8ec4f5af4900
 ADD --checksum=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb \
     https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl /pip.whl
 
+# ExifTool from its own release: Ubuntu 24.04 packages an older one. The same stage is in runner/public.Dockerfile.
+FROM scratch AS exiftool-source
+ADD --checksum=sha256:d258d058c14feaefbffcc6a1776c45cadd1d29ee3fa6ff5533f558ca8c8a9523 \
+    https://github.com/exiftool/exiftool/archive/refs/tags/13.68.tar.gz /exiftool.tar.gz
+
 # ubuntu:24.04, the system of PyTorch's image too: the same compiler, C library and Python.
 FROM ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS photo
 RUN apt-get update \
@@ -32,10 +37,17 @@ FROM ${BASE}
 # vulnerabilities, raised to fixed releases.
 RUN apt-get update \
     && apt-get upgrade --no-install-recommends -y \
-    && apt-get install --no-install-recommends -y 'libimage-exiftool-perl=12.76*' \
+    && apt-get install --no-install-recommends -y 'perl=5.38.*' \
     && apt-get purge --auto-remove -y linux-libc-dev libc6-dev libpython3-dev libpython3.12-dev python3-dev \
         python3.12-dev \
     && rm -rf /var/lib/apt/lists/*
+# ExifTool keeps the metadata of photos. A program of its own, in Perl: Python starts it and does not load it.
+RUN --mount=type=bind,from=exiftool-source,target=/sources \
+    mkdir /opt/exiftool \
+    && tar -xzf /sources/exiftool.tar.gz -C /opt/exiftool --strip-components=1 --wildcards \
+        '*/exiftool' '*/lib' '*/LICENSE' '*/README' \
+    && ln -s /opt/exiftool/exiftool /usr/local/bin/exiftool \
+    && exiftool -ver
 RUN /usr/bin/python3 -m pip install --no-cache-dir --no-deps --break-system-packages \
         certifi==2026.10.18 dnspython==2.9.2 filelock==4.2.1 pillow==13.0.0 \
     && /usr/bin/python3 -m pip uninstall -y --break-system-packages uv \

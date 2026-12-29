@@ -68,11 +68,22 @@ def test_what_changed_is_set(tmp_path: Path, suffix: str) -> None:
 def test_thumbnail_and_the_promises_of_extras_are_gone(tmp_path: Path, suffix: str) -> None:
     source = make.camera_jpeg(tmp_path / "in.jpg")
     before = tags(source)
-    for group in ("IFD1", "MPF0", "XMP-hdrgm", "XMP-Container", "XMP-GCamera", "XMP-apdi"):
-        assert any(name.startswith(f"{group}:") for name in before), group
+    # ExifTool 12 calls the container group XMP-Container, ExifTool 13 XMP-GContainer.
+    containers = ("XMP-Container", "XMP-GContainer")
+    for groups in (
+        ("IFD1",),
+        ("MPF0",),
+        ("XMP-hdrgm",),
+        containers,
+        ("XMP-GCamera",),
+        ("XMP-apdi",),
+    ):
+        assert any(name.startswith(tuple(f"{group}:" for group in groups)) for name in before), (
+            groups
+        )
     target = result(tmp_path, suffix)
     found = carried(source, target)
-    gone = ("IFD1", "MPF", "MPImage", "XMP-hdrgm", "XMP-Container", "XMP-GCamera", "XMP-apdi")
+    gone = ("IFD1", "MPF", "MPImage", "XMP-hdrgm", *containers, "XMP-GCamera", "XMP-apdi")
     assert [name for name in found if name.startswith((*gone, "XMP-HDRGainMap"))] == []
     assert not any("Thumbnail" in name or "Preview" in name for name in found)
     data = target.read_bytes()
