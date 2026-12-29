@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol
 import numpy as np
 import pyvips
 
+from photos.check import coverage
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
 
@@ -139,11 +141,22 @@ def _with_colour_of(source: np.ndarray, made: np.ndarray, scale: int) -> np.ndar
     top = np.iinfo(source.dtype).max
 
     def means(picture: np.ndarray, side: int) -> Any:
-        return pyvips.Image.new_from_array(picture).cast("float").shrink(side, side, ceil=True)
+        """Of the squares, with zeros where one reaches over the edge."""
+        height, width = (math.ceil(length / side) * side for length in picture.shape[:2])
+        image = pyvips.Image.new_from_array(picture).embed(0, 0, width, height)
+        return image.cast("float").shrink(side, side)
+
+    def blurred(squares: Any) -> Any:
+        """With nothing around them, where gaussblur alone would repeat the last one."""
+        reach, width, height = 4 * BLUR // SQUARE, squares.width, squares.height
+        wider = squares.embed(reach, reach, width + 2 * reach, height + 2 * reach)
+        return wider.gaussblur(BLUR / SQUARE, precision="float").crop(reach, reach, width, height)
 
     drift = means(source, SQUARE) * (DEEP / top) - means(made, SQUARE * scale)
+    # A square at the edge counts for the pixels it has. One line there would tint a wide strip otherwise.
+    share = pyvips.Image.new_from_array(coverage(*source.shape[:2], SQUARE))
     # Worked out here: libvips would do it again for each part of the result.
-    drift = drift.gaussblur(BLUR / SQUARE, precision="float").copy_memory()
+    drift = (blurred(drift) / blurred(share)).copy_memory()
     height, width = made.shape[:2]
     drift = drift.resize(SQUARE * scale, kernel="linear").crop(0, 0, width, height)
     right = (pyvips.Image.new_from_array(made) + drift) * (top / DEEP)

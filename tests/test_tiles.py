@@ -123,6 +123,14 @@ def test_the_colour_of_the_source_is_kept():
     assert np.abs(drift[8:-8, 8:-8]).max() <= 2
 
 
+def test_a_line_at_the_edge_does_not_tint_what_is_beside_it():
+    """Scans end in one, and few photos have a multiple of 8 pixels: the last square is then mostly not there."""
+    pixels = np.full((90, 90, 3), 130, np.uint8)
+    pixels[:, -1] = pixels[-1] = 44
+    made = tiles.enlarge(photo(pixels), [Small(reach=1)], 2, never).pixels
+    assert np.abs(made[:170, :170].astype(int) - 130).max() <= 2
+
+
 def test_sixteen_bits_stay_sixteen_bits():
     ramp = np.linspace(0, DEEP, 300).astype(np.uint16)
     pixels = np.repeat(np.repeat(ramp[None, :, None], 40, 0), 3, 2)
