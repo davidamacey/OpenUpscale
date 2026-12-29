@@ -1,5 +1,7 @@
 # 19.1.0 cannot hand a picture on the card to PyTorch (https://github.com/PyAV-Org/PyAV/issues/2590).
 av==19.0.2
+# pillow-heif and pyvips are built in the Dockerfile (build_photo_libs.sh), not fetched as wheels.
+cffi==2.1.1
 cvcuda-cu12==0.20.0
 einops==0.8.2
 ml-dtypes==0.7.0
@@ -8,6 +10,8 @@ nvidia-npp-cu12==12.4.1.87
 nvidia-vfx==0.2.1.0
 onnx==1.24.0
 protobuf==7.37.1
+pycparser==3.12
+pyvips-binary==8.18.8
 safetensors==0.8.0
 spandrel==0.4.2
 # Without the `tensorrt-cu12` package, a source archive that only renames these bindings.

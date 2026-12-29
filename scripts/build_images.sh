@@ -64,7 +64,7 @@ starts() { # starts <image> <tag>
         runner) "${run[@]}" "$2" --help > /dev/null ;;
         api) "${run[@]}" "$2" python -c "import app.main, app.worker.tasks" ;;
         public-runner) "${run[@]}" "$2" --help > /dev/null ;;
-        worker | public-worker) "${run[@]}" "$2" python -c "import app.worker.tasks" ;;
+        worker | public-worker) "${run[@]}" "$2" python -c "import app.worker.tasks, pillow_heif, pyvips" ;;
         frontend) "${run[@]}" --add-host openupscale-api:127.0.0.1 "$2" nginx -t ;;
     esac
 }

@@ -93,8 +93,24 @@ EXPECTED = (
     r"opt/nvidia/tensorrt_cu12_libs-[^/]+/licenses/LICENSE\.txt",
     r"opt/nvidia/nvidia_vfx-[^/]+/licenses/",
     r"opt/nvidia/nvidia_npp_cu12-[^/]+/licenses/",
+    # The reader of HEIC, with what the LGPL asks for beside it.
+    r"opt/heif/lib/libheif\.so",
+    r"opt/heif/lib/libde265\.so",
+    r"opt/heif/share/source/libheif-",
+    r"opt/heif/share/source/libde265-",
+    r"opt/heif/share/licenses/libheif\.txt",
+    r"opt/heif/share/licenses/libde265\.txt",
 )
-LOADS = """
+# HEIC is read and never written: an HEVC encoder would be x265, which is GPL.
+READS_PHOTOS = """
+import pillow_heif, pyvips
+heif = pillow_heif.libheif_info()
+if found := heif["HEIF"] or heif["AVIF"]: raise SystemExit(f"libheif has an encoder: {found}")
+if "libde265" not in heif["decoders"]: raise SystemExit("libheif has no HEVC decoder")
+"""
+LOADS = (
+    READS_PHOTOS
+    + """
 from importlib.util import find_spec
 if any(map(find_spec, ("tensorrt_bindings", "nvvfx"))): raise SystemExit("NVIDIA's parts are found before a yes")
 import av, cv2, numpy, spandrel, timm, torch, torchvision
@@ -103,6 +119,7 @@ if missing: raise SystemExit(f"PyAV lacks {missing}")
 if found := {"libx264", "libx265"} & av.codecs_available: raise SystemExit(f"PyAV has {found}")
 print(*{line.split()[-1] for line in open("/proc/self/maps") if ".so" in line}, sep="\\n")
 """
+)
 
 
 def _library(path: str) -> str:

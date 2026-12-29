@@ -82,6 +82,37 @@ def test_every_image_that_runs_python_on_files_has_the_photo_package(name: str) 
         assert '--build-context "photos=$ROOT/photos"' in (ROOT / builder).read_text()
 
 
+def archives(dockerfile: str) -> dict[str, tuple[str, str]]:
+    """The downloads of a Dockerfile: the name each is saved as, with its checksum and address."""
+    text = (ROOT / dockerfile).read_text().replace("\\\n", " ")
+    found = re.findall(
+        r"^ADD --checksum=sha256:([0-9a-f]{64})\s+(\S+)\s+/(\S+)$", text, re.MULTILINE
+    )
+    assert len(found) == len(re.findall(r"^ADD ", text, re.MULTILINE)), (
+        f"{dockerfile}: every ADD is checked"
+    )
+    return {name: (checksum, address) for checksum, address, name in found}
+
+
+def stage(dockerfile: str, name: str) -> str:
+    text = (ROOT / dockerfile).read_text()
+    (found,) = [
+        part
+        for part in re.split(r"(?m)^(?=FROM )", text)
+        if part.split("\n")[0].endswith(f" AS {name}")
+    ]
+    return "\n".join(line for line in found.splitlines() if line and not line.startswith("#"))
+
+
+RUNNERS = ["runner/Dockerfile", "runner/public.Dockerfile"]
+
+
+def test_the_runners_build_the_heic_reader_alike() -> None:
+    for name in ("photo-sources", "photo"):
+        assert stage(RUNNERS[0], name) == stage(RUNNERS[1], name)
+    assert {"libde265-1.1.3.tar.gz", "libheif-1.23.7.tar.gz"} <= set(archives(RUNNERS[0]))
+
+
 def triggers(workflow: str) -> dict:
     # YAML 1.1 reads the key "on" as true.
     return yaml.safe_load((ROOT / ".github/workflows" / workflow).read_text())[True]
