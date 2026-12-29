@@ -20,7 +20,7 @@ from photos.formats import (
     Refused,
     sniff,
 )
-from photos.libvips import load, pyvips
+from photos.libvips import load, pyvips, why
 
 # TIFF tags: NewSubfileType, SubIFDs, DNGVersion.
 _REDUCED, _SUB_IFDS, _DNG_VERSION = 254, 330, 50706
@@ -62,7 +62,7 @@ def inspect(
     except OSError as error:
         raise Refused(f"it cannot be read: {error.strerror or error}") from error
     except pyvips.Error as error:
-        raise Refused(f"it is damaged: {error.detail.strip() or error.message}") from error
+        raise Refused(f"it is damaged: {why(error)}") from error
     pixels = facts.width * facts.height
     if pixels > max_pixels:
         raise Refused(f"it has {pixels / 1e6:.0f} MP, over the limit of {max_pixels / 1e6:.0f} MP")

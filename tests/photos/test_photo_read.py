@@ -269,6 +269,17 @@ def test_a_file_cut_in_half_is_refused(tmp_path: Path, suffix: str) -> None:
         read(path)
 
 
+def test_the_reason_of_a_damaged_photo_is_one_line(tmp_path: Path) -> None:
+    """libvips adds a line for each part of a large picture that it does not get."""
+    noise = np.random.default_rng(1).integers(0, 256, (900, 1200, 3), np.uint8)
+    path = tmp_path / "a.jpg"
+    Image.fromarray(noise).save(path)
+    path.write_bytes(path.read_bytes()[:100_000])
+    with pytest.raises(Refused) as refused:
+        read(path)
+    assert str(refused.value) == "it is damaged: VipsJpeg: premature end of JPEG image"
+
+
 @pytest.mark.parametrize(
     "name",
     [
