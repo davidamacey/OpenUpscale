@@ -69,6 +69,9 @@ bootstrap() {
         '*/docs/licences.md' '*/docker-compose.yml' '*/docker-compose.prod.yml' '*/docker/no-media/.gitkeep' \
         '*/models/*.tsv' '*/scripts/*.sh' '*/runner/*.py' \
         || { echo "error: version $version is not a release of OpenUpscale" >&2 && exit 1; }
+    # Releases before 0.3.0 have no photos/, and this script, which comes from main, installs them too.
+    tar -xzf "$scratch/release.tar.gz" -C "$scratch/files" --strip-components=1 \
+        --wildcards --no-wildcards-match-slash '*/photos/*.py' 2> /dev/null || true
 
     # A dry run leaves nothing behind.
     ((! dry)) || dir=$scratch/files

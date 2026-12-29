@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import subprocess
 import sys
 import tarfile
 from pathlib import Path
@@ -54,6 +55,13 @@ GOOD = {
     "opt/ffmpeg/share/source/ffmpeg-9.0.2.tar.xz": b"source",
     "opt/ffmpeg/share/licenses/COPYING.LGPLv2.1": b"text",
     "usr/share/doc/openupscale/NOTICE": b"text",
+    # The reader of HEIC, and what its licence asks for beside it.
+    "opt/heif/lib/libheif.so.1": ELF + b"libde265.so\0",
+    "opt/heif/lib/libde265.so.1": ELF,
+    "opt/heif/share/source/libheif-1.23.7.tar.gz": b"source",
+    "opt/heif/share/source/libde265-1.1.3.tar.gz": b"source",
+    "opt/heif/share/licenses/libheif.txt": b"text",
+    "opt/heif/share/licenses/libde265.txt": b"text",
     # A program of its own, which Python runs and does not load.
     "usr/bin/ffmpeg": ELF + b"libavcodec.so.60\0--enable-gpl",
     "usr/lib/x86_64-linux-gnu/libx264.so.164": ELF + b"x264 - core 164",
@@ -131,6 +139,49 @@ def test_an_image_without_a_part_or_its_terms_is_refused(part: str) -> None:
         path: data for path, data in GOOD.items() if not (path.startswith(NV) and part in path)
     }
     assert any("nothing like" in line for line in found(without))
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "lib/libheif.so",
+        "lib/libde265.so",
+        "source/libheif-",
+        "source/libde265-",
+        "licenses/libheif.txt",
+        "licenses/libde265.txt",
+    ],
+)
+def test_an_image_without_the_heic_reader_or_its_source_is_refused(part: str) -> None:
+    folder = "opt/heif" if part.startswith("lib/") else "opt/heif/share"
+    without = {path: data for path, data in GOOD.items() if not path.startswith(f"{folder}/{part}")}
+    assert len(without) == len(GOOD) - 1
+    (only,) = found(without)
+    assert "nothing like" in only
+
+
+@pytest.mark.parametrize(
+    ("info", "why"),
+    [
+        ({"HEIF": "x265 HEVC encoder", "AVIF": "", "decoders": {"libde265": ""}}, "encoder"),
+        ({"HEIF": "", "AVIF": "AOM encoder", "decoders": {"libde265": ""}}, "encoder"),
+        ({"HEIF": "", "AVIF": "", "decoders": {}}, "no HEVC decoder"),
+        ({"HEIF": "", "AVIF": "", "decoders": {"libde265": ""}}, ""),
+    ],
+)
+def test_the_heic_reader_of_an_image_decodes_and_cannot_encode(
+    tmp_path: Path, info: dict, why: str
+) -> None:
+    # Stand-ins for the two modules that only the image has.
+    (tmp_path / "pillow_heif.py").write_text(f"def libheif_info():\n    return {info!r}\n")
+    (tmp_path / "pyvips.py").write_text("")
+    done = subprocess.run(
+        [sys.executable, "-c", check_image.READS_PHOTOS], cwd=tmp_path,
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert (done.returncode != 0) == bool(why), done.stderr
+    assert why in done.stderr
+    assert check_image.READS_PHOTOS in check_image.LOADS
 
 
 def test_a_check_that_saw_too_little_fails() -> None:

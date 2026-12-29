@@ -1,5 +1,6 @@
 *
 !backend/requirements.txt
+!backend/photo-requirements.txt
 !backend/alembic.ini
 !backend/app
 !backend/migrations
@@ -11,6 +12,7 @@
 !grader/__init__.py
 !grader/frames.py
 !grader/source.py
+!photos
 !LICENSE
 !NOTICE
 !VERSION

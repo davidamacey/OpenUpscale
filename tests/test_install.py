@@ -19,7 +19,7 @@ done
 """
 
 
-def release(tmp_path: Path, repo: Path) -> Path:
+def release(tmp_path: Path, repo: Path, without: str | None = None) -> Path:
     """What GitHub serves: the VERSION file of main, and the archive of the tag with every tracked file in one folder."""
     listed = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
@@ -31,6 +31,8 @@ def release(tmp_path: Path, repo: Path) -> Path:
     archive = served / f"v{VERSION}.tar.gz"
     with tarfile.open(archive, "w:gz") as tar:
         for name in filter(None, listed.split("\0")):
+            if without and name.startswith(without):
+                continue
             # The test's manifest of weights, so that nothing large is fetched.
             source = repo / name if name == "models/manifest.tsv" else ROOT / name
             if source.is_file():
@@ -77,9 +79,24 @@ def test_it_installs_the_published_images_and_starts(machine: Machine, tmp_path:
         "scripts/checks.sh",
     ):
         assert (into / name).is_file(), name
+    assert (into / "photos/read.py").is_file()
     # Only what runs it: no source of the app, no tests, no checkout.
     for name in (".git", "backend", "frontend", "tests", "scripts/guards"):
         assert not (into / name).exists(), name
+
+
+def test_a_release_without_the_photo_package_still_installs(
+    machine: Machine, tmp_path: Path
+) -> None:
+    # The script comes from main, and the archive from the newest release, which may be older.
+    older = tmp_path / "older"
+    older.mkdir()
+    served = release(older, machine.repo, without="photos/").as_uri()
+    into = tmp_path / "app"
+    result = install(machine, into, "--yes", "--no-start",
+                     OPENUPSCALE_RAW_URL=served, OPENUPSCALE_ARCHIVE_URL=served)  # fmt: skip
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (into / "openupscale.sh").is_file()
 
 
 def test_running_it_again_updates_the_files_and_keeps_the_settings(

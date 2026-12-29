@@ -272,7 +272,7 @@ repos:
         entry: scripts/build_images.sh --check runner api worker frontend
         language: system
         pass_filenames: false
-        files: ^(backend|frontend|runner|grader|scripts|models|third_party/uvq)/|^(openupscale\.sh|VERSION)$
+        files: ^(backend|frontend|runner|grader|photos|scripts|models|third_party/uvq)/|^(openupscale\.sh|VERSION)$
         stages: [pre-merge-commit]
 
   # hadolint uses the binary on PATH (2.17.0, the version CI installs).

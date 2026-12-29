@@ -23,6 +23,8 @@ image_sources() {
     read -r context file <<< "$(image_recipe "$1")"
     if [[ $context != . ]]; then
         echo "$context"
+        # The runner's images take the photo package from outside their folder.
+        [[ $context != runner ]] || echo photos
         return
     fi
     printf '%s\n' "$file" "$file.dockerignore"

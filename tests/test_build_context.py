@@ -66,6 +66,68 @@ def test_the_build_script_knows_every_image_and_builds_it_as_compose_does() -> N
     assert built == ours
 
 
+def archives(dockerfile: str) -> dict[str, tuple[str, str]]:
+    """The downloads of a Dockerfile: the name each is saved as, with its checksum and address."""
+    text = (ROOT / dockerfile).read_text().replace("\\\n", " ")
+    found = re.findall(
+        r"^ADD --checksum=sha256:([0-9a-f]{64})\s+(\S+)\s+/(\S+)$", text, re.MULTILINE
+    )
+    assert len(found) == len(re.findall(r"^ADD ", text, re.MULTILINE)), (
+        f"{dockerfile}: every ADD is checked"
+    )
+    return {name: (checksum, address) for checksum, address, name in found}
+
+
+def stage(dockerfile: str, name: str) -> str:
+    text = (ROOT / dockerfile).read_text()
+    (found,) = [
+        part
+        for part in re.split(r"(?m)^(?=FROM )", text)
+        if part.split("\n")[0].endswith(f" AS {name}")
+    ]
+    return "\n".join(line for line in found.splitlines() if line and not line.startswith("#"))
+
+
+RUNNERS = ["runner/Dockerfile", "runner/public.Dockerfile"]
+
+
+def test_the_runners_build_the_heic_reader_alike() -> None:
+    for name in ("photo-sources", "photo"):
+        assert stage(RUNNERS[0], name) == stage(RUNNERS[1], name)
+    assert {"libde265-1.1.3.tar.gz", "libheif-1.23.7.tar.gz"} <= set(archives(RUNNERS[0]))
+
+
+@pytest.mark.parametrize("name", [*RUNNERS, "backend/Dockerfile"])
+def test_python_reads_heic_with_the_same_releases_everywhere(name: str) -> None:
+    ours = {
+        file: what
+        for file, what in archives(name).items()
+        if file.startswith(("pillow_heif-", "pyvips-"))
+    }
+    assert set(ours) == {"pillow_heif-1.9.0.tar.gz", "pyvips-3.2.0.tar.gz"}
+    assert ours.items() <= archives(RUNNERS[0]).items()
+    # The wheel of pillow-heif holds x265, which is GPL.
+    for requirements in ("runner/requirements.txt", "runner/public-requirements.txt",
+                         "backend/requirements.txt", "backend/photo-requirements.txt"):  # fmt: skip
+        assert not re.search(r"(?mi)^pillow.heif", (ROOT / requirements).read_text()), requirements
+
+
+@pytest.mark.parametrize("name", [name for name in CONTEXTS if name != "frontend/Dockerfile"])
+def test_every_image_that_runs_python_on_files_has_the_photo_package(name: str) -> None:
+    lines = [line for line in (ROOT / name).read_text().splitlines() if line.startswith("COPY ")]
+    wanted = (
+        "COPY --from=photos *.py /app/photos/"
+        if CONTEXTS[name] == "runner"
+        else "COPY photos /app/photos"
+    )
+    assert wanted in lines
+    if CONTEXTS[name] == "runner":
+        builder = (
+            "scripts/build_runner.sh" if name == "runner/Dockerfile" else "scripts/build_images.sh"
+        )
+        assert '--build-context "photos=$ROOT/photos"' in (ROOT / builder).read_text()
+
+
 def triggers(workflow: str) -> dict:
     # YAML 1.1 reads the key "on" as true.
     return yaml.safe_load((ROOT / ".github/workflows" / workflow).read_text())[True]
@@ -74,7 +136,9 @@ def triggers(workflow: str) -> dict:
 def test_a_change_to_a_folder_that_an_image_copies_builds_it_in_ci() -> None:
     lines = (ROOT / "backend/Dockerfile").read_text().splitlines()
     sources = [s for line in lines if line.startswith("COPY ") for s in line.split()[1:-1]]
-    folders = {s.split("/")[0] for s in sources if "/" in s and not s.startswith(("--", "/"))}
+    folders = {s.split("/")[0] for s in sources if "/" in s and not s.startswith(("--", "/"))} | {
+        "photos"
+    }
     for event in ("push", "pull_request"):
         assert (
             folders - {p.removesuffix("/**") for p in triggers("images.yml")[event]["paths"]}

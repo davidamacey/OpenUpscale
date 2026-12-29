@@ -1,0 +1,8 @@
+# What the api image needs beside requirements.txt to read photos. The worker has these from the runner's image, where
+# pillow-heif and pyvips are built too (runner/build_photo_libs.sh); here backend/Dockerfile builds them. Never list
+# pillow-heif: its wheel has x265 inside.
+cffi==2.1.1
+numpy==2.5.3
+pillow==13.0.0
+pycparser==3.12
+pyvips-binary==8.18.8

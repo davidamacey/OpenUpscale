@@ -41,6 +41,7 @@ build() { # build <image> <tag>
     read -r context file <<< "$(image_recipe "$1")"
     label=$(image_inputs "$1")
     case $1 in
+        public-runner) args=(--build-context "photos=$ROOT/photos") ;;
         worker)
             label+=.$(inputs_label "$runner_tag")
             args=(--build-arg "RUNNER_IMAGE=$runner_tag")
@@ -61,9 +62,9 @@ starts() { # starts <image> <tag>
     local run=(docker run --rm --network none --read-only --tmpfs /tmp)
     case $1 in
         runner) "${run[@]}" "$2" --help > /dev/null ;;
-        api) "${run[@]}" "$2" python -c "import app.main, app.worker.tasks" ;;
+        api) "${run[@]}" "$2" python -c "import app.main, app.worker.tasks, numpy, pillow_heif, pyvips" ;;
         public-runner) "${run[@]}" "$2" --help > /dev/null ;;
-        worker | public-worker) "${run[@]}" "$2" python -c "import app.worker.tasks" ;;
+        worker | public-worker) "${run[@]}" "$2" python -c "import app.worker.tasks, pillow_heif, pyvips" ;;
         frontend) "${run[@]}" --add-host openupscale-api:127.0.0.1 "$2" nginx -t ;;
     esac
 }

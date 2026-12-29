@@ -7,11 +7,14 @@ third_party/uvq holds code from Google's UVQ (https://github.com/google/uvq), Ap
 The openupscale-worker image holds NVIDIA's TensorRT, NPP, nvidia-vfx and libraries of the CUDA Toolkit, cuDNN, cuSPARSELt
 and NVSHMEM, which stay under NVIDIA's terms (TensorRT, NPP and nvidia-vfx are used only after their user accepts them);
 Intel's Math Kernel Library as part of PyTorch, under the Intel Simplified Software License; FFmpeg under the LGPL 2.1,
-with its source in /opt/ffmpeg/share/source; and packages of Ubuntu, the ffmpeg program (GPL) among them, whose sources
-are at https://launchpad.net/ubuntu. docs/licences.md says more.
+with its source in /opt/ffmpeg/share/source; libheif and libde265 under the LGPL 3.0, with their source in
+/opt/heif/share/source; libvips with the libraries inside it, in the pyvips-binary package, under the LGPL 3.0 or later; and
+packages of Ubuntu, the ffmpeg program (GPL) and ExifTool among them, whose sources are at https://launchpad.net/ubuntu.
+docs/licences.md says more.
 
-The published openupscale-api and openupscale-frontend images hold packages of Alpine Linux, FFmpeg (GPL) and nginx
-among them, under their own licences. Their sources: https://gitlab.alpinelinux.org/alpine/aports
+The published openupscale-api and openupscale-frontend images hold packages of Alpine Linux, FFmpeg (GPL), nginx, libheif
+and ExifTool among them, under their own licences. Their sources: https://gitlab.alpinelinux.org/alpine/aports
+The api image also holds libvips, in the pyvips-binary package, under the LGPL 3.0 or later.
 
 The upscaling and grading models are downloaded on request and are not part of this repository;
 each keeps its own licence, listed in models/manifest.tsv. FFmpeg, PyAV, CV-CUDA, TensorRT and NVIDIA's
