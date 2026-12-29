@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Images, model store and the checks behind setup and doctor.
 # shellcheck source=scripts/checks.sh
 source "$ROOT/scripts/checks.sh"
-engines='lanczos|span|x2plus|anime|general|x4plus|realesr-animevideov3|realesrgan-plus|vsr|vsr-ultra'
+engines='lanczos|span|x2plus|anime|general|x4plus|webphoto|anime6b|realesr-animevideov3|realesrgan-plus|vsr|vsr-ultra'
 # "local" runs the runner in this process's environment: the web app's worker is already inside that image.
 runner_mode=${OPENUPSCALE_RUNNER:-docker}
 

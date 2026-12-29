@@ -22,6 +22,7 @@ Options
   --gpu N            GPU number (default 0, or OPENUPSCALE_GPU)
   --model NAME       lanczos (plain resize, no model: the control)
                      anime (default), general, span, x2plus, x4plus (very slow),
+                     anime6b and webphoto (made for photos, untested on video, slow),
                      vsr, vsr-ultra (docs/testing.md),
                      own-... (one that you added with add-model)
   --models A,B       engines for compare (default: all three)

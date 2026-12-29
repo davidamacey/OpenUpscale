@@ -82,7 +82,7 @@ def _start(session: Session, dispatcher: Dispatcher) -> None:
 
 
 def _card(session: Session, settings: Settings, engine_id: str) -> schemas.Engine:
-    return next(e for e in engines.listing(session, settings) if e.id == engine_id)
+    return next(e for e in engines.listing(session, settings, None) if e.id == engine_id)
 
 
 def download(
@@ -104,7 +104,7 @@ def download(
 def download_suggested(
     session: Session, settings: Settings, dispatcher: Dispatcher
 ) -> list[schemas.Engine]:
-    """The models that the presets start with, and what the AI grade needs."""
+    """The models that the presets start with, those for photos, and what the AI grade needs."""
     used = (engines.catalogue()[row.engine] for row in presets.built_in().values())
     suggested = {name for engine in used for name in engine.weights}
     rows = repo.listing(session)

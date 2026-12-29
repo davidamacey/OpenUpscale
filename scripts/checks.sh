@@ -212,9 +212,9 @@ check_nvenc() {
 }
 
 # weight_groups <settings file> <web: 0 or 1>: sets weight_groups to the models this installation is to have. The web app's
-# AI grade has its own, unless it is switched off.
+# AI grade has its own, unless it is switched off. Never photo-trial: those are for the owner's comparison only.
 weight_groups() {
-    weight_groups=(core)
+    weight_groups=(core photo)
     (($2)) && [[ $(env_value AI_GRADE "$1") != off ]] || return 0
     weight_groups+=(grading)
     [[ $(env_value AI_GRADE_FACES "$1") != on ]] || weight_groups+=(grading-faces)

@@ -31,13 +31,15 @@ function models(repo: string): string {
       const facts = [
         ['Good for', plain(model.good_for)],
         ['Weak at', plain(model.weak_at)],
+        ['Media', {video: 'videos', photo: 'photos', 'video,photo': 'videos and photos'}[model.media]],
         ['Offered for', model.kinds.split(',').join(', ')],
         ['Work', {light: 'light', medium: 'medium', heavy: 'heavy', extreme: 'very slow'}[model.cost]],
-        ['Enlarges', Number(model.scale) > 1 ? `${model.scale}x, then resized to the asked height` : ''],
+        ['Enlarges', Number(model.scale) > 1 ? `${model.scale}x, then resized to the asked size` : ''],
         ['Source', Number(model.min_lines) ? `from ${model.min_lines} lines` : ''],
         ['Graphics memory', Number(model.needs_gb) ? `${model.needs_gb} GB free` : ''],
         ['Download', bytes ? size(bytes) : 'none'],
         ['Licence', plain(model.licence) + (model.licence_page ? ` [Terms](${model.licence_page})` : '')],
+        ['Credit', plain(model.credit)],
         ['More', `[Project page](${model.page})`],
       ];
       const rows = facts.filter(([, value]) => value).map(([name, value]) => `- **${name}:** ${value}`);

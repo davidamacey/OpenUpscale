@@ -6,7 +6,7 @@ These are the models that the command line and the web app offer. The name in br
 
 ## Downloads
 
-Setup downloads the `core` group. Every file is checked against its checksum before it is used.
+Setup downloads the groups `core` and `photo`. `photo-trial` is for comparing models only. Every file is checked against its checksum before it is used.
 
 ```bash
 ```
