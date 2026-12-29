@@ -36,7 +36,7 @@ def render_output(context: Context, output_id: UUID) -> None:
     folder = context.settings.work_dir / "rounds" / str(round_.public_id) / str(clip.public_id)
 
     def close(error: str | None) -> None:
-        stored(context, lambda s: _close(context, s, round_, output, error))
+        stored(context, lambda s: end_output(context, s, round_, output, error))
 
     with closed_on_error(lambda: close(UNEXPECTED)):
         try:
@@ -117,9 +117,10 @@ def _make(
     return None
 
 
-def _close(
+def end_output(
     context: Context, session: Session, round_: Round, output: Output, error: str | None
 ) -> None:
+    """The last one ends the round."""
     repo.lock(session, round_.id)
     closed = repo.close_output(session, output.id, context.worker, "failed" if error else "done")
     if closed and error:
@@ -132,9 +133,10 @@ def _finish(context: Context, session: Session, round_id: UUID) -> None:
     states = {output.status for clip in round_.clips for output in clip.outputs}
     if round_.status == "rendering" and not states & {"queued", "running"}:
         round_.status = "ready" if states == {"done"} else "failed"
-        # Only marked here: the grade is a task of its own, after the videos are published.
+        # Only marked here: the grade is a task of its own, after the videos are published. Photos get none.
         if (
             round_.status == "ready"
+            and round_.media == "video"
             and weights.grading(session, context.settings).status == "ready"
         ):
             round_.grade_status = "queued"

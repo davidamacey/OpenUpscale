@@ -167,11 +167,12 @@ Out of memory: half the tile, down to 128, then fail. The child may use 3 GB (`t
 
 ## 6. Efficiency and a fair queue
 
-**The photo lane.** Today each card has one worker that does one thing at a time. A second thread, `backend/app/worker/photos.py`, starts in `on_ready` of `backend/app/worker/tasks.py` like `heartbeat` and `recover`. It claims photo work from the database (previews, then rounds, then jobs; `FOR UPDATE SKIP LOCKED`; asked every 2 s and when a message wakes it) and feeds the runner child through its standard input. The model leaves the card after 60 s without work.
+**The photo lane.** Today each card has one worker that does one thing at a time. A second thread, `backend/app/worker/photos.py`, starts in `on_ready` of `backend/app/worker/tasks.py` like `heartbeat` and `recover`. It claims photo work from the database (previews, then rounds, then jobs; `FOR UPDATE SKIP LOCKED`; asked every 2 s, without a message) and feeds the runner child through its standard input. The model leaves the card after 60 s without work.
 
 So photos run **beside** a video, not between videos: CUDA shares the card. Rejected: photos between videos (a film can take hours), and pausing the video (its state is a pipeline of decoder, card and encoder).
 
-- Memory: the lane starts its child only when 3 GB more than the card's reserve (`min_free_gpu_mb`) is free. Beside `x4plus` video on a 12 GB card there is no room (12.5 GB measured), so photos wait, and the queue says for what. Another card takes them, as it does for videos.
+- Memory: the lane starts its child only when the card's reserve (`min_free_gpu_mb`), and at least 3 GB, is free, also beside a video. As built: "3 GB more than the reserve" would have kept photos off an idle 8 GB card with the default reserve of 5 GB. Beside `x4plus` video on a 12 GB card there is no room (12.5 GB measured), so photos wait, and the queue says for what. Another card takes them, as it does for videos.
+- A photo that the program had not opened when it ended waits again and counts as interrupted; the lane then rests for a minute.
 - Up to 4 photos are claimed ahead so that decoding overlaps. All share the lease of `backend/app/worker/lease.py`; `recover.py` queues them again when the worker is gone. Three interruptions fail a photo, as for videos.
 - Pause, minimum free disk, and cards that are switched off hold photos too.
 - A photo that is cancelled while it runs is finished and thrown away: it takes seconds.

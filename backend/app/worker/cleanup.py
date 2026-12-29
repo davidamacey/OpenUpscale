@@ -17,6 +17,7 @@ from pathlib import Path
 from uuid import UUID
 
 from app.repositories import jobs, previews, rounds
+from app.services import photo_pictures
 from app.services.wire import aware
 from app.worker.context import Context
 from app.worker.lease import EXPIRES_AFTER
@@ -27,6 +28,8 @@ UNKNOWN_KEPT_FOR = timedelta(days=7)
 BATCH = 500
 PREVIEWS_KEPT_FOR = timedelta(days=7)
 PREVIEWS_MAX_BYTES = 20_000_000_000
+# Pictures of finished photos, which are made again when somebody looks.
+PICTURES_KEPT_FOR = timedelta(days=7)
 
 
 def _folders(parent: Path) -> dict[UUID, Path]:
@@ -93,6 +96,14 @@ def clean(context: Context, now: datetime) -> None:
     _clean_previews(context, now)
     _clean_rounds(context, now)
     _clean_jobs(context, now)
+    _clean_pictures(context.settings.work_dir / photo_pictures.FOLDER, now)
+
+
+def _clean_pictures(folder: Path, now: datetime) -> None:
+    oldest = (now - PICTURES_KEPT_FOR).timestamp()
+    for path in folder.rglob("*"):
+        if path.is_file() and path.stat().st_mtime < oldest:
+            path.unlink(missing_ok=True)
 
 
 def _clean_jobs(context: Context, now: datetime) -> None:
