@@ -17,9 +17,9 @@ const photos = {
   rows: [
     {
       name: 'photo',
-      text: 'A photo or a folder of them, 2x or 4x: JPEG, PNG, TIFF, WebP, AVIF and HEIC. Colours and date are kept.',
+      text: 'A photo or a folder of them, 2x or 4x. Takes JPEG, PNG, TIFF, WebP, AVIF and HEIC; writes JPEG, PNG or TIFF. Colours and date taken are kept.',
       example: photoCommand,
-      to: '/command-line/options',
+      to: '/photos',
     },
     {
       name: 'web app',
