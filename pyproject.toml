@@ -9,6 +9,8 @@ known-third-party = ["weights"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The tests import photos/ from the repository root.
+pythonpath = ["."]
 # tests/gpu needs the runner image and a card: scripts/gpu_tests.sh
 norecursedirs = ["gpu", ".*", "node_modules"]
 markers = [

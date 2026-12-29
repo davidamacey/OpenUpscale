@@ -10,7 +10,7 @@ from app.models import utcnow
 from app.repositories import jobs as repo
 from app.repositories import state
 from app.worker import heartbeat, process, upscale
-from conftest import job_body
+from conftest import ROOT, job_body
 from test_worker_jobs import published, submit
 
 DEFAULTS = {
@@ -215,7 +215,6 @@ def test_a_failed_job_says_why_in_one_line(client, fake, monkeypatch):
 def test_jobs_from_before_had_todays_defaults(tmp_path):
     from alembic import command
     from alembic.config import Config
-    from conftest import ROOT
     from sqlalchemy import create_engine, text
 
     url = f"sqlite:///{tmp_path}/m.db"

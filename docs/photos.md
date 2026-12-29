@@ -33,12 +33,20 @@ Run the command again and finished photos are skipped, with a note when one was 
 
 ## In the web app
 
-The **Photos** section has two tabs, **Upscale** and **Results**.
+The **Photos** section has two tabs, **Upscale** and **Results**. This is the whole way, with the waiting cut out:
+
+![A photo is uploaded, set to 4x, previewed beside a plain resize, queued, and compared with its original](../docs-site/static/img/app/upscale-a-photo.gif)
+
+Photograph: Russell Lee, 1940, FSA/OWI Collection, [Library of Congress](https://www.loc.gov/item/2017877751/) (no known restrictions).
 
 ### Choose the photos
 
 - **Upload**: drop photos or a folder on the page, or choose them. A large upload goes in parts and goes on after a lost connection. [Uploading and downloading](usage.md#uploading-and-downloading) has the limits and how long uploads are kept.
 - **Folder**: choose one photo, several, or a whole folder from the pictures folder (`MEDIA_PICTURES` in `.env`). Your files are only read.
+
+![The Photos page: an uploaded folder of eight photos is chosen, with the size, kind and file type beside it](../docs-site/static/img/app/photos.webp)
+
+The photographs are from the Library of Congress and Wikimedia Commons; [Licences](licences.md#pictures-on-the-documentation-site) names their makers.
 
 ### Choose how
 
@@ -57,6 +65,10 @@ A model that is not downloaded yet has a button for it. Settings that you use of
 
 Choose one photo in the folder and drag a frame over the part that matters: a face, lettering, fine texture. The preview shows up to three settings and a plain resize of that part, at true size. A preview shows at most 2048 pixels a side, so the part is at most 1024 pixels wide and high at 2x, and 512 at 4x. From a preview card you can upscale the photo or use its settings for all you chose.
 
+![A preview with a line to drag: a plain resize on the left, x4plus at 4x on the right, where the lettering on the awning is sharper](../docs-site/static/img/app/preview.webp)
+
+Photograph: Russell Lee, 1937, FSA/OWI Collection, [Library of Congress](https://www.loc.gov/item/2017735819/) (no known restrictions).
+
 ### Queue them
 
 The plan says about how long the batch takes and how much room it needs, and what is left out and why. Then **Upscale N photos**. The **Queue** page shows photos beside videos and can show one kind only. A finished job has **Before and after** and **Download**.
@@ -64,6 +76,10 @@ The plan says about how long the batch takes and how much room it needs, and wha
 ### Results and downloads
 
 Finished photos appear under **Results**, failed ones first with the reason. Open one to compare the whole photo with a wipe, or a part at true size, to download it, or to run it again with other settings. **Download all** gives a batch as one zip.
+
+![A finished photo: the original on the left of the line, the result on the right, and a small picture to choose the part](../docs-site/static/img/app/result.webp)
+
+Photograph: Russell Lee, 1940, FSA/OWI Collection, [Library of Congress](https://www.loc.gov/item/2017877751/) (no known restrictions).
 
 ### Judge models on your own photos
 

@@ -101,4 +101,17 @@ These models are under a Creative Commons licence that asks you to name the auth
 
 A photo cleaned with `--clean jpeg` used two models: name both. The other photo models are under Apache 2.0, BSD 3-Clause or MIT, which ask nothing of the pictures.
 
-The sample pictures on the documentation site are parts of a photograph by Louise Rosskam, FSA/OWI Collection, [Library of Congress](https://www.loc.gov/item/2017764717/) (no known restrictions).
+## Pictures on the documentation site
+
+The sample pictures are parts of a photograph by Louise Rosskam, FSA/OWI Collection, [Library of Congress](https://www.loc.gov/item/2017764717/) (no known restrictions). The pictures of the web app show copies, cropped and reduced, of:
+
+| What | Maker and source | Terms |
+| --- | --- | --- |
+| Big Buck Bunny, an excerpt, reduced and encoded again | (c) copyright 2008, Blender Foundation, [www.bigbuckbunny.org](https://www.bigbuckbunny.org) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| A Trip Down Market Street, an excerpt | Miles Brothers, 1906, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_Trip_Down_Market_Street_(1906).webm) | public domain |
+| Shop in Pie Town, New Mexico | Russell Lee, 1940, [Library of Congress](https://www.loc.gov/item/2017877751/) | no known restrictions |
+| Model T Ford, Cook, Minnesota | Russell Lee, 1937, [Library of Congress](https://www.loc.gov/item/2017735819/) | no known restrictions |
+| Farmland in the Catskill Mountains | John Collier Jr., [Library of Congress](https://www.loc.gov/item/2017878578/) | no known restrictions |
+| Dog near Fort Kent, Maine | John Collier Jr., 1942, [Library of Congress](https://www.loc.gov/item/2017823546/) | no known restrictions |
+| Log farmhouse, Roanoke County, Virginia | Frances Benjamin Johnston, 1900, Library of Congress, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Log_farmhouse,_Roanoke_County,_Virginia_LCCN96505728.jpg) | public domain |
+| Lighthouse, Dunkirk | Photochrom Print Collection, Library of Congress, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_lighthouse,_Dunkirk,_France-LCCN2001698121.jpg) | public domain |

@@ -2,6 +2,10 @@
 
 Which model is best depends on the material and on your eyes. Videos and photos are judged in rounds of their own, and their results are kept apart; [Photos](../photos.md#judge-models-on-your-own-photos) says what differs for photos. A blind round shows you the same excerpts from several models as A, B, C and so on, in random order. You rank them, and only then see which is which.
 
+![A blind round of photos: the original beside the versions A, B and C, without the names of the models](/img/app/judge.webp)
+
+Photograph: Frances Benjamin Johnston, 1900, Library of Congress, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Log_farmhouse,_Roanoke_County,_Virginia_LCCN96505728.jpg) (public domain).
+
 ## Make a round and rank it
 
 <!-- include: docs/testing.md#test-a-short-segment-in-the-web-app -->

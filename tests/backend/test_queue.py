@@ -6,7 +6,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from app.models import Job, utcnow
+from app.models import Batch, Job, utcnow
 from app.repositories import jobs as repo
 from app.repositories import state
 from app.services import media
@@ -170,6 +170,17 @@ def test_a_batch_is_counted_and_cancelled_as_one(client, context):
     rest = client.get("/api/batches", params={"cursor": first["next_cursor"]}).json()
     assert [b["id"] for b in first["items"] + rest["items"]] == [other["id"], batch["id"]]
     assert client.post(f"/api/batches/{uuid4()}/cancel").status_code == 404
+
+
+def test_a_batch_with_no_jobs_is_not_listed_and_breaks_nothing(client, context):
+    batch = client.post("/api/jobs", json=job_body("Show")).json()["batch"]
+    empty = uuid4()
+    with context.sessions.begin() as session:
+        session.add(Batch(public_id=empty, label="left behind"))
+    listed = client.get("/api/batches")
+    assert listed.status_code == 200
+    assert [b["id"] for b in listed.json()["items"]] == [batch["id"]]
+    assert client.post(f"/api/batches/{empty}/cancel").status_code == 404
 
 
 def test_a_failed_job_is_tried_again_with_its_settings(client, fake, queue):
