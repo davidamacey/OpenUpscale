@@ -98,3 +98,16 @@ def test_a_side_that_webp_cannot_hold_is_an_error(tmp_path: Path) -> None:
 def test_a_file_that_is_not_taken_is_refused(tmp_path: Path) -> None:
     with pytest.raises(Refused):
         picture(make.half_jpeg(tmp_path / "a.jpg"))
+
+
+def test_16_bits_with_transparency_keep_both(tmp_path: Path) -> None:
+    import pyvips
+
+    pixels = np.full((8, 8, 4), 40_000, np.uint16)
+    pixels[:, 4:, 3] = 0
+    path = tmp_path / "a.png"
+    image = pyvips.Image.new_from_memory(np.ascontiguousarray(pixels).data, 8, 8, 4, "ushort")
+    image.copy(interpretation="rgb16").write_to_file(str(path))
+    out = np.asarray(shown(picture(path)))
+    assert out[0, 0].tolist() == [156, 156, 156, 156]
+    assert out[0, 7, 3] == 0
