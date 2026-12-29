@@ -116,11 +116,13 @@ def test_16_bits_are_written_exactly(tmp_path: Path, suffix: str, channels: int)
     assert np.array_equal(back.pixels, source.pixels)
 
 
-def test_16_bits_are_rounded_into_a_jpeg(tmp_path: Path) -> None:
-    pixels = np.full((16, 16, 3), 200 * 257 + 200, np.uint16)  # 200.78 of 255
+# Of 255: 200.39 and 200.78. Cutting off the low byte, or dividing without rounding, misses one.
+@pytest.mark.parametrize(("value", "expected"), [(200 * 257 + 100, 200), (200 * 257 + 200, 201)])
+def test_16_bits_are_rounded_into_a_jpeg(tmp_path: Path, value: int, expected: int) -> None:
+    pixels = np.full((16, 16, 3), value, np.uint16)
     back = read(written(tmp_path, photo(pixels), ".jpg")).pixels
     assert back.dtype == np.uint8
-    assert np.abs(back.astype(int) - 201).max() == 0
+    assert np.unique(back).tolist() == [expected]
 
 
 @pytest.mark.parametrize("suffix", [".png", ".tif"])
