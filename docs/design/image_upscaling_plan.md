@@ -2,7 +2,7 @@
 
 Status, 2026-12-28: plan, nothing built. The owner has approved building it. Models: [image-models-2026-12.md](../research/image-models-2026-12.md).
 
-"Measured" below was run for this plan on the CPU of a busy 48-thread server, with libvips 8.18.8 and generated pictures. "Target" and "estimate" are not measurements. Nothing here has run on a graphics card yet.
+"Measured" below was run for this plan on the CPU of a busy 48-thread server, with libvips 8.18.8 and generated pictures. "Target" and "estimate" are not measurements. Only the figures under "Tiles" were measured on a graphics card.
 
 ## 1. Goal
 
@@ -134,7 +134,17 @@ libvips is told once, at import, to block every loader (`operation_block_set("Vi
 4. Blend the overlap with a linear ramp into the result, which is in normal memory.
 5. Correct the colour drift: accumulate the 1x shrink of each tile, blur the difference (sigma 16 source pixels), add it while writing.
 
-Tile: 512 source pixels, margin 32, both per model in the catalogue once measured. Out of memory: half the tile, down to 128, then fail. The child may use 3 GB (`torch.cuda.set_per_process_memory_fraction`), so an 8 GB card runs a video beside it. Models that Spandrel marks `DISCOURAGED` (SCUNet, SwinIR) get a larger margin and must pass the seam test; `INTERNAL` ones are not offered.
+Tile: 512 source pixels, margin 32, both per model in the catalogue once measured. Measured on 2026-12-28 with a generated 12 MP picture at 2x, held to 3 GB, on a busy host; the first number is an RTX A6000, the second an RTX 3080 Ti:
+
+| Model | Tile | Seconds | Memory of the whole process |
+| --- | --- | --- | --- |
+| `x4plus` | 448, in full precision | 55, 52 | 3.0 GB |
+| `webphoto` | 512, in half but for its first layers | 23, 25 | 1.3 GB |
+| `bhi-dat2` | 256, in half | 134, 128 | 1.8 GB |
+
+No seams, and the mean colour of every 64-pixel square within 1.7 (CIE76). Tiles begin at multiples of 64, or SCUNet left traces. `x4plus` smooths some areas and not others; it does the same without tiles.
+
+Out of memory: half the tile, down to 128, then fail. The child may use 3 GB (`torch.cuda.set_per_process_memory_fraction`), so an 8 GB card runs a video beside it. Models that Spandrel marks `DISCOURAGED` (SCUNet, SwinIR) get a larger margin and must pass the seam test; `INTERNAL` ones are not offered.
 
 ### Command line
 
@@ -322,17 +332,22 @@ Which models, their licences, sources and the bake-off: [image-models-2026-12.md
 
 | Name | Model | Group in `models/manifest.tsv` |
 | --- | --- | --- |
-| `webphoto` | 4xNomosWebPhoto_RealPLKSR (CC-BY-4.0) | `photo-trial`, then `photo` if chosen |
-| `bhi-dat2` | 4xBHI_dat2_real (CC-BY-4.0) | the same |
-| `anime6b` | RealESRGAN_x4plus_anime_6B (BSD-3-Clause) | the same |
-| `text2hd` | 2x_Text2HD_v.1-RealPLKSR (CC-BY-SA-4.0) | the same |
-| `dejpg` | 1xDeJPG_realplksr_otf (CC-BY-4.0), 1x | the same |
-| `scunet` | SCUNet PSNR (Apache-2.0, MIT), 1x | the same |
-| `x4plus`, `general`, `anime`, `lanczos` | installed | `core` |
+| `webphoto` | 4xNomosWebPhoto_RealPLKSR (CC-BY-4.0) | `photo` |
+| `bhi-dat2` | 4xBHI_dat2_real (CC-BY-4.0) | `photo` |
+| `anime6b` | RealESRGAN_x4plus_anime_6B (BSD-3-Clause) | `photo` |
+| `text2hd` | 2x_Text2HD_v.1-RealPLKSR (CC-BY-SA-4.0) | `photo` |
+| `dejpg` | 1xDeJPG_realplksr_otf (CC-BY-4.0), 1x | `photo` |
+| `scunet` | SCUNet PSNR (Apache-2.0, MIT), 1x | `photo` |
+| `x4plus`, `x2plus`, `general`, `anime`, `span`, `lanczos` | installed | `core` |
+| `bhi-dat2-clean`, `public2x`, `hfa2k`, `fbcnn` | 4xBHI_dat2_multiblur, 2xPublic, 4xHFA2k, FBCNN | `photo-trial` |
 
-FBCNN, 2xPublic, HFA2k and the clean-photo models join as further rows for the trial. HEART and NERVE do not load in Spandrel: leave them until it supports them, rather than add an ONNX path for a trial.
+**Each model is offered where it fits** (owner, 2026-12-28): `media` is decided per model. For both: the six above that are installed, and `webphoto` and `anime6b`, which also run on videos and say that they are untested there. `vsr` and `vsr-ultra` are for videos only for now; cleaning models, `text2hd`, DAT2 and the trial models for photos only.
 
-- `models/engines.tsv` gets the columns `media` (`video`, `photo` or both), `step` (`upscale` or `clean`), `tile` and `credit`. The Models page and `docs/licences.md` show the credit line that CC-BY asks for, with author, link and licence; a test fails when a CC-BY row has none.
+**A new installation gets the group `photo`** (about 320 MB) with setup and with the app's suggested download, so the choice is there from the start. The default stays `x4plus` until the owner's blind ranking.
+
+HEART and NERVE do not load in Spandrel: leave them until it supports them, rather than add an ONNX path for a trial.
+
+- `models/engines.tsv` gets the columns `media` (`video`, `photo` or both), `step` (`upscale` or `clean`), `tile`, `margin` and `credit`. The Models page and `docs/licences.md` show the credit line that CC-BY asks for, with author, link and licence; a test fails when a CC-BY row has none.
 - Weights go into the model store that the app uses (`MODEL_STORE_DIR`), through `scripts/fetch_models.sh` and the Models page, with a pinned address (a commit, not `main`), size and checksum. `weight_groups` in `scripts/checks.sh` adds `photo`, never `photo-trial`. No weights are in an image.
 - A model of the user's own (`runner/add_model.py`) gets the choice video, photo or both.
 - NVIDIA VSR is not offered for photos. It may join the private trial; its figures are never published.
