@@ -10,6 +10,7 @@ const sidebars: SidebarsConfig = {
       'getting-started/install',
       'getting-started/first-upscale',
     ]),
+    'photos',
     category('Command line', ['command-line/upscaling', 'command-line/options', 'command-line/compare']),
     category('Web app', [
       'web-app/overview',

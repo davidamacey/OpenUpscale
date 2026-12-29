@@ -85,3 +85,20 @@ Ubuntu's packages in the worker, the `ffmpeg` program with x264 and x265 and Exi
 
 Weights are downloaded on request from their authors and are in no image and not in this repository. Source, licence and checksum of each file are in
 [models/manifest.tsv](../models/manifest.tsv) and on the app's **Models** and **Settings** pages. Some need the author to be named when you pass on what you made.
+
+### Photo models and whom to name
+
+These models are under a Creative Commons licence that asks you to name the author when you pass on pictures or videos made with them. Copy the line of the model you used. A photo result names its model in its file name and metadata; a video result does not, so note it yourself.
+
+| Model | Line to copy | Licence |
+| --- | --- | --- |
+| `webphoto` (photos and video) | [4xNomosWebPhoto_RealPLKSR by Philip Hofmann, CC-BY-4.0](https://huggingface.co/Phips/4xNomosWebPhoto_RealPLKSR) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `bhi-dat2` | [4xBHI_dat2_real by Philip Hofmann, CC-BY-4.0](https://huggingface.co/Phips/4xBHI_dat2_real) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dejpg` (cleaning, `--clean jpeg`) | [1xDeJPG_realplksr_otf by Philip Hofmann, CC-BY-4.0](https://huggingface.co/Phips/1xDeJPG_realplksr_otf) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `text2hd` | [2x_Text2HD_v.1-RealPLKSR by starinspace, CC-BY-SA-4.0](https://github.com/starinspace/StarinspaceUpscale) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): a changed model needs the same licence |
+| `bhi-dat2-clean` (on trial) | [4xBHI_dat2_multiblur by Philip Hofmann, CC-BY-4.0](https://huggingface.co/Phips/4xBHI_dat2_multiblur) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `hfa2k` (on trial) | [4xHFA2k by Philip Hofmann, CC-BY-4.0](https://github.com/Phhofm/models/releases/tag/4xHFA2k) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+A photo cleaned with `--clean jpeg` used two models: name both. The other photo models are under Apache 2.0, BSD 3-Clause or MIT, which ask nothing of the pictures.
+
+The sample pictures on the documentation site are parts of a photograph by Louise Rosskam, FSA/OWI Collection, [Library of Congress](https://www.loc.gov/item/2017764717/) (no known restrictions).

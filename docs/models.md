@@ -1,4 +1,4 @@
-# Models, containers and scripts (checked 2026-12-27)
+# Models, containers and scripts (checked 2026-12-29)
 
 ## Speed and size
 
@@ -53,6 +53,27 @@ XviD and DivX store a packet of a few bytes where nothing changes. Four of 24 sa
 - Whether the pictures are good. That takes eyes: [how to compare](testing.md). What instruments say: [quality.md](quality.md).
 - A file whose field order changes half way is still taken for progressive (one was found). Set `--motion` by hand for it.
 
+## Photo models
+
+What [photos](photos.md) are made with. Setup downloads these with the video models, of which `x4plus`, `x2plus`, `general`, `span` and `anime` serve photos too.
+
+| Model | Enlarges | Download | For | Watch out for |
+| --- | --- | --- | --- | --- |
+| `x4plus` (default) | 4x | 67 MB | camera and phone photos, old scans | can invent texture |
+| `webphoto` | 4x | 30 MB | photos from the web: noise, slight blur, compression | faint ghost rings on heavily compressed JPEGs; a blurred photo stays soft |
+| `bhi-dat2` | 4x | 140 MB | one photo that matters | about seven times the work of `webphoto` |
+| `anime6b` | 4x | 18 MB | drawings and stills of animation | paints over skin, wood and fabric |
+| `text2hd` | 2x | 30 MB | printed text | very small text, and anything that is not text |
+| `general` | 4x | 5 MB | noisy sources | makes film photographs look painted |
+| `dejpg` (`--clean jpeg`) | cleans | 29 MB | strong JPEG blocks and ringing | takes fine detail from undamaged photos |
+| `scunet` (`--clean noise`) | cleans | 72 MB | the noise of an old digital camera | takes film grain and fine texture with it |
+| `public2x` (on trial) | 2x | 30 MB | blur, compression, sharpening halos | over-sharpens foliage |
+| `bhi-dat2-clean` (on trial) | 4x | 140 MB | clean photos that are only small | over-sharpens foliage |
+| `hfa2k` (on trial) | 4x | 33 MB | modern animation | not for photos |
+| `fbcnn` (on trial, cleaning) | cleans | 288 MB | JPEG blocks, whose strength it estimates | takes fine detail from undamaged photos |
+
+Setup does not download the models on trial: the **Models** page or `scripts/fetch_models.sh photo-trial` does. No photo model has been compared in a blind test yet, so the default is a starting point, not a result. The remarks on `webphoto`, `general`, `public2x` and `bhi-dat2-clean` are from a few photos looked at on 29 December 2026. Photo speeds are not published: they have only been measured on a busy machine. Measure your own with `scripts/photo_bench.py`.
+
 ## On this machine
 
 | What | Where | Made for | Wired into `openupscale.sh` |
@@ -92,7 +113,9 @@ Integration order, routes, weight links and licences: [research/models-2026-12.m
 | `openupscale.sh info` | motion type of one file | no |
 | `openupscale.sh compare` | blind comparison of engines on one excerpt | yes, `lanczos` for resizing and encoding only |
 | `openupscale.sh preview` / `upscale` | one sample / files and folders | yes |
-| `scripts/gpu_smoke.sh` | each wired GPU engine on a generated clip | yes |
+| `openupscale.sh photo` | [photos](photos.md) | yes |
+| `scripts/gpu_smoke.sh` | each wired GPU engine on a generated clip, and two on a photo | yes |
+| `scripts/photo_bench.py` | speed of the photo models by size and format | yes |
 | `scripts/media_matrix.py` | every model, codec, option and kind of source on real clips, each file checked in full | yes |
 | `scripts/bench.py` | speed of the models side by side | yes |
 | `scripts/quality.py` | how near each model comes to a good picture that was made small and damaged | yes |
