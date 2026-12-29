@@ -42,6 +42,8 @@ ENGINES = (
     "anime",
     "general",
     "x4plus",
+    "webphoto",
+    "anime6b",
     "vsr",
     "vsr-ultra",
 )

@@ -255,6 +255,21 @@ def test_the_fastest_engine_passes_on_hard_edges(
     assert report["check"]["pictures"] == count
 
 
+@pytest.mark.parametrize("name", ["webphoto", "anime6b"])
+def test_a_model_made_for_photos_enlarges_a_video(tmp_path: Path, name: str) -> None:
+    source = drawn(tmp_path / "in.mkv", "testsrc2", (720, 576), 10)
+    made = {}
+    for engine in ("lanczos", name):
+        job = Job(source, tmp_path / f"{engine}.mkv", engine, 1440, 1152, lossless=True)
+        report = run(job)
+        assert report["frames"] == 10
+        made[engine] = np.stack(pictures(job.target))
+    assert made[name].shape == (10, 1152, 1440)
+    # The same picture as the plain resize, and not simply that one.
+    assert min(psnr(a, b) for a, b in zip(*made.values(), strict=True)) > 20
+    assert np.abs(made[name] - made["lanczos"]).mean() > 0.3
+
+
 def test_an_engine_makes_room_when_it_cannot_be_checked() -> None:
     """x4plus takes 13 GB while its engine is checked, and 7.6 without the engine: cards of 8 to 12 GB still work."""
 

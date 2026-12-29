@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Download the weights in models/manifest.tsv into the model store and verify their checksums.
-# Usage: scripts/fetch_models.sh [group or name ...]   (default: core; also: grading, grading-faces)
+# Usage: scripts/fetch_models.sh [group or name ...]   (default: core; also: photo, photo-trial, grading, grading-faces)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

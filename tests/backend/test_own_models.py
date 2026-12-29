@@ -115,3 +115,11 @@ def test_the_app_does_not_download_check_or_remove_it(client, settings, queue):
     assert codes == [400] * 3
     assert (folder / f"{OWN}.safetensors").is_file()
     assert queue.sent == []
+
+
+def test_a_model_of_the_owner_for_photos_is_not_offered_for_a_video(client, settings):
+    add(settings, "own-old")
+    add(settings, "own-both", media=["video", "photo"])
+    add(settings, "own-photo", media=["photo"])
+    add(settings, "own-wrong", media=["sound"])
+    assert set(shown(client)) == {"own-old", "own-both"}

@@ -18,6 +18,19 @@ SPANDREL_WEIGHTS = {
     "anime": "realesr-animevideov3.pth",
     "general": "realesr-general-x4v3.pth",
     "x4plus": "RealESRGAN_x4plus.pth",
+    "webphoto": "4xNomosWebPhoto_RealPLKSR.safetensors",
+    "anime6b": "RealESRGAN_x4plus_anime_6B.pth",
+}
+# Of the models that are for photos only (photo_models.py).
+PHOTO_WEIGHTS = {
+    "bhi-dat2": "4xBHI_dat2_real.safetensors",
+    "bhi-dat2-clean": "4xBHI_dat2_multiblur.safetensors",
+    "public2x": "2xPublic_realplksr_dysample_layernorm_real_nn.safetensors",
+    "hfa2k": "4xHFA2k.safetensors",
+    "text2hd": "2x_Text2HD_v.1-RealPLKSR.pth",
+    "dejpg": "1xDeJPG_realplksr_otf.safetensors",
+    "fbcnn": "fbcnn_color.pth",
+    "scunet": "scunet_color_real_psnr.pth",
 }
 # A model that the owner added (add_model.py), in own/ beside the others. The same in scripts/own_models.sh and in
 # backend/app/services/own_models.py. Being part of a path, it allows neither dots nor slashes.
@@ -47,6 +60,32 @@ def fuse_span(module: Any) -> int:
             setattr(module, name, child.eval_conv)
             fused += 1
     return fused
+
+
+def keep_masks(module: Any, device: str) -> None:
+    """DAT works out its attention masks on the CPU, again in each of its blocks for every tile. They depend only on the
+    size of the tile and on the windows, so each kind is made once and stays on the card, for the latest size."""
+    kept: dict[tuple, Any] = {}
+    latest: list[tuple[int, int]] = []
+
+    def replace(attention: Any) -> None:
+        make = attention.calculate_mask
+        windows = (tuple(attention.split_size), tuple(attention.shift_size))
+
+        def masks(height: int, width: int, dtype: Any = None) -> Any:
+            if latest != [(height, width)]:
+                kept.clear()
+                latest[:] = [(height, width)]
+            key = (*windows, dtype)
+            if key not in kept:
+                kept[key] = tuple(mask.to(device) for mask in make(height, width, dtype))
+            return kept[key]
+
+        attention.calculate_mask = masks
+
+    for child in module.modules():
+        if type(child).__name__ == "Adaptive_Spatial_Attention":
+            replace(child)
 
 
 @contextmanager
@@ -99,12 +138,16 @@ ALL = None
 # anime alone in TensorRT is off by 3 at most on drawn film, and by up to 7 on generated pictures with hard edges, which
 # switch that engine off for good. Shared it is off by 1 and 2, and takes 10.6 ms a picture instead of 7.6; PyTorch 11.3.
 # x4plus passes nowhere but in full precision.
+# webphoto and anime6b were made for photos. They run in full, as the reference of checked.py does: in half anime6b is off
+# by up to 10 on generated pictures, and webphoto by 5.
 FULL_STAGES: dict[str, dict[str, int | None]] = {
     "span": {"tensorrt": 0, "torch": 0},
     "anime": {"tensorrt": 2, "shared": 2, "torch": 2},
     "general": {"shared": 28, "torch": 24},
     "x2plus": {"shared": 4, "torch": 4},
     "x4plus": {"tensorrt": ALL},
+    "webphoto": {},
+    "anime6b": {},
 }
 
 

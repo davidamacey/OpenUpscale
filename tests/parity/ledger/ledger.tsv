@@ -39,3 +39,4 @@ third_party/tv-restoration-lab/test_lab.py::LabTest.test_invalid_cadence	the kit
 third_party/tv-restoration-lab/test_lab.py::LabTest.test_capacity	the kit is removed; its arithmetic is text in docs/sources.md
 tests/test_images.py::test_a_release_uploads_the_two_images_that_hold_nothing_of_nvidia	tests/test_images.py::test_a_release_uploads_the_images
 tests/test_setup.py::test_published_images_are_downloaded_and_only_the_worker_is_built	tests/test_setup.py::test_published_images_are_downloaded_and_nothing_is_built
+tests/test_engine_catalogue.py::test_the_command_line_takes_every_model_of_the_catalogue	tests/test_engine_catalogue.py::test_the_command_line_takes_every_model_for_videos

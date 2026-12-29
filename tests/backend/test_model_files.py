@@ -32,12 +32,13 @@ class Shop:
             shutil.copy(ROOT / "scripts" / name, folder / "scripts" / name)
         shutil.copy(ROOT / "VERSION", folder / "VERSION")
         rows = [("# name", "group", "file", "sha256", "url", "licence", "bytes")]
-        for name in ("span", "x2plus", "anime", "general"):
+        for name in ("span", "x2plus", "anime", "general", "webphoto"):
+            group = "photo" if name == "webphoto" else "core"
             source = folder / f"{name}.source"
             source.write_bytes(name.encode() + GOOD)
             digest = hashlib.sha256(source.read_bytes()).hexdigest()
             size = str(source.stat().st_size)
-            rows.append((name, "core", f"{name}.pth", digest, f"file://{source}", "MIT", size))
+            rows.append((name, group, f"{name}.pth", digest, f"file://{source}", "MIT", size))
         (folder / "models/manifest.tsv").write_text("\n".join("\t".join(r) for r in rows) + "\n")
         self.store = context.settings.model_store_dir
         for path in self.store.iterdir():
@@ -248,6 +249,8 @@ def test_every_suggested_model_is_fetched_at_once(shop):
         "anime": "waiting",
         "general": "missing",
         "x4plus": "missing",
+        "webphoto": "waiting",
+        "anime6b": "missing",
         "vsr": "built-in",
         "vsr-ultra": "built-in",
     }
@@ -262,4 +265,6 @@ def test_the_cards_say_what_a_model_is_for(client):
     assert span["licence_page"].startswith("https://")
     assert cards["lanczos"]["licence_page"] is None
     assert {e["cost"] for e in cards.values()} <= {"light", "medium", "heavy", "extreme"}
-    assert set(engines.catalogue()) == set(cards)
+    # Those for photos only wait for the pages that can use them.
+    videos = {name for name, engine in engines.catalogue().items() if "video" in engine.media}
+    assert set(cards) == videos < set(engines.catalogue())

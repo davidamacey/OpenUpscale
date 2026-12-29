@@ -195,7 +195,7 @@ def test_faces_are_compared_only_when_asked_for(context, grading_weights, monkey
         return process.Done(1, "")
 
     monkeypatch.setattr(process, "run", run)
-    assert weights.wanted_groups(context.settings) == ["core", "grading"]
+    assert weights.wanted_groups(context.settings) == ["core", "photo", "grading"]
     with pytest.raises(grade.GradeError):
         grade.run_grader(context, {"clips": []}, context.settings.work_dir / "g")
     assert "--faces" not in commands[-1]

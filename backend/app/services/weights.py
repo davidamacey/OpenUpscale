@@ -18,6 +18,9 @@ from app.models import ModelFile
 from app.repositories import model_files as repo
 
 CORE = "core"
+PHOTO = "photo"
+# For a comparison: used where it is there, and never part of an installation.
+PHOTO_TRIAL = "photo-trial"
 GRADING = "grading"
 GRADING_FACES = "grading-faces"
 AT_WORK: dict[str | None, schemas.ModelState] = {
@@ -59,7 +62,7 @@ def in_groups(settings: Settings, *groups: str) -> list[Weights]:
 def wanted_groups(settings: Settings) -> list[str]:
     """Of the files that this app needs, as it is set up."""
     faces = [GRADING_FACES] if settings.ai_grade and settings.ai_grade_faces else []
-    return [CORE, *([GRADING] if settings.ai_grade else []), *faces]
+    return [CORE, PHOTO, *([GRADING] if settings.ai_grade else []), *faces]
 
 
 def on_disk(settings: Settings, item: Weights) -> tuple[int, int] | None:
