@@ -11,7 +11,7 @@ import torch
 from checks import MAX_BRIGHTNESS_SHIFT
 from on_card import lanczos
 from tiles import NoRoom
-from weights import OWN, PHOTO_WEIGHTS, SPANDREL_WEIGHTS, load_described, own_file
+from weights import OWN, PHOTO_WEIGHTS, SPANDREL_WEIGHTS, keep_masks, load_described, own_file
 
 if TYPE_CHECKING:
     import numpy as np
@@ -20,8 +20,11 @@ CATALOGUE = Path(__file__).resolve().parents[1] / "models" / "engines.tsv"
 # Models that run in half precision, and how many of their first layers stay in full: so their pictures are within the
 # limits of checks.py of those in full precision, on generated pictures with hard edges on an RTX A6000. webphoto takes
 # 0.27 s a tile of 512 pixels instead of 0.78. The others run in full: anime6b, hfa2k and general are beyond the limits in
-# half, x4plus is off by 52 of 255 (by 17 with its first 8 of 23 blocks in full), and DAT2 gets no faster.
-HALF = {"webphoto": 4, "public2x": 4, "text2hd": 4, "dejpg": 0, "fbcnn": 0, "scunet": 0}
+# half, and x4plus is off by 52 of 255 (by 17 with its first 8 of 23 blocks in full).
+HALF = {
+    "webphoto": 4, "public2x": 4, "text2hd": 8, "bhi-dat2": 0, "bhi-dat2-clean": 0,
+    "dejpg": 0, "fbcnn": 0, "scunet": 0,
+}  # fmt: skip
 # For a model of the owner's: nobody has measured it.
 OWN_TILE, OWN_MARGIN, OWN_MARGIN_DISCOURAGED = 512, 32, 64
 
@@ -83,6 +86,7 @@ class PhotoModel(Plain):
         if (self.model.input_channels, self.model.output_channels) != (3, 3):
             raise TypeError(f"{weights.name} does not turn a colour picture into a colour picture")
         self.scale: int = self.model.scale
+        keep_masks(self.model.model, "cuda")
         self.half = half is not None
         for number in range(half or 0):
             layers = self.model.model.feats

@@ -62,6 +62,32 @@ def fuse_span(module: Any) -> int:
     return fused
 
 
+def keep_masks(module: Any, device: str) -> None:
+    """DAT works out its attention masks on the CPU, again in each of its blocks for every tile. They depend only on the
+    size of the tile and on the windows, so each kind is made once and stays on the card, for the latest size."""
+    kept: dict[tuple, Any] = {}
+    latest: list[tuple[int, int]] = []
+
+    def replace(attention: Any) -> None:
+        make = attention.calculate_mask
+        windows = (tuple(attention.split_size), tuple(attention.shift_size))
+
+        def masks(height: int, width: int, dtype: Any = None) -> Any:
+            if latest != [(height, width)]:
+                kept.clear()
+                latest[:] = [(height, width)]
+            key = (*windows, dtype)
+            if key not in kept:
+                kept[key] = tuple(mask.to(device) for mask in make(height, width, dtype))
+            return kept[key]
+
+        attention.calculate_mask = masks
+
+    for child in module.modules():
+        if type(child).__name__ == "Adaptive_Spatial_Attention":
+            replace(child)
+
+
 @contextmanager
 def _without_torchvision() -> Iterator[None]:
     """Spandrel imports every architecture it knows. Two of them, for filling holes and for faces, take three names
