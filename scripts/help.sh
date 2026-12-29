@@ -42,6 +42,17 @@ Options
   --force            also upscale a video that has the asked height or width already
   --dry-run          print what would happen, change nothing
 
+Photo options
+  -o DIR             output folder (default: ./output; never inside a media folder)
+  --scale N          2 (default) or 4
+  --engine NAME      x4plus (default); the others: ./openupscale.sh help photo
+  --clean WHAT       jpeg (blocks of strong compression) or noise, removed before the model; off by default
+  --format F         same (default), jpeg, png or tiff. With same, HEIC, WebP and AVIF become JPEG or PNG
+  --quality N        of a JPEG, 1 to 100 (default 95)
+  --no-location      leave out where the photo was taken
+  --gpu N            GPU number (default 0, or OPENUPSCALE_GPU)
+  --dry-run          print what would happen, change nothing
+
 Audio and subtitles are copied (converted only if the container cannot hold them). Source files are never modified, and
 finished outputs are skipped, so a stopped folder run can simply be started again.
 EOF
