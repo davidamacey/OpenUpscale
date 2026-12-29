@@ -1,0 +1,116 @@
+"""Read a result back before it gets its name: size, profile, orientation, not black, colour drift."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from photos.formats import MAX_RESULT_PIXELS, Refused
+from photos.inspect import inspect
+from photos.libvips import pyvips
+from photos.read import Photo, load
+
+# Colour is compared on averages over cells of 8 x 8 source pixels, so that new detail does not count.
+_CELL = 8
+_BLOCK = 8  # cells: 64 source pixels
+MAX_MEAN_DIFFERENCE = 1.0  # CIEDE2000
+MAX_BLOCK_DIFFERENCE = 3.0
+# A cell that is less opaque than this on average is not compared: its colour can hardly be seen.
+_SEEN = 0.1
+
+
+class CheckFailed(Exception):
+    """A result that is not to be kept; the message says what is wrong."""
+
+
+def check(result: Path, source: Photo, scale: int) -> tuple[float, float]:
+    """Compare the file `result` with `source`, as read() gave it, enlarged `scale` times.
+
+    Returns:
+        The colour drift in CIEDE2000: the mean, and that of the worst block of 64 source pixels.
+
+    Raises:
+        CheckFailed
+    """
+    try:
+        facts = inspect(result, max_pixels=MAX_RESULT_PIXELS, max_bytes=sys.maxsize)
+        if facts.orientation != 1:
+            raise CheckFailed(f"the result still has orientation {facts.orientation}")
+        out = load(result, facts)
+    except Refused as error:
+        raise CheckFailed(f"the result cannot be read: {error}") from error
+    height, width, channels = source.pixels.shape
+    if out.pixels.shape[:2] != (height * scale, width * scale):
+        raise CheckFailed(
+            f"the result has the size {out.pixels.shape[1]} x {out.pixels.shape[0]}, "
+            f"not {width * scale} x {height * scale}"
+        )
+    if out.pixels.shape[2] != channels:
+        raise CheckFailed(f"the result has {out.pixels.shape[2]} colour channels, not {channels}")
+    if (out.alpha is None) != (source.alpha is None):
+        raise CheckFailed("the result has not the transparency of the source")
+    if out.profile != source.profile:
+        raise CheckFailed("the result has not the colour profile it should have")
+    if source.pixels.any() and not out.pixels.any():
+        raise CheckFailed("the result is black")
+    mean, worst = _drift(source, out, scale)
+    if mean > MAX_MEAN_DIFFERENCE or worst > MAX_BLOCK_DIFFERENCE:
+        raise CheckFailed(
+            f"the colour of the result has moved: {mean:.1f} on average (limit "
+            f"{MAX_MEAN_DIFFERENCE:.0f}), {worst:.1f} in the worst block (limit {MAX_BLOCK_DIFFERENCE:.0f})"
+        )
+    return mean, worst
+
+
+def _drift(source: Photo, out: Photo, scale: int) -> tuple[float, float]:
+    """The mean CIEDE2000 difference of the cells, and that of the worst block of cells."""
+    before, shown_before = _cells(source, _CELL)
+    after, shown_after = _cells(out, _CELL * scale)
+    shown = (shown_before > _SEEN) & (shown_after > _SEEN)
+    if not shown.max():
+        return 0.0, 0.0
+    difference = _lab(before, source.profile).dE00(_lab(after, source.profile))
+    difference = shown.ifthenelse(difference, 0).cast("float")
+    mean = difference.avg() * 255 / shown.avg()
+    worst = _shrink(difference, _BLOCK).max()
+    return mean, worst
+
+
+def _cells(photo: Photo, cell: int) -> tuple[pyvips.Image, pyvips.Image]:
+    """The mean colour, 0 to 1, of each cell of `cell` pixels, over what is visible, and how much is."""
+    top = np.iinfo(photo.pixels.dtype).max
+    colour = _image(photo.pixels) / top
+    if photo.alpha is None:
+        means = _shrink(colour, cell)
+        return means, means.extract_band(0) * 0 + 1
+    alpha = _image(photo.alpha[:, :, None]) / top
+    visible = _shrink(alpha, cell)
+    return _shrink(colour * alpha, cell) / (visible > 0).ifthenelse(visible, 1), visible
+
+
+def _image(array: np.ndarray) -> pyvips.Image:
+    height, width, bands = array.shape
+    band_format = "ushort" if array.dtype == np.uint16 else "uchar"
+    return pyvips.Image.new_from_memory(
+        np.ascontiguousarray(array).data, width, height, bands, band_format
+    )
+
+
+def _shrink(image: pyvips.Image, factor: int) -> pyvips.Image:
+    """Box averages; the last cells are filled up with the edge."""
+    width = -(-image.width // factor) * factor
+    height = -(-image.height // factor) * factor
+    return image.embed(0, 0, width, height, extend="copy").shrink(factor, factor)
+
+
+def _lab(colour: pyvips.Image, profile: bytes | None) -> pyvips.Image:
+    grey = colour.bands == 1
+    image = (
+        (colour * 65535).rint().cast("ushort").copy(interpretation="grey16" if grey else "rgb16")
+    )
+    if not profile:
+        return image.colourspace("lab")
+    image.set_type(pyvips.GValue.blob_type, "icc-profile-data", profile)
+    return image.icc_import(embedded=True, intent="relative")
