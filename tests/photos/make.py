@@ -6,6 +6,7 @@ also write what it is asked to read. 16-bit colour and CMYK are written by libvi
 
 import io
 import struct
+import subprocess
 import zlib
 from pathlib import Path
 
@@ -254,4 +255,65 @@ def several(path: Path) -> Path:
         heif.save(path)
         return path
     first.save(path, save_all=True, append_images=rest)
+    return path
+
+
+# What a phone or a camera writes and a result must not promise: gain map, container directory, motion photo.
+EXTRAS_XMP = b"""<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about=""
+ xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/"
+ xmlns:Container="http://ns.google.com/photos/1.0/container/"
+ xmlns:Item="http://ns.google.com/photos/1.0/container/item/"
+ xmlns:GCamera="http://ns.google.com/photos/1.0/camera/"
+ xmlns:apdi="http://ns.apple.com/pixeldatainfo/1.0/"
+ xmlns:HDRGainMap="http://ns.apple.com/HDRGainMap/1.0/"
+ xmlns:drone="http://www.dji.com/drone-dji/1.0/"
+ xmlns:tiff="http://ns.adobe.com/tiff/1.0/"
+ hdrgm:Version="1.0" GCamera:MotionPhoto="1" GCamera:MicroVideo="1" GCamera:MicroVideoOffset="100"
+ HDRGainMap:HDRGainMapVersion="65536" apdi:AuxiliaryImageType="urn:com:apple:photo:2020:aux:hdrgainmap"
+ drone:GpsLatitude="+12.5" drone:GpsLongtitude="+55.1"
+ tiff:Orientation="6" tiff:ImageWidth="4000" tiff:ImageLength="3000">
+ <Container:Directory><rdf:Seq>
+  <rdf:li rdf:parseType="Resource"><Container:Item Item:Semantic="Primary" Item:Mime="image/jpeg"/></rdf:li>
+  <rdf:li rdf:parseType="Resource"><Container:Item Item:Semantic="GainMap" Item:Mime="image/jpeg"/></rdf:li>
+ </rdf:Seq></Container:Directory>
+</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>"""
+
+CAMERA_TAGS = (
+    "-Make=Cam", "-Model=M1", "-LensModel=L1", "-DateTimeOriginal=2020:01:02 03:04:05",
+    "-Orientation=6", "-ExifImageWidth=4000", "-ExifImageHeight=3000",
+    "-XMP-exif:ExifImageWidth=4000", "-XMP-exif:ExifImageHeight=3000",
+    "-GPSLatitude=12.5", "-GPSLatitudeRef=N", "-GPSLongitude=55", "-GPSLongitudeRef=E",
+    "-XMP-exif:GPSLatitude=12.5",
+    "-IPTC:Keywords=kept", "-IPTC:City=Town", "-IPTC:Country-PrimaryLocationName=Land",
+    "-XMP-photoshop:City=Town", "-XMP-photoshop:Country=Land", "-XMP-iptcCore:Location=Square",
+    "-XMP-iptcExt:LocationShown={City=Town}", "-XMP-dc:Title=Title",
+    "-XMP-GPano:FullPanoWidthPixels=4000", "-XMP-GPano:CroppedAreaLeftPixels=10",
+    "-XMP-GPano:ProjectionType=equirectangular",
+    "-XMP-xmpMM:History={Action=saved,SoftwareAgent=Other}",
+)  # fmt: skip
+
+
+def exiftool(path: Path, *tags: str) -> Path:
+    subprocess.run(
+        ["exiftool", "-config", "", "-overwrite_original", "-n", *tags, str(path)],
+        check=True,
+        capture_output=True,
+    )
+    return path
+
+
+def camera_jpeg(path: Path, dpi: int = 300) -> Path:
+    """A JPEG with EXIF, GPS, XMP, IPTC, a thumbnail, wrong stored sizes, a gain map and MPF."""
+    first = Image.new("RGB", (48, 32), (100, 100, 100))
+    gain = Image.new("RGB", (24, 16), (1, 1, 1))
+    first.save(path, "MPO", save_all=True, append_images=[gain], xmp=EXTRAS_XMP)
+    thumbnail = path.parent / "thumbnail.jpg"
+    Image.new("RGB", (16, 12)).save(thumbnail)
+    exiftool(
+        path, *CAMERA_TAGS, f"-XResolution={dpi}", f"-YResolution={dpi}", "-ResolutionUnit=2",
+        f"-ThumbnailImage<={thumbnail}",
+    )  # fmt: skip
+    thumbnail.unlink()
     return path
