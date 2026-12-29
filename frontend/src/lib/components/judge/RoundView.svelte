@@ -143,7 +143,7 @@
         </div>
       {/if}
       <p class="text-body break-all text-fg-2">
-        {clip.source}, from {formatTime(clip.start_s)} for {clip.seconds} s
+        {clip.source}, from {formatTime(clip.start_s ?? 0)} for {clip.seconds} s
       </p>
       {#key clip.id}
         <SyncedViewer label="Blind viewer" {clip} bind:broken />

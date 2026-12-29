@@ -57,12 +57,17 @@ def page_query(
     q: str = "",
     status: str | None = None,
     view: str | None = None,
+    media: str | None = None,
 ) -> Select:
     """Index: pk_jobs (newest first), uq_jobs_public_id for the cursor; ix_jobs_path_trgm for words,
-    ix_jobs_status_id for a status and ix_jobs_waiting for those waiting, which come in their order."""
+    ix_jobs_status_id for a status and ix_jobs_waiting for those waiting, which come in their order, or
+    ix_jobs_waiting_video and ix_jobs_waiting_photo for those of one medium; ix_jobs_media_id for the others of
+    one."""
     query = select(Job).where(*(has(Job.path, word) for word in words(q)))
     if status:
         query = query.where(Job.status == status)
+    if media:
+        query = query.where(Job.media == media)
     if view == "waiting":
         query = query.where(Job.status == "queued").order_by(Job.position, Job.id)
         if cursor:
@@ -85,8 +90,9 @@ def page(
     q: str = "",
     status: str | None = None,
     view: str | None = None,
+    media: str | None = None,
 ) -> list[Job]:
-    return list(session.scalars(page_query(cursor, limit, q, status, view)))
+    return list(session.scalars(page_query(cursor, limit, q, status, view, media)))
 
 
 def waiting(session: Session) -> int:
@@ -123,10 +129,15 @@ def waiting_by_recipe(session: Session) -> list:
 
 
 def recent_times(session: Session, limit: int) -> list:
-    """(model, height, start, end) of the last finished jobs. Index: ix_jobs_finished."""
+    """(model, height, start, end) of the last finished videos. Index: ix_jobs_finished."""
     query = (
         select(Job.engine, Job.height, Job.started_at, Job.finished_at)
-        .where(Job.status == "done", Job.started_at.is_not(None), Job.output_bytes.is_not(None))
+        .where(
+            Job.media == "video",
+            Job.status == "done",
+            Job.started_at.is_not(None),
+            Job.output_bytes.is_not(None),
+        )
         .order_by(Job.id.desc())
     )
     return list(session.execute(query.limit(limit)))
@@ -138,10 +149,12 @@ def first_position(session: Session) -> int:
     return session.scalar(query) or 0
 
 
-def claim_next_query(card: int, without: Collection[str] = ()) -> Select:
+def claim_next_query(card: int, without: Collection[str] = (), media: str = "video") -> Select:
     """Two workers never wait for each other and never take the same row.
     https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE"""
-    query = select(Job).where(Job.status == "queued", or_(Job.card.is_(None), Job.card == card))
+    query = select(Job).where(
+        Job.status == "queued", Job.media == media, or_(Job.card.is_(None), Job.card == card)
+    )
     if without:
         query = query.where(Job.engine.not_in(without))
     query = query.order_by(Job.position, Job.id)
@@ -149,11 +162,16 @@ def claim_next_query(card: int, without: Collection[str] = ()) -> Select:
 
 
 def claim_next(
-    session: Session, worker: str, card: int, now: datetime, without: Collection[str] = ()
+    session: Session,
+    worker: str,
+    card: int,
+    now: datetime,
+    without: Collection[str] = (),
+    media: str = "video",
 ) -> UUID | None:
-    """The first job that waits for this card or for any, now this worker's; without: models it cannot run.
-    Index: ix_jobs_waiting."""
-    job = session.scalar(claim_next_query(card, without))
+    """The first job of this medium that waits for this card or for any, now this worker's; without: models it
+    cannot run. Index: ix_jobs_waiting_video or ix_jobs_waiting_photo."""
+    job = session.scalar(claim_next_query(card, without, media))
     if job is None:
         return None
     job.status, job.worker = "running", worker

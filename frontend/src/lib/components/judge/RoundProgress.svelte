@@ -28,7 +28,7 @@
   {#each round.clips as clip (clip.id)}
     <div class="flex flex-wrap items-center gap-2 p-3">
       <span class="min-w-0 flex-1 text-body break-all">
-        {clip.source}, from {formatTime(clip.start_s)} for {clip.seconds} s
+        {clip.source}, from {formatTime(clip.start_s ?? 0)} for {clip.seconds} s
       </span>
       {#each clip.outputs as output (output.id)}
         <span

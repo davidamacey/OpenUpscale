@@ -36,15 +36,17 @@ def page_query(
     q: str = "",
     status: str | None = None,
     source_kind: str | None = None,
+    media: str | None = None,
 ) -> Select:
     """Rounds with every word in their name or in the paths of their clips.
 
     Index: pk_rounds (newest first), uq_rounds_public_id for the cursor; ix_rounds_search_trgm for words and
-    ix_rounds_status_id for a status.
+    ix_rounds_status_id for a status and ix_rounds_media_id for a medium.
     """
     query = select(
         Round.public_id,
         Round.name,
+        Round.media,
         Round.source_kind,
         Round.held_out,
         Round.status,
@@ -55,6 +57,8 @@ def page_query(
         query = query.where(Round.status == status)
     if source_kind:
         query = query.where(Round.source_kind == source_kind)
+    if media:
+        query = query.where(Round.media == media)
     if cursor:
         query = query.where(
             Round.id < select(Round.id).where(Round.public_id == cursor).scalar_subquery()
@@ -69,8 +73,9 @@ def page(
     q: str = "",
     status: str | None = None,
     source_kind: str | None = None,
+    media: str | None = None,
 ) -> list:
-    return list(session.execute(page_query(cursor, limit, q, status, source_kind)))
+    return list(session.execute(page_query(cursor, limit, q, status, source_kind, media)))
 
 
 def key_of(session: Session, public_id: UUID) -> tuple[int, str, str] | None:

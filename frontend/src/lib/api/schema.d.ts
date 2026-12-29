@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clips/{clip_id}/original/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Original Picture */
+        get: operations["original_picture_api_clips__clip_id__original_picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/engines": {
         parameters: {
             query?: never;
@@ -249,6 +266,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/{job_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Picture
+         * @description A finished photo or its source.
+         */
+        get: operations["job_picture_api_jobs__job_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{job_id}/preview": {
         parameters: {
             query?: never;
@@ -427,6 +464,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/outputs/{output_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Output Picture */
+        get: operations["output_picture_api_outputs__output_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/outputs/{output_id}/video": {
         parameters: {
             query?: never;
@@ -438,6 +492,167 @@ export interface paths {
         get: operations["output_video_api_outputs__output_id__video_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photos/browse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Browse Photos */
+        get: operations["browse_photos_api_photos_browse_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photos/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Photo Info */
+        get: operations["photo_info_api_photos_info_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photos/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue Photos
+         * @description One job for each photo, all in one batch.
+         */
+        post: operations["queue_photos_api_photos_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photos/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Photo Options */
+        get: operations["photo_options_api_photos_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photos/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Photos
+         * @description What the same request would queue and leave out. It queues nothing.
+         */
+        post: operations["plan_photos_api_photos_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photos/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Photo Presets */
+        get: operations["list_photo_presets_api_photos_presets_get"];
+        put?: never;
+        /** Create Photo Preset */
+        post: operations["create_photo_preset_api_photos_presets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photos/presets/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Photo Preset */
+        put: operations["update_photo_preset_api_photos_presets__preset_id__put"];
+        post?: never;
+        /** Delete Photo Preset */
+        delete: operations["delete_photo_preset_api_photos_presets__preset_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photos/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Photo */
+        post: operations["preview_photo_api_photos_previews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photos/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Photo Round */
+        post: operations["create_photo_round_api_photos_rounds_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -558,6 +773,40 @@ export interface paths {
         };
         /** Preview Original */
         get: operations["preview_original_api_previews__preview_id__original_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/previews/{preview_id}/original/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Original Picture */
+        get: operations["preview_original_picture_api_previews__preview_id__original_picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/previews/{preview_id}/outputs/{output_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Picture */
+        get: operations["preview_picture_api_previews__preview_id__outputs__output_id__picture_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -910,6 +1159,20 @@ export interface components {
              */
             wrongly_flagged: number;
         };
+        /**
+         * Area
+         * @description A part of a photo, in pixels of the source once it is upright.
+         */
+        Area: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** AspectChoice */
         AspectChoice: {
             /**
@@ -1056,8 +1319,13 @@ export interface components {
              */
             value: "deblock" | "denoise" | "dehalo" | "grain";
         };
-        /** Clip */
+        /**
+         * Clip
+         * @description A few seconds of a video, or an area of a photo.
+         */
         Clip: {
+            /** @description null for a video */
+            area: components["schemas"]["Area"] | null;
             /**
              * Frame Rate
              * @description frames per second of the review copies; 0 until the clip has been cut
@@ -1069,14 +1337,25 @@ export interface components {
              */
             id: string;
             original: components["schemas"]["Original"];
+            /**
+             * Original Picture Url
+             * @description of a photo, instead of the original's video
+             */
+            original_picture_url?: string | null;
             /** Outputs */
             outputs: components["schemas"]["Output"][];
-            /** Seconds */
-            seconds: number;
+            /**
+             * Seconds
+             * @description null for a photo
+             */
+            seconds: number | null;
             /** Source */
             source: string;
-            /** Start S */
-            start_s: number;
+            /**
+             * Start S
+             * @description null for a photo
+             */
+            start_s: number | null;
         };
         /** ClipRequest */
         ClipRequest: {
@@ -1161,6 +1440,11 @@ export interface components {
              * @enum {string}
              */
             cost: "light" | "medium" | "heavy" | "extreme";
+            /**
+             * Credit
+             * @description the author's name and the licence, where that asks to show them
+             */
+            credit?: string | null;
             /** Good For */
             good_for: string;
             /** Id */
@@ -1172,13 +1456,21 @@ export interface components {
             installed: boolean;
             /**
              * Kinds
-             * @description the sources it is advised for
+             * @description the videos it is advised for
              */
             kinds: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video")[];
             /** Licence */
             licence: string;
             /** Licence Page */
             licence_page: string | null;
+            /**
+             * Media
+             * @description what it can be used for
+             * @default [
+             *       "video"
+             *     ]
+             */
+            media: ("video" | "photo")[];
             /**
              * Min Lines
              * @description fewest lines of a source it is advised for
@@ -1218,6 +1510,13 @@ export interface components {
              * @enum {string}
              */
             state: "built-in" | "unavailable" | "missing" | "waiting" | "downloading" | "checking" | "removing" | "ready" | "damaged" | "failed";
+            /**
+             * Step
+             * @description clean: it repairs a photo before another model enlarges it
+             * @default upscale
+             * @enum {string}
+             */
+            step: "upscale" | "clean";
             /** Weak At */
             weak_at: string;
         };
@@ -1398,9 +1697,9 @@ export interface components {
             finished_at: string | null;
             /**
              * Height
-             * @enum {integer}
+             * @description null for a photo
              */
-            height: 480 | 720 | 1080 | 2160;
+            height: (480 | 720 | 1080 | 2160) | null;
             /**
              * Id
              * Format: uuid
@@ -1409,10 +1708,15 @@ export interface components {
             /** Log */
             log: string;
             /**
-             * Motion
+             * Media
              * @enum {string}
              */
-            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
+            media: "video" | "photo";
+            /**
+             * Motion
+             * @description null for a photo
+             */
+            motion: ("auto" | "progressive" | "ivtc" | "match" | "bob") | null;
             /**
              * Note
              * @description why it failed or was skipped, in one line
@@ -1422,7 +1726,15 @@ export interface components {
             output: string | null;
             /** Output Bytes */
             output_bytes: number | null;
-            output_settings: components["schemas"]["OutputSettings"];
+            /** @description null for a photo */
+            output_settings: components["schemas"]["OutputSettings"] | null;
+            /** @description null for a video */
+            photo_settings: components["schemas"]["PhotoSettings"] | null;
+            /**
+             * Pixels
+             * @description of the source; null for a video, or while not known
+             */
+            pixels: number | null;
             /**
              * Preset
              * @description the name of the preset it was queued with
@@ -1435,6 +1747,11 @@ export interface components {
              * @description the card that works on it
              */
             runs_on: number | null;
+            /**
+             * Scale
+             * @description null for a video
+             */
+            scale: (2 | 4) | null;
             /** Source */
             source: string;
             /** Started At */
@@ -1605,19 +1922,24 @@ export interface components {
             finished_at: string | null;
             /**
              * Height
-             * @enum {integer}
+             * @description null for a photo
              */
-            height: 480 | 720 | 1080 | 2160;
+            height: (480 | 720 | 1080 | 2160) | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
             /**
-             * Motion
+             * Media
              * @enum {string}
              */
-            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
+            media: "video" | "photo";
+            /**
+             * Motion
+             * @description null for a photo
+             */
+            motion: ("auto" | "progressive" | "ivtc" | "match" | "bob") | null;
             /**
              * Note
              * @description why it failed or was skipped, in one line
@@ -1627,7 +1949,15 @@ export interface components {
             output: string | null;
             /** Output Bytes */
             output_bytes: number | null;
-            output_settings: components["schemas"]["OutputSettings"];
+            /** @description null for a photo */
+            output_settings: components["schemas"]["OutputSettings"] | null;
+            /** @description null for a video */
+            photo_settings: components["schemas"]["PhotoSettings"] | null;
+            /**
+             * Pixels
+             * @description of the source; null for a video, or while not known
+             */
+            pixels: number | null;
             /**
              * Preset
              * @description the name of the preset it was queued with
@@ -1640,6 +1970,11 @@ export interface components {
              * @description the card that works on it
              */
             runs_on: number | null;
+            /**
+             * Scale
+             * @description null for a video
+             */
+            scale: (2 | 4) | null;
             /** Source */
             source: string;
             /** Started At */
@@ -1892,8 +2227,15 @@ export interface components {
             label: string;
             /** Note */
             note?: string | null;
+            /**
+             * Picture Url
+             * @description of a photo, instead of a video
+             */
+            picture_url?: string | null;
             /** Rank */
             rank?: number | null;
+            /** Same Picture */
+            same_picture?: boolean | null;
             /** Severe */
             severe?: boolean | null;
             /**
@@ -1994,6 +2336,515 @@ export interface components {
             items: components["schemas"]["RoundSummary"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /** PhotoCleanChoice */
+        PhotoCleanChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "jpeg" | "noise";
+        };
+        /** PhotoClipRequest */
+        PhotoClipRequest: {
+            area: components["schemas"]["Area"];
+            /** Path */
+            path: string;
+            /** Root */
+            root: string;
+        };
+        /**
+         * PhotoFolder
+         * @description Folders first, then the photos.
+         */
+        PhotoFolder: {
+            /** Items */
+            items: components["schemas"]["MediaEntry"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /**
+             * Others
+             * @description files in this folder that are not photos
+             */
+            others: number;
+        };
+        /** PhotoFormatChoice */
+        PhotoFormatChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "same" | "jpeg" | "png" | "tiff";
+        };
+        /**
+         * PhotoInfo
+         * @description From the header of the file. A photo that is not taken gets an error with the reason instead.
+         */
+        PhotoInfo: {
+            /** Alpha */
+            alpha: boolean;
+            /**
+             * Bits
+             * @description 8 or 16 for each colour
+             */
+            bits: number;
+            /**
+             * Colour
+             * @description for people: its colour profile, or what it is without one
+             */
+            colour: string;
+            /**
+             * Format
+             * @description for example JPEG, by its content and not its name
+             */
+            format: string;
+            /** Height */
+            height: number;
+            /**
+             * Notes
+             * @description what will be dropped or converted, for people
+             */
+            notes: string[];
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Width
+             * @description once it is upright
+             */
+            width: number;
+        };
+        /** PhotoJobsRequest */
+        PhotoJobsRequest: {
+            /**
+             * Card
+             * @description the number of a card; null: any
+             */
+            card?: number | null;
+            /**
+             * Engine
+             * @description null: the best for this kind
+             */
+            engine?: string | null;
+            /**
+             * Kind
+             * @default photo
+             * @enum {string}
+             */
+            kind: "photo" | "web-photo" | "old-photo" | "drawing" | "text";
+            /**
+             * On Existing
+             * @description what to do when a finished file has the name already
+             * @default skip
+             * @enum {string}
+             */
+            on_existing: "skip" | "keep_both";
+            /** Photos */
+            photos: components["schemas"]["PhotoPath"][];
+            /**
+             * Scale
+             * @default 2
+             * @enum {integer}
+             */
+            scale: 2 | 4;
+            /**
+             * @default {
+             *       "format": "same",
+             *       "location": true,
+             *       "quality": 95
+             *     }
+             */
+            settings: components["schemas"]["PhotoSettings"];
+        };
+        /** PhotoKindChoice */
+        PhotoKindChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /**
+             * Engine
+             * @description the model that is used when none is named
+             */
+            engine: string;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "photo" | "web-photo" | "old-photo" | "drawing" | "text";
+        };
+        /** PhotoLimits */
+        PhotoLimits: {
+            /**
+             * Jpeg Side
+             * @description the most pixels on one side of a JPEG
+             */
+            jpeg_side: number;
+            /** Result Pixels */
+            result_pixels: number;
+            /** Source Bytes */
+            source_bytes: number;
+            /** Source Pixels */
+            source_pixels: number;
+        };
+        /**
+         * PhotoOptions
+         * @description Every fixed choice for photos, in the order to show it.
+         */
+        PhotoOptions: {
+            /**
+             * Cleans
+             * @description none of them is the default
+             */
+            cleans: components["schemas"]["PhotoCleanChoice"][];
+            /**
+             * Extensions
+             * @description of the files that are taken, with the dot
+             */
+            extensions: string[];
+            /** Formats */
+            formats: components["schemas"]["PhotoFormatChoice"][];
+            /** Kinds */
+            kinds: components["schemas"]["PhotoKindChoice"][];
+            limits: components["schemas"]["PhotoLimits"];
+            /** Scales */
+            scales: components["schemas"]["PhotoScaleChoice"][];
+        };
+        /** PhotoPath */
+        PhotoPath: {
+            /**
+             * Path
+             * @description a photo, or a folder for every photo below it
+             */
+            path: string;
+            /** Root */
+            root: string;
+        };
+        /**
+         * PhotoPlan
+         * @description What a request for jobs would do now.
+         */
+        PhotoPlan: {
+            /**
+             * Already
+             * @description photos that were queued or running already
+             */
+            already: number;
+            /**
+             * Finished
+             * @description photos left out because their finished file is there
+             */
+            finished: number;
+            /**
+             * Label
+             * @description the file or folder, or how many were chosen
+             */
+            label: string;
+            /**
+             * New
+             * @description photos that would be queued
+             */
+            new: number;
+            /**
+             * Refusals
+             * @description the first of them
+             */
+            refusals: components["schemas"]["Refusal"][];
+            /**
+             * Refused
+             * @description photos that are not taken
+             */
+            refused: number;
+            /** @description of all the results; null while it is not known */
+            size_bytes: components["schemas"]["Range"] | null;
+            /**
+             * Skipped
+             * @description photos left out because their name is not valid UTF-8
+             */
+            skipped: number;
+            /** @description for all of the new ones; null while it is not known */
+            time_s: components["schemas"]["Range"] | null;
+            /**
+             * Too Long
+             * @description photos left out because the name of their upscale would be longer than 255 bytes
+             */
+            too_long: number;
+            /**
+             * Unread
+             * @description how many of the new ones were not opened yet: they may be refused when their turn comes
+             */
+            unread: number;
+        };
+        /** PhotoPreset */
+        PhotoPreset: {
+            /**
+             * Default
+             * @description what Photos starts with; no other preset is the default then
+             * @default false
+             */
+            default: boolean;
+            /**
+             * Engine
+             * @description null: the best for this kind
+             */
+            engine?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Installed
+             * @description that model is downloaded
+             */
+            installed: boolean;
+            /**
+             * Kind
+             * @default photo
+             * @enum {string}
+             */
+            kind: "photo" | "web-photo" | "old-photo" | "drawing" | "text";
+            /** Name */
+            name: string;
+            /**
+             * Scale
+             * @default 2
+             * @enum {integer}
+             */
+            scale: 2 | 4;
+            /**
+             * @default {
+             *       "format": "same",
+             *       "location": true,
+             *       "quality": 95
+             *     }
+             */
+            settings: components["schemas"]["PhotoSettings"];
+            /**
+             * Summary
+             * @description what will be made, in one line
+             */
+            summary: string;
+            /**
+             * Uses
+             * @description the model a photo queued now gets
+             */
+            uses: string;
+        };
+        /** PhotoPresetRequest */
+        PhotoPresetRequest: {
+            /**
+             * Default
+             * @description what Photos starts with; no other preset is the default then
+             * @default false
+             */
+            default: boolean;
+            /**
+             * Engine
+             * @description null: the best for this kind
+             */
+            engine?: string | null;
+            /**
+             * Kind
+             * @default photo
+             * @enum {string}
+             */
+            kind: "photo" | "web-photo" | "old-photo" | "drawing" | "text";
+            /** Name */
+            name: string;
+            /**
+             * Scale
+             * @default 2
+             * @enum {integer}
+             */
+            scale: 2 | 4;
+            /**
+             * @default {
+             *       "format": "same",
+             *       "location": true,
+             *       "quality": 95
+             *     }
+             */
+            settings: components["schemas"]["PhotoSettings"];
+        };
+        /** PhotoPreviewRequest */
+        PhotoPreviewRequest: {
+            /** @description null: from the middle, as large as it can be. A smaller photo is shown whole */
+            area?: components["schemas"]["Area"] | null;
+            /** Path */
+            path: string;
+            /** Root */
+            root: string;
+            /** Settings */
+            settings: components["schemas"]["PhotoRecipe"][];
+        };
+        /**
+         * PhotoRecipe
+         * @description What to make of a photo.
+         */
+        PhotoRecipe: {
+            /**
+             * Engine
+             * @description null: the best for this kind
+             */
+            engine?: string | null;
+            /**
+             * Kind
+             * @default photo
+             * @enum {string}
+             */
+            kind: "photo" | "web-photo" | "old-photo" | "drawing" | "text";
+            /**
+             * Scale
+             * @default 2
+             * @enum {integer}
+             */
+            scale: 2 | 4;
+            /**
+             * @default {
+             *       "format": "same",
+             *       "location": true,
+             *       "quality": 95
+             *     }
+             */
+            settings: components["schemas"]["PhotoSettings"];
+        };
+        /**
+         * PhotoRoundRequest
+         * @description A blind round of photos: the same area from each model.
+         */
+        PhotoRoundRequest: {
+            /** Clips */
+            clips: components["schemas"]["PhotoClipRequest"][];
+            /** Engines */
+            engines: string[];
+            /**
+             * Held Out
+             * @default false
+             */
+            held_out: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Scale
+             * @default 2
+             * @enum {integer}
+             */
+            scale: 2 | 4;
+            /**
+             * Source Kind
+             * @enum {string}
+             */
+            source_kind: "photo" | "web-photo" | "old-photo" | "drawing" | "text";
+        };
+        /** PhotoScaleChoice */
+        PhotoScaleChoice: {
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @description why it cannot be chosen
+             */
+            reason?: string | null;
+            /**
+             * Supported
+             * @default true
+             */
+            supported: boolean;
+            /**
+             * Value
+             * @enum {integer}
+             */
+            value: 2 | 4;
+        };
+        /**
+         * PhotoSettings
+         * @description How a photo is cleaned and written.
+         */
+        PhotoSettings: {
+            /**
+             * Clean
+             * @description removed before it is enlarged
+             */
+            clean?: ("jpeg" | "noise") | null;
+            /**
+             * Format
+             * @description same: HEIC, WebP and AVIF become JPEG, or PNG with transparency
+             * @default same
+             * @enum {string}
+             */
+            format: "same" | "jpeg" | "png" | "tiff";
+            /**
+             * Location
+             * @description keep where it was taken
+             * @default true
+             */
+            location: boolean;
+            /**
+             * Quality
+             * @description of a JPEG
+             * @default 95
+             */
+            quality: number;
         };
         /** Preferences */
         Preferences: {
@@ -2145,6 +2996,8 @@ export interface components {
         };
         /** Preview */
         Preview: {
+            /** @description null for a video */
+            area: components["schemas"]["Area"] | null;
             /**
              * Created At
              * Format: date-time
@@ -2163,21 +3016,37 @@ export interface components {
              */
             id: string;
             /**
-             * Motion
+             * Media
              * @enum {string}
              */
-            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
+            media: "video" | "photo";
+            /**
+             * Motion
+             * @description null for a photo
+             */
+            motion: ("auto" | "progressive" | "ivtc" | "match" | "bob") | null;
             /** Note */
             note: string | null;
             original: components["schemas"]["Original"];
+            /**
+             * Original Picture Url
+             * @description of a photo, instead of the original's video
+             */
+            original_picture_url?: string | null;
             /** Outputs */
             outputs: components["schemas"]["PreviewOutput"][];
-            /** Seconds */
-            seconds: number;
+            /**
+             * Seconds
+             * @description null for a photo
+             */
+            seconds: number | null;
             /** Source */
             source: string;
-            /** Start S */
-            start_s: number;
+            /**
+             * Start S
+             * @description null for a photo
+             */
+            start_s: number | null;
             /**
              * Status
              * @enum {string}
@@ -2207,9 +3076,9 @@ export interface components {
             engine: string;
             /**
              * Height
-             * @enum {integer}
+             * @description null for a photo
              */
-            height: 480 | 720 | 1080 | 2160;
+            height: (480 | 720 | 1080 | 2160) | null;
             /**
              * Id
              * Format: uuid
@@ -2219,15 +3088,28 @@ export interface components {
             label: string;
             /** Note */
             note: string | null;
-            output_settings: components["schemas"]["OutputSettings"];
-            /** @description of the whole video */
+            /** @description null for a photo */
+            output_settings: components["schemas"]["OutputSettings"] | null;
+            /** @description null for a video */
+            photo_settings: components["schemas"]["PhotoSettings"] | null;
+            /**
+             * Picture Url
+             * @description of a photo, instead of a video
+             */
+            picture_url?: string | null;
+            /**
+             * Scale
+             * @description null for a video
+             */
+            scale: (2 | 4) | null;
+            /** @description of the whole video or photo */
             size_bytes: components["schemas"]["Range"] | null;
             /**
              * Status
              * @enum {string}
              */
             status: "queued" | "running" | "done" | "failed" | "cancelled";
-            /** @description for the whole video */
+            /** @description for the whole video or photo */
             time_s: components["schemas"]["Range"] | null;
             /** Video Url */
             video_url: string | null;
@@ -2264,11 +3146,8 @@ export interface components {
             engine: string;
             /** Round Id */
             round_id?: string | null;
-            /**
-             * Source Kind
-             * @enum {string}
-             */
-            source_kind: "live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video";
+            /** Source Kind */
+            source_kind: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | ("photo" | "web-photo" | "old-photo" | "drawing" | "text");
         };
         /** ProfileRequest */
         ProfileRequest: {
@@ -2423,6 +3302,44 @@ export interface components {
             too_long: number;
         };
         /**
+         * QueuedPhotos
+         * @description What became of a request for jobs.
+         */
+        QueuedPhotos: {
+            /**
+             * Already
+             * @description photos that were queued or running already
+             */
+            already: number;
+            /** @description null when no job was made */
+            batch: components["schemas"]["Batch"] | null;
+            /**
+             * Finished
+             * @description photos left out because their finished file is there
+             */
+            finished: number;
+            /**
+             * Refusals
+             * @description the first of them
+             */
+            refusals: components["schemas"]["Refusal"][];
+            /**
+             * Refused
+             * @description photos that are not taken
+             */
+            refused: number;
+            /**
+             * Skipped
+             * @description photos left out because their name is not valid UTF-8
+             */
+            skipped: number;
+            /**
+             * Too Long
+             * @description photos left out because the name of their upscale would be longer than 255 bytes
+             */
+            too_long: number;
+        };
+        /**
          * Range
          * @description A rough estimate.
          */
@@ -2431,6 +3348,16 @@ export interface components {
             high: number;
             /** Low */
             low: number;
+        };
+        /** Refusal */
+        Refusal: {
+            /** Path */
+            path: string;
+            /**
+             * Reason
+             * @description in one line, for people
+             */
+            reason: string;
         };
         /** ResolutionChoice */
         ResolutionChoice: {
@@ -2485,11 +3412,8 @@ export interface components {
             passes: boolean;
             /** Severe */
             severe: number;
-            /**
-             * Source Kind
-             * @enum {string}
-             */
-            source_kind: "live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video";
+            /** Source Kind */
+            source_kind: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | ("photo" | "web-photo" | "old-photo" | "drawing" | "text");
             /** Wins */
             wins: number;
         };
@@ -2514,9 +3438,9 @@ export interface components {
             grade_status?: ("off" | "queued" | "running" | "done" | "failed") | null;
             /**
              * Height
-             * @enum {integer}
+             * @description null for photos
              */
-            height: 480 | 720 | 1080 | 2160;
+            height: (480 | 720 | 1080 | 2160) | null;
             /** Held Out */
             held_out: boolean;
             /**
@@ -2525,17 +3449,24 @@ export interface components {
              */
             id: string;
             /**
-             * Motion
+             * Media
              * @enum {string}
              */
-            motion: "auto" | "progressive" | "ivtc" | "match" | "bob";
+            media: "video" | "photo";
+            /**
+             * Motion
+             * @description null for photos
+             */
+            motion: ("auto" | "progressive" | "ivtc" | "match" | "bob") | null;
             /** Name */
             name: string;
             /**
-             * Source Kind
-             * @enum {string}
+             * Scale
+             * @description null for videos
              */
-            source_kind: "live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video";
+            scale: (2 | 4) | null;
+            /** Source Kind */
+            source_kind: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | ("photo" | "web-photo" | "old-photo" | "drawing" | "text");
             /**
              * Status
              * @enum {string}
@@ -2614,13 +3545,15 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Name */
-            name: string;
             /**
-             * Source Kind
+             * Media
              * @enum {string}
              */
-            source_kind: "live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video";
+            media: "video" | "photo";
+            /** Name */
+            name: string;
+            /** Source Kind */
+            source_kind: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | ("photo" | "web-photo" | "old-photo" | "drawing" | "text");
             /**
              * Status
              * @enum {string}
@@ -2651,6 +3584,11 @@ export interface components {
              * @description 1 is best; ties share a number
              */
             rank: number;
+            /**
+             * Same Picture
+             * @description asked of photos: is it still the same picture?
+             */
+            same_picture?: boolean | null;
             /**
              * Severe
              * @default false
@@ -2957,6 +3895,82 @@ export interface operations {
                 };
                 content: {
                     "video/mp4": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    original_picture_api_clips__clip_id__original_picture_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
                 };
             };
             /** @description Bad Request */
@@ -3474,6 +4488,7 @@ export interface operations {
                 cursor?: string | null;
                 limit?: number;
                 status?: ("queued" | "running" | "done" | "failed" | "cancelled") | null;
+                media?: ("video" | "photo") | null;
                 /** @description waiting: in the order of the queue; the others newest first */
                 view?: ("now" | "waiting" | "finished") | null;
             };
@@ -3878,6 +4893,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    job_picture_api_jobs__job_id__picture_get: {
+        parameters: {
+            query?: {
+                of?: "result" | "source";
+                /** @description x,y,w,h in pixels of the upright source, shown at full size; without it the whole photo, at the size of a screen */
+                area?: string | null;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
                 };
             };
             /** @description Bad Request */
@@ -4859,6 +5954,82 @@ export interface operations {
             };
         };
     };
+    output_picture_api_outputs__output_id__picture_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                output_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     output_video_api_outputs__output_id__video_get: {
         parameters: {
             query?: never;
@@ -4886,6 +6057,854 @@ export interface operations {
                 };
                 content: {
                     "video/mp4": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    browse_photos_api_photos_browse_get: {
+        parameters: {
+            query: {
+                root: string;
+                path?: string;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoFolder"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    photo_info_api_photos_info_get: {
+        parameters: {
+            query: {
+                root: string;
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoInfo"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    queue_photos_api_photos_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoJobsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueuedPhotos"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    photo_options_api_photos_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoOptions"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    plan_photos_api_photos_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoJobsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoPlan"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    list_photo_presets_api_photos_presets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoPreset"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    create_photo_preset_api_photos_presets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoPresetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoPreset"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    update_photo_preset_api_photos_presets__preset_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoPresetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoPreset"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    delete_photo_preset_api_photos_presets__preset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    preview_photo_api_photos_previews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    create_photo_round_api_photos_rounds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoRoundRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Round"];
                 };
             };
             /** @description Bad Request */
@@ -5717,6 +7736,159 @@ export interface operations {
             };
         };
     };
+    preview_original_picture_api_previews__preview_id__original_picture_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    preview_picture_api_previews__preview_id__outputs__output_id__picture_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preview_id: string;
+                output_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     queue_preview_api_previews__preview_id__outputs__output_id__queue_post: {
         parameters: {
             query?: never;
@@ -5963,7 +8135,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                source_kind: "live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video";
+                source_kind: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | ("photo" | "web-photo" | "old-photo" | "drawing" | "text");
             };
             cookie?: never;
         };
@@ -6421,7 +8593,8 @@ export interface operations {
                 cursor?: string | null;
                 limit?: number;
                 status?: ("rendering" | "ready" | "scored" | "failed" | "cancelled") | null;
-                source_kind?: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | null;
+                source_kind?: ("live-action" | "film" | "interlaced" | "black-and-white" | "animation" | "home-video") | ("photo" | "web-photo" | "old-photo" | "drawing" | "text") | null;
+                media?: ("video" | "photo") | null;
             };
             header?: never;
             path?: never;

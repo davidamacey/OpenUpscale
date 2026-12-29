@@ -8,12 +8,16 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, Field, SecretStr, field_validator, model_validator
 
+from app.schemas_photo_values import Area, Media, PhotoKind, PhotoScale, PhotoSettings
+
 MAX_PASSPHRASE_CHARS = 200
 MAX_QUERY_CHARS = 200
 
 SourceKind = Literal[
     "live-action", "film", "interlaced", "black-and-white", "animation", "home-video"
 ]
+# A round, a result or a chosen model is of either. No kind is in both lists.
+AnyKind = SourceKind | PhotoKind
 Motion = Literal["auto", "progressive", "ivtc", "match", "bob"]
 Aspect = Literal["source", "4:3", "16:9"]
 # In the order in which they run, as in scripts/cleanup.sh.
@@ -61,7 +65,7 @@ GradeMetric = Literal[
 ]
 
 
-def _without_nul(value: str) -> str:
+def without_nul(value: str) -> str:
     if "\0" in value:
         raise ValueError("must not contain a NUL character")
     return value
@@ -74,7 +78,7 @@ def _in_order(steps: list[CleanupStep]) -> list[CleanupStep]:
 
 Cleanup = Annotated[list[CleanupStep], AfterValidator(_in_order)]
 # Text that is stored: PostgreSQL cannot hold a NUL character.
-StoredText = Annotated[str, AfterValidator(_without_nul)]
+StoredText = Annotated[str, AfterValidator(without_nul)]
 
 
 class OutputSettings(BaseModel):
@@ -259,7 +263,14 @@ class Engine(BaseModel):
     min_lines: int = Field(description="fewest lines of a source it is advised for")
     cost: Cost = Field(description="next to the others, until it has been measured here")
     needs_gb: int = Field(description="graphics memory that has to be free; 0: any card does")
-    kinds: list[SourceKind] = Field(description="the sources it is advised for")
+    kinds: list[SourceKind] = Field(description="the videos it is advised for")
+    media: list[Media] = Field(default=["video"], description="what it can be used for")
+    step: Literal["upscale", "clean"] = Field(
+        default="upscale", description="clean: it repairs a photo before another model enlarges it"
+    )
+    credit: str | None = Field(
+        default=None, description="the author's name and the licence, where that asks to show them"
+    )
     good_for: str
     weak_at: str
     page: str
@@ -297,11 +308,13 @@ class RoundQuery(ListQuery):
     """Searches the name of a round and the paths of its clips."""
 
     status: RoundStatus | None = None
-    source_kind: SourceKind | None = None
+    source_kind: AnyKind | None = None
+    media: Media | None = None
 
 
 class JobQuery(ListQuery):
     status: JobStatus | None = None
+    media: Media | None = None
     view: JobView | None = Field(
         default=None, description="waiting: in the order of the queue; the others newest first"
     )
@@ -404,9 +417,11 @@ class Output(BaseModel):
     label: str
     status: JobStatus
     video_url: str | None = None
+    picture_url: str | None = Field(default=None, description="of a photo, instead of a video")
     engine: str | None = None
     rank: int | None = None
     severe: bool | None = None
+    same_picture: bool | None = None
     note: str | None = None
     grade: Grade | None = None
 
@@ -419,29 +434,37 @@ class Original(BaseModel):
 
 
 class Clip(BaseModel):
+    """A few seconds of a video, or an area of a photo."""
+
     id: UUID
     source: str
-    start_s: float
-    seconds: int
+    start_s: float | None = Field(description="null for a photo")
+    seconds: int | None = Field(description="null for a photo")
+    area: Area | None = Field(description="null for a video")
     frame_rate: float = Field(
         description="frames per second of the review copies; 0 until the clip has been cut"
     )
     original: Original
+    original_picture_url: str | None = Field(
+        default=None, description="of a photo, instead of the original's video"
+    )
     outputs: list[Output]
 
 
 class RoundSummary(BaseModel):
     id: UUID
     name: str
-    source_kind: SourceKind
+    media: Media
+    source_kind: AnyKind
     held_out: bool
     status: RoundStatus
     created_at: datetime
 
 
 class Round(RoundSummary):
-    height: Height
-    motion: Motion
+    height: Height | None = Field(description="null for photos")
+    motion: Motion | None = Field(description="null for photos")
+    scale: PhotoScale | None = Field(description="null for videos")
     clips: list[Clip]
     error: str | None = Field(
         default=None, description="why a failed round failed, without naming an engine or a label"
@@ -455,6 +478,9 @@ class Score(BaseModel):
     output_id: UUID
     rank: int = Field(ge=1, le=6, description="1 is best; ties share a number")
     severe: bool = False
+    same_picture: bool | None = Field(
+        default=None, description="asked of photos: is it still the same picture?"
+    )
     note: StoredText = Field(default="", max_length=500)
 
 
@@ -467,7 +493,7 @@ class Scores(BaseModel):
 class Result(BaseModel):
     """How an engine did for one kind of source, over scored rounds."""
 
-    source_kind: SourceKind
+    source_kind: AnyKind
     engine: str
     clips: int
     wins: int
@@ -504,7 +530,7 @@ class ProfileRequest(BaseModel):
 
 
 class Profile(ProfileRequest):
-    source_kind: SourceKind
+    source_kind: AnyKind
 
 
 class PresetRequest(BaseModel):
@@ -584,23 +610,28 @@ class PreviewOutput(BaseModel):
     label: str
     status: JobStatus
     video_url: str | None
+    picture_url: str | None = Field(default=None, description="of a photo, instead of a video")
     note: str | None
     engine: str
-    height: Height
+    height: Height | None = Field(description="null for a photo")
     aspect: Aspect
     cleanup: Cleanup
-    output_settings: OutputSettings
-    time_s: Range | None = Field(description="for the whole video")
-    size_bytes: Range | None = Field(description="of the whole video")
+    output_settings: OutputSettings | None = Field(description="null for a photo")
+    scale: PhotoScale | None = Field(description="null for a video")
+    photo_settings: PhotoSettings | None = Field(description="null for a video")
+    time_s: Range | None = Field(description="for the whole video or photo")
+    size_bytes: Range | None = Field(description="of the whole video or photo")
     can_queue: bool
 
 
 class Preview(BaseModel):
     id: UUID
+    media: Media
     source: str
-    start_s: float
-    seconds: int
-    motion: Motion
+    start_s: float | None = Field(description="null for a photo")
+    seconds: int | None = Field(description="null for a photo")
+    motion: Motion | None = Field(description="null for a photo")
+    area: Area | None = Field(description="null for a video")
     status: JobStatus
     frame_rate: float
     waits_for: str | None = Field(description="what goes before it, for people")
@@ -610,6 +641,9 @@ class Preview(BaseModel):
     )
     created_at: datetime
     original: Original
+    original_picture_url: str | None = Field(
+        default=None, description="of a photo, instead of the original's video"
+    )
     outputs: list[PreviewOutput]
 
 
@@ -652,16 +686,20 @@ class BatchName(BaseModel):
 
 class JobSummary(BaseModel):
     id: UUID
+    media: Media
     source: str
     batch: BatchName | None = Field(description="what it was queued with")
     preset: str | None = Field(description="the name of the preset it was queued with")
     engine: str
-    height: Height
-    motion: Motion
+    height: Height | None = Field(description="null for a photo")
+    motion: Motion | None = Field(description="null for a photo")
     aspect: Aspect
     cleanup: Cleanup
     status: JobStatus
-    output_settings: OutputSettings
+    output_settings: OutputSettings | None = Field(description="null for a photo")
+    scale: PhotoScale | None = Field(description="null for a video")
+    photo_settings: PhotoSettings | None = Field(description="null for a video")
+    pixels: int | None = Field(description="of the source; null for a video, or while not known")
     progress: JobProgress | None = Field(description="only while it runs")
     output: str | None
     output_bytes: int | None

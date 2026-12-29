@@ -54,7 +54,7 @@ export const api = {
     put<T.Preset>(`/presets/${id(presetId)}`, body),
   deletePreset: (presetId: string) => http.delete<void>(`/presets/${id(presetId)}`),
   profiles: () => get<T.Profile[]>('/profiles'),
-  setProfile: (kind: T.SourceKind, body: T.ProfileRequest) =>
+  setProfile: (kind: T.Profile['source_kind'], body: T.ProfileRequest) =>
     put<T.Profile>(`/profiles/${id(kind)}`, body),
   createJobs: (body: T.JobRequest) => post<T.QueuedBatch>('/jobs', body),
   planJobs: (body: T.JobRequest) => post<T.QueuePlan>('/jobs/plan', body),

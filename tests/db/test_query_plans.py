@@ -104,12 +104,18 @@ def searches(session: Session) -> list[tuple[Callable, tuple, dict]]:
         (jobs.page, (waits, 26), {"view": "waiting"}),
         (jobs.page, (None, 26), {"view": "now"}),
         (jobs.page, (None, 26), {"view": "finished"}),
+        *(
+            (jobs.page, (None, 26), {"view": view, "media": media})
+            for view in (None, "waiting", "now", "finished")
+            for media in ("video", "photo")
+        ),
         (jobs.set_progress, (waits, "gpu0"), {"log": "x", "fps": 1.0}),
         (model_files.update_file, ("span",), {"status": "ready"}),
         (previews.set_output, (-1, "gpu0"), {"status": "done"}),
         (rounds.page, (None, 26, "show 1234"), {}),
         (rounds.page, (None, 26, "nothing-like-it"), {}),
         (rounds.page, (None, 26, "", "rendering", "film"), {}),
+        *((rounds.page, (None, 26), {"media": media}) for media in ("video", "photo")),
     ]
 
 

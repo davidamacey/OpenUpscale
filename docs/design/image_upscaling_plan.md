@@ -201,22 +201,28 @@ Speed itself has no target yet. Estimate from the video figures of `x4plus` (1.6
 | `preview_outputs` | `scale`, `photo_settings`; `height` may be empty |
 | `rounds` | `media`, `scale`; `height`, `motion` may be empty |
 | `presets` | `media`, `scale`, `photo_settings` |
+| `outputs` | `same_picture`, the extra question of a photo's score |
 | `preferences` | `default_photo_preset` |
 
-One job is one photo; a batch is what was queued together. Indexes: partial claim indexes per medium on `(position, id)` where queued; the finished jobs for estimates on `(media, id)`. The value lists are frozen in the revision. Upgrade adds and relaxes only; the way back refuses while photo rows exist.
+One job is one photo; a batch is what was queued together. Indexes: partial claim indexes per medium on `(position, id)` where queued; the finished jobs for estimates on `(media, id)`; the lists of one medium on `(media, id)` of `jobs` and `rounds`. The value lists are frozen in the revision. Upgrade adds and relaxes only; the way back refuses while photo rows exist.
 
 Migration `0020_uploads`: `upload_sets` (public id, media, folder name, created, last used) and `upload_files` (set, public id, path in the set, original name, declared bytes, status `receiving`, `checking`, `ready` or `refused`, note), indexed by set and by status.
 
 ### API
 
-Existing routes take photos where nothing differs: `GET /api/media/browse` and `GET /api/jobs` get `media=`; `/api/media/thumb`, `/api/media/info`, cancel, retry, move, queue and batches work as they are.
+Existing routes take photos where nothing differs: `GET /api/jobs` and `GET /api/rounds` get `media=`; `/api/media/thumb`, cancel, retry, move, queue, batches, scores and profiles work as they are. Where the question or the answer differs, photos have a route of their own, so that no field of a video becomes optional in a request.
 
 | New route | Does |
 | --- | --- |
+| `GET /api/photos/options` | the choices in words, extensions and limits, from `photos/formats.py` |
+| `GET /api/photos/browse`, `GET /api/photos/info` | a folder, with how many files are not photos; what the header of one says |
 | `POST /api/photos/plan`, `POST /api/photos/jobs` | what would be queued, and queue it: files and folders (up to 10,000 photos), scale, engine, options |
 | `POST /api/photos/previews` | an area of one photo with up to 3 settings |
-| `GET /api/previews/{preview_id}/outputs/{output_id}/picture` | one version, and `/original/picture` |
-| `GET /api/jobs/{job_id}/picture?area=` | a finished photo beside its source: whole at screen size, or an area at full size |
+| `POST /api/photos/rounds` | a blind round of areas |
+| `GET`, `POST /api/photos/presets`, `PUT`, `DELETE /api/photos/presets/{preset_id}` | saved photo settings; one of them can be the default |
+| `GET /api/previews/{preview_id}/outputs/{output_id}/picture` | one version, and `/api/previews/{preview_id}/original/picture` |
+| `GET /api/outputs/{output_id}/picture`, `GET /api/clips/{clip_id}/original/picture` | the same for a round |
+| `GET /api/jobs/{job_id}/picture?of=&area=` | a finished photo or its source: whole at screen size, or an area at full size |
 | `GET /api/jobs/{job_id}/file`, `GET /api/batches/{batch_id}/archive` | download one result, or all as a zip |
 | `POST`, `GET`, `DELETE /api/uploads` and `/{set_id}` | upload sets |
 | `/api/uploads/files/` | the tus routes |

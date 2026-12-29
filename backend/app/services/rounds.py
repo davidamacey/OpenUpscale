@@ -17,7 +17,7 @@ from app.repositories import rounds as repo
 from app.services import cards, engines, grading, media, probe
 from app.services.dispatch import Dispatcher
 from app.services.errors import Conflict, Invalid, NotFound, Unavailable
-from app.services.wire import aware
+from app.services.wire import area, aware
 
 _SHUFFLE = random.SystemRandom()
 LABELS = "ABCDEF"
@@ -109,11 +109,14 @@ def _shown(session: Session, round_: Round) -> schemas.Round:
 
 def page(session: Session, asked: schemas.RoundQuery) -> schemas.Page[schemas.RoundSummary]:
     limit = asked.limit
-    rows = repo.page(session, asked.cursor, limit + 1, asked.q, asked.status, asked.source_kind)
+    rows = repo.page(
+        session, asked.cursor, limit + 1, asked.q, asked.status, asked.source_kind, asked.media
+    )
     items = [
         schemas.RoundSummary(
             id=row.public_id,
             name=row.name,
+            media=row.media,
             source_kind=row.source_kind,
             held_out=row.held_out,
             status=row.status,
@@ -144,6 +147,7 @@ def score(session: Session, round_id: UUID, scores: schemas.Scores) -> schemas.R
     for output_id, item in given.items():
         output = outputs[output_id]
         output.rank, output.severe, output.note = item.rank, item.severe, item.note
+        output.same_picture = item.same_picture
     round_.status = "scored"
     session.commit()
     return _shown(session, round_)
@@ -186,11 +190,24 @@ def retry_originals(session: Session, dispatcher: Dispatcher, round_id: UUID) ->
 def _original(round_: Round, clip: Clip) -> schemas.Original:
     if round_.status not in repo.JUDGED:
         return schemas.Original(status="queued")
-    done = clip.original_status == "done"
+    done = clip.original_status == "done" and clip.media == "video"
     return schemas.Original(
         status=clip.original_status,
         video_url=f"/api/clips/{clip.public_id}/original" if done else None,
     )
+
+
+def _original_picture(round_: Round, clip: Clip) -> str | None:
+    if round_.status not in repo.JUDGED or clip.original_status != "done":
+        return None
+    return f"/api/clips/{clip.public_id}/original/picture" if clip.media == "photo" else None
+
+
+def _shown_at(clip: Clip, video: str, picture: str, done: bool) -> dict[str, str]:
+    """Where the browser gets it, once it is there."""
+    if not done:
+        return {}
+    return {"video_url": video} if clip.media == "video" else {"picture_url": picture}
 
 
 def _shown_status(round_: Round) -> str:
@@ -224,19 +241,25 @@ def to_wire(round_: Round, grades: dict[int, OutputGrade] | None = None) -> sche
             source=f"{clip.root}/{clip.path}",
             start_s=clip.start_s,
             seconds=clip.seconds,
+            area=area(clip),
             frame_rate=clip.frame_rate,
             original=_original(round_, clip),
+            original_picture_url=_original_picture(round_, clip),
             outputs=[
                 schemas.Output(
                     id=output.public_id,
                     label=output.label,
                     status=status,
-                    video_url=f"/api/outputs/{output.public_id}/video"
-                    if status == "done"
-                    else None,
+                    **_shown_at(
+                        clip,
+                        f"/api/outputs/{output.public_id}/video",
+                        f"/api/outputs/{output.public_id}/picture",
+                        status == "done",
+                    ),
                     engine=output.engine if revealed else None,
                     rank=output.rank if revealed else None,
                     severe=output.severe if revealed else None,
+                    same_picture=output.same_picture if revealed else None,
                     note=output.note if revealed else None,
                     grade=_grade(grades.get(output.id)) if revealed else None,
                 )
@@ -248,12 +271,14 @@ def to_wire(round_: Round, grades: dict[int, OutputGrade] | None = None) -> sche
     return schemas.Round(
         id=round_.public_id,
         name=round_.name,
+        media=round_.media,
         source_kind=round_.source_kind,
         held_out=round_.held_out,
         status=round_.status,
         created_at=aware(round_.created_at),
         height=round_.height,
         motion=round_.motion,
+        scale=round_.scale,
         clips=clips,
         error=round_.error if round_.status == "failed" else None,
         grade_status=round_.grade_status if revealed else None,

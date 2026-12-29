@@ -106,6 +106,43 @@
         "title": "Agreement",
         "type": "object"
       },
+      "Area": {
+        "description": "A part of a photo, in pixels of the source once it is upright.",
+        "properties": {
+          "h": {
+            "maximum": 200000000.0,
+            "minimum": 1.0,
+            "title": "H",
+            "type": "integer"
+          },
+          "w": {
+            "maximum": 200000000.0,
+            "minimum": 1.0,
+            "title": "W",
+            "type": "integer"
+          },
+          "x": {
+            "maximum": 200000000.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "maximum": 200000000.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "Area",
+        "type": "object"
+      },
       "AspectChoice": {
         "properties": {
           "default": {
@@ -376,7 +413,19 @@
         "type": "object"
       },
       "Clip": {
+        "description": "A few seconds of a video, or an area of a photo.",
         "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Area"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a video"
+          },
           "frame_rate": {
             "description": "frames per second of the review copies; 0 until the clip has been cut",
             "title": "Frame Rate",
@@ -390,6 +439,18 @@
           "original": {
             "$ref": "#/components/schemas/Original"
           },
+          "original_picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "of a photo, instead of the original's video",
+            "title": "Original Picture Url"
+          },
           "outputs": {
             "items": {
               "$ref": "#/components/schemas/Output"
@@ -398,16 +459,32 @@
             "type": "array"
           },
           "seconds": {
-            "title": "Seconds",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a photo",
+            "title": "Seconds"
           },
           "source": {
             "title": "Source",
             "type": "string"
           },
           "start_s": {
-            "title": "Start S",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a photo",
+            "title": "Start S"
           }
         },
         "required": [
@@ -415,6 +492,7 @@
           "source",
           "start_s",
           "seconds",
+          "area",
           "frame_rate",
           "original",
           "outputs"
@@ -582,6 +660,18 @@
             "title": "Cost",
             "type": "string"
           },
+          "credit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the author's name and the licence, where that asks to show them",
+            "title": "Credit"
+          },
           "good_for": {
             "title": "Good For",
             "type": "string"
@@ -596,7 +686,7 @@
             "type": "boolean"
           },
           "kinds": {
-            "description": "the sources it is advised for",
+            "description": "the videos it is advised for",
             "items": {
               "enum": [
                 "live-action",
@@ -625,6 +715,21 @@
               }
             ],
             "title": "Licence Page"
+          },
+          "media": {
+            "default": [
+              "video"
+            ],
+            "description": "what it can be used for",
+            "items": {
+              "enum": [
+                "video",
+                "photo"
+              ],
+              "type": "string"
+            },
+            "title": "Media",
+            "type": "array"
           },
           "min_lines": {
             "description": "fewest lines of a source it is advised for",
@@ -685,6 +790,16 @@
               "failed"
             ],
             "title": "State",
+            "type": "string"
+          },
+          "step": {
+            "default": "upscale",
+            "description": "clean: it repairs a photo before another model enlarges it",
+            "enum": [
+              "upscale",
+              "clean"
+            ],
+            "title": "Step",
             "type": "string"
           },
           "weak_at": {
@@ -1123,14 +1238,22 @@
             "title": "Finished At"
           },
           "height": {
-            "enum": [
-              480,
-              720,
-              1080,
-              2160
+            "anyOf": [
+              {
+                "enum": [
+                  480,
+                  720,
+                  1080,
+                  2160
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Height",
-            "type": "integer"
+            "description": "null for a photo",
+            "title": "Height"
           },
           "id": {
             "format": "uuid",
@@ -1141,16 +1264,32 @@
             "title": "Log",
             "type": "string"
           },
-          "motion": {
+          "media": {
             "enum": [
-              "auto",
-              "progressive",
-              "ivtc",
-              "match",
-              "bob"
+              "video",
+              "photo"
             ],
-            "title": "Motion",
+            "title": "Media",
             "type": "string"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "progressive",
+                  "ivtc",
+                  "match",
+                  "bob"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a photo",
+            "title": "Motion"
           },
           "note": {
             "anyOf": [
@@ -1187,7 +1326,38 @@
             "title": "Output Bytes"
           },
           "output_settings": {
-            "$ref": "#/components/schemas/OutputSettings"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a photo"
+          },
+          "photo_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a video"
+          },
+          "pixels": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "of the source; null for a video, or while not known",
+            "title": "Pixels"
           },
           "preset": {
             "anyOf": [
@@ -1223,6 +1393,22 @@
             ],
             "description": "the card that works on it",
             "title": "Runs On"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "enum": [
+                  2,
+                  4
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a video",
+            "title": "Scale"
           },
           "source": {
             "title": "Source",
@@ -1266,6 +1452,7 @@
         },
         "required": [
           "id",
+          "media",
           "source",
           "batch",
           "preset",
@@ -1276,6 +1463,9 @@
           "cleanup",
           "status",
           "output_settings",
+          "scale",
+          "photo_settings",
+          "pixels",
           "progress",
           "output",
           "output_bytes",
@@ -1626,30 +1816,54 @@
             "title": "Finished At"
           },
           "height": {
-            "enum": [
-              480,
-              720,
-              1080,
-              2160
+            "anyOf": [
+              {
+                "enum": [
+                  480,
+                  720,
+                  1080,
+                  2160
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Height",
-            "type": "integer"
+            "description": "null for a photo",
+            "title": "Height"
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
-          "motion": {
+          "media": {
             "enum": [
-              "auto",
-              "progressive",
-              "ivtc",
-              "match",
-              "bob"
+              "video",
+              "photo"
             ],
-            "title": "Motion",
+            "title": "Media",
             "type": "string"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "progressive",
+                  "ivtc",
+                  "match",
+                  "bob"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a photo",
+            "title": "Motion"
           },
           "note": {
             "anyOf": [
@@ -1686,7 +1900,38 @@
             "title": "Output Bytes"
           },
           "output_settings": {
-            "$ref": "#/components/schemas/OutputSettings"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a photo"
+          },
+          "photo_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a video"
+          },
+          "pixels": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "of the source; null for a video, or while not known",
+            "title": "Pixels"
           },
           "preset": {
             "anyOf": [
@@ -1722,6 +1967,22 @@
             ],
             "description": "the card that works on it",
             "title": "Runs On"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "enum": [
+                  2,
+                  4
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a video",
+            "title": "Scale"
           },
           "source": {
             "title": "Source",
@@ -1765,6 +2026,7 @@
         },
         "required": [
           "id",
+          "media",
           "source",
           "batch",
           "preset",
@@ -1775,6 +2037,9 @@
           "cleanup",
           "status",
           "output_settings",
+          "scale",
+          "photo_settings",
+          "pixels",
           "progress",
           "output",
           "output_bytes",
@@ -2408,6 +2673,18 @@
             ],
             "title": "Note"
           },
+          "picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "of a photo, instead of a video",
+            "title": "Picture Url"
+          },
           "rank": {
             "anyOf": [
               {
@@ -2418,6 +2695,17 @@
               }
             ],
             "title": "Rank"
+          },
+          "same_picture": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Picture"
           },
           "severe": {
             "anyOf": [
@@ -2751,6 +3039,967 @@
         "title": "Page[RoundSummary]",
         "type": "object"
       },
+      "PhotoCleanChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "jpeg",
+              "noise"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "PhotoCleanChoice",
+        "type": "object"
+      },
+      "PhotoClipRequest": {
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/Area"
+          },
+          "path": {
+            "maxLength": 4096,
+            "title": "Path",
+            "type": "string"
+          },
+          "root": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Root",
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "path",
+          "area"
+        ],
+        "title": "PhotoClipRequest",
+        "type": "object"
+      },
+      "PhotoFolder": {
+        "description": "Folders first, then the photos.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MediaEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "others": {
+            "description": "files in this folder that are not photos",
+            "title": "Others",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "others"
+        ],
+        "title": "PhotoFolder",
+        "type": "object"
+      },
+      "PhotoFormatChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "same",
+              "jpeg",
+              "png",
+              "tiff"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "PhotoFormatChoice",
+        "type": "object"
+      },
+      "PhotoInfo": {
+        "description": "From the header of the file. A photo that is not taken gets an error with the reason instead.",
+        "properties": {
+          "alpha": {
+            "title": "Alpha",
+            "type": "boolean"
+          },
+          "bits": {
+            "description": "8 or 16 for each colour",
+            "title": "Bits",
+            "type": "integer"
+          },
+          "colour": {
+            "description": "for people: its colour profile, or what it is without one",
+            "title": "Colour",
+            "type": "string"
+          },
+          "format": {
+            "description": "for example JPEG, by its content and not its name",
+            "title": "Format",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "notes": {
+            "description": "what will be dropped or converted, for people",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "width": {
+            "description": "once it is upright",
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "size_bytes",
+          "format",
+          "bits",
+          "colour",
+          "alpha",
+          "notes"
+        ],
+        "title": "PhotoInfo",
+        "type": "object"
+      },
+      "PhotoJobsRequest": {
+        "properties": {
+          "card": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the number of a card; null: any",
+            "title": "Card"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the best for this kind",
+            "title": "Engine"
+          },
+          "kind": {
+            "default": "photo",
+            "enum": [
+              "photo",
+              "web-photo",
+              "old-photo",
+              "drawing",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "on_existing": {
+            "default": "skip",
+            "description": "what to do when a finished file has the name already",
+            "enum": [
+              "skip",
+              "keep_both"
+            ],
+            "title": "On Existing",
+            "type": "string"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoPath"
+            },
+            "maxItems": 10000,
+            "minItems": 1,
+            "title": "Photos",
+            "type": "array"
+          },
+          "scale": {
+            "default": 2,
+            "enum": [
+              2,
+              4
+            ],
+            "title": "Scale",
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/PhotoSettings",
+            "default": {
+              "format": "same",
+              "location": true,
+              "quality": 95
+            }
+          }
+        },
+        "required": [
+          "photos"
+        ],
+        "title": "PhotoJobsRequest",
+        "type": "object"
+      },
+      "PhotoKindChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "engine": {
+            "description": "the model that is used when none is named",
+            "title": "Engine",
+            "type": "string"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              "photo",
+              "web-photo",
+              "old-photo",
+              "drawing",
+              "text"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help",
+          "engine"
+        ],
+        "title": "PhotoKindChoice",
+        "type": "object"
+      },
+      "PhotoLimits": {
+        "properties": {
+          "jpeg_side": {
+            "description": "the most pixels on one side of a JPEG",
+            "title": "Jpeg Side",
+            "type": "integer"
+          },
+          "result_pixels": {
+            "title": "Result Pixels",
+            "type": "integer"
+          },
+          "source_bytes": {
+            "title": "Source Bytes",
+            "type": "integer"
+          },
+          "source_pixels": {
+            "title": "Source Pixels",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_pixels",
+          "source_bytes",
+          "result_pixels",
+          "jpeg_side"
+        ],
+        "title": "PhotoLimits",
+        "type": "object"
+      },
+      "PhotoOptions": {
+        "description": "Every fixed choice for photos, in the order to show it.",
+        "properties": {
+          "cleans": {
+            "description": "none of them is the default",
+            "items": {
+              "$ref": "#/components/schemas/PhotoCleanChoice"
+            },
+            "title": "Cleans",
+            "type": "array"
+          },
+          "extensions": {
+            "description": "of the files that are taken, with the dot",
+            "items": {
+              "type": "string"
+            },
+            "title": "Extensions",
+            "type": "array"
+          },
+          "formats": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoFormatChoice"
+            },
+            "title": "Formats",
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoKindChoice"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PhotoLimits"
+          },
+          "scales": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoScaleChoice"
+            },
+            "title": "Scales",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds",
+          "scales",
+          "formats",
+          "cleans",
+          "extensions",
+          "limits"
+        ],
+        "title": "PhotoOptions",
+        "type": "object"
+      },
+      "PhotoPath": {
+        "properties": {
+          "path": {
+            "description": "a photo, or a folder for every photo below it",
+            "maxLength": 4096,
+            "title": "Path",
+            "type": "string"
+          },
+          "root": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Root",
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "path"
+        ],
+        "title": "PhotoPath",
+        "type": "object"
+      },
+      "PhotoPlan": {
+        "description": "What a request for jobs would do now.",
+        "properties": {
+          "already": {
+            "description": "photos that were queued or running already",
+            "title": "Already",
+            "type": "integer"
+          },
+          "finished": {
+            "description": "photos left out because their finished file is there",
+            "title": "Finished",
+            "type": "integer"
+          },
+          "label": {
+            "description": "the file or folder, or how many were chosen",
+            "title": "Label",
+            "type": "string"
+          },
+          "new": {
+            "description": "photos that would be queued",
+            "title": "New",
+            "type": "integer"
+          },
+          "refusals": {
+            "description": "the first of them",
+            "items": {
+              "$ref": "#/components/schemas/Refusal"
+            },
+            "maxItems": 100,
+            "title": "Refusals",
+            "type": "array"
+          },
+          "refused": {
+            "description": "photos that are not taken",
+            "title": "Refused",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "of all the results; null while it is not known"
+          },
+          "skipped": {
+            "description": "photos left out because their name is not valid UTF-8",
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "time_s": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "for all of the new ones; null while it is not known"
+          },
+          "too_long": {
+            "description": "photos left out because the name of their upscale would be longer than 255 bytes",
+            "title": "Too Long",
+            "type": "integer"
+          },
+          "unread": {
+            "description": "how many of the new ones were not opened yet: they may be refused when their turn comes",
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "already",
+          "finished",
+          "skipped",
+          "too_long",
+          "refused",
+          "refusals",
+          "label",
+          "new",
+          "unread",
+          "time_s",
+          "size_bytes"
+        ],
+        "title": "PhotoPlan",
+        "type": "object"
+      },
+      "PhotoPreset": {
+        "properties": {
+          "default": {
+            "default": false,
+            "description": "what Photos starts with; no other preset is the default then",
+            "title": "Default",
+            "type": "boolean"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the best for this kind",
+            "title": "Engine"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "installed": {
+            "description": "that model is downloaded",
+            "title": "Installed",
+            "type": "boolean"
+          },
+          "kind": {
+            "default": "photo",
+            "enum": [
+              "photo",
+              "web-photo",
+              "old-photo",
+              "drawing",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "scale": {
+            "default": 2,
+            "enum": [
+              2,
+              4
+            ],
+            "title": "Scale",
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/PhotoSettings",
+            "default": {
+              "format": "same",
+              "location": true,
+              "quality": 95
+            }
+          },
+          "summary": {
+            "description": "what will be made, in one line",
+            "title": "Summary",
+            "type": "string"
+          },
+          "uses": {
+            "description": "the model a photo queued now gets",
+            "title": "Uses",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "uses",
+          "installed",
+          "summary"
+        ],
+        "title": "PhotoPreset",
+        "type": "object"
+      },
+      "PhotoPresetRequest": {
+        "properties": {
+          "default": {
+            "default": false,
+            "description": "what Photos starts with; no other preset is the default then",
+            "title": "Default",
+            "type": "boolean"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the best for this kind",
+            "title": "Engine"
+          },
+          "kind": {
+            "default": "photo",
+            "enum": [
+              "photo",
+              "web-photo",
+              "old-photo",
+              "drawing",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "scale": {
+            "default": 2,
+            "enum": [
+              2,
+              4
+            ],
+            "title": "Scale",
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/PhotoSettings",
+            "default": {
+              "format": "same",
+              "location": true,
+              "quality": 95
+            }
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PhotoPresetRequest",
+        "type": "object"
+      },
+      "PhotoPreviewRequest": {
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Area"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: from the middle, as large as it can be. A smaller photo is shown whole"
+          },
+          "path": {
+            "maxLength": 4096,
+            "title": "Path",
+            "type": "string"
+          },
+          "root": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Root",
+            "type": "string"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoRecipe"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Settings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "root",
+          "path",
+          "settings"
+        ],
+        "title": "PhotoPreviewRequest",
+        "type": "object"
+      },
+      "PhotoRecipe": {
+        "description": "What to make of a photo.",
+        "properties": {
+          "engine": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the best for this kind",
+            "title": "Engine"
+          },
+          "kind": {
+            "default": "photo",
+            "enum": [
+              "photo",
+              "web-photo",
+              "old-photo",
+              "drawing",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "scale": {
+            "default": 2,
+            "enum": [
+              2,
+              4
+            ],
+            "title": "Scale",
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/PhotoSettings",
+            "default": {
+              "format": "same",
+              "location": true,
+              "quality": 95
+            }
+          }
+        },
+        "title": "PhotoRecipe",
+        "type": "object"
+      },
+      "PhotoRoundRequest": {
+        "description": "A blind round of photos: the same area from each model.",
+        "properties": {
+          "clips": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoClipRequest"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Clips",
+            "type": "array"
+          },
+          "engines": {
+            "items": {
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 6,
+            "minItems": 2,
+            "title": "Engines",
+            "type": "array"
+          },
+          "held_out": {
+            "default": false,
+            "title": "Held Out",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "scale": {
+            "default": 2,
+            "enum": [
+              2,
+              4
+            ],
+            "title": "Scale",
+            "type": "integer"
+          },
+          "source_kind": {
+            "enum": [
+              "photo",
+              "web-photo",
+              "old-photo",
+              "drawing",
+              "text"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "source_kind",
+          "clips",
+          "engines"
+        ],
+        "title": "PhotoRoundRequest",
+        "type": "object"
+      },
+      "PhotoScaleChoice": {
+        "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "why it cannot be chosen",
+            "title": "Reason"
+          },
+          "supported": {
+            "default": true,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "value": {
+            "enum": [
+              2,
+              4
+            ],
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "help"
+        ],
+        "title": "PhotoScaleChoice",
+        "type": "object"
+      },
+      "PhotoSettings": {
+        "description": "How a photo is cleaned and written.",
+        "properties": {
+          "clean": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jpeg",
+                  "noise"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "removed before it is enlarged",
+            "title": "Clean"
+          },
+          "format": {
+            "default": "same",
+            "description": "same: HEIC, WebP and AVIF become JPEG, or PNG with transparency",
+            "enum": [
+              "same",
+              "jpeg",
+              "png",
+              "tiff"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "location": {
+            "default": true,
+            "description": "keep where it was taken",
+            "title": "Location",
+            "type": "boolean"
+          },
+          "quality": {
+            "default": 95,
+            "description": "of a JPEG",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Quality",
+            "type": "integer"
+          }
+        },
+        "title": "PhotoSettings",
+        "type": "object"
+      },
       "Preferences": {
         "properties": {
           "default_preset": {
@@ -3045,6 +4294,17 @@
       },
       "Preview": {
         "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Area"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a video"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3064,16 +4324,32 @@
             "title": "Id",
             "type": "string"
           },
-          "motion": {
+          "media": {
             "enum": [
-              "auto",
-              "progressive",
-              "ivtc",
-              "match",
-              "bob"
+              "video",
+              "photo"
             ],
-            "title": "Motion",
+            "title": "Media",
             "type": "string"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "progressive",
+                  "ivtc",
+                  "match",
+                  "bob"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a photo",
+            "title": "Motion"
           },
           "note": {
             "anyOf": [
@@ -3089,6 +4365,18 @@
           "original": {
             "$ref": "#/components/schemas/Original"
           },
+          "original_picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "of a photo, instead of the original's video",
+            "title": "Original Picture Url"
+          },
           "outputs": {
             "items": {
               "$ref": "#/components/schemas/PreviewOutput"
@@ -3097,16 +4385,32 @@
             "type": "array"
           },
           "seconds": {
-            "title": "Seconds",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a photo",
+            "title": "Seconds"
           },
           "source": {
             "title": "Source",
             "type": "string"
           },
           "start_s": {
-            "title": "Start S",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a photo",
+            "title": "Start S"
           },
           "status": {
             "enum": [
@@ -3134,10 +4438,12 @@
         },
         "required": [
           "id",
+          "media",
           "source",
           "start_s",
           "seconds",
           "motion",
+          "area",
           "status",
           "frame_rate",
           "waits_for",
@@ -3184,14 +4490,22 @@
             "type": "string"
           },
           "height": {
-            "enum": [
-              480,
-              720,
-              1080,
-              2160
+            "anyOf": [
+              {
+                "enum": [
+                  480,
+                  720,
+                  1080,
+                  2160
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Height",
-            "type": "integer"
+            "description": "null for a photo",
+            "title": "Height"
           },
           "id": {
             "format": "uuid",
@@ -3214,7 +4528,54 @@
             "title": "Note"
           },
           "output_settings": {
-            "$ref": "#/components/schemas/OutputSettings"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a photo"
+          },
+          "photo_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a video"
+          },
+          "picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "of a photo, instead of a video",
+            "title": "Picture Url"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "enum": [
+                  2,
+                  4
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a video",
+            "title": "Scale"
           },
           "size_bytes": {
             "anyOf": [
@@ -3225,7 +4586,7 @@
                 "type": "null"
               }
             ],
-            "description": "of the whole video"
+            "description": "of the whole video or photo"
           },
           "status": {
             "enum": [
@@ -3247,7 +4608,7 @@
                 "type": "null"
               }
             ],
-            "description": "for the whole video"
+            "description": "for the whole video or photo"
           },
           "video_url": {
             "anyOf": [
@@ -3272,6 +4633,8 @@
           "aspect",
           "cleanup",
           "output_settings",
+          "scale",
+          "photo_settings",
           "time_s",
           "size_bytes",
           "can_queue"
@@ -3363,16 +4726,30 @@
             "title": "Round Id"
           },
           "source_kind": {
-            "enum": [
-              "live-action",
-              "film",
-              "interlaced",
-              "black-and-white",
-              "animation",
-              "home-video"
+            "anyOf": [
+              {
+                "enum": [
+                  "live-action",
+                  "film",
+                  "interlaced",
+                  "black-and-white",
+                  "animation",
+                  "home-video"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "photo",
+                  "web-photo",
+                  "old-photo",
+                  "drawing",
+                  "text"
+                ],
+                "type": "string"
+              }
             ],
-            "title": "Source Kind",
-            "type": "string"
+            "title": "Source Kind"
           }
         },
         "required": [
@@ -3644,6 +5021,67 @@
         "title": "QueuedBatch",
         "type": "object"
       },
+      "QueuedPhotos": {
+        "description": "What became of a request for jobs.",
+        "properties": {
+          "already": {
+            "description": "photos that were queued or running already",
+            "title": "Already",
+            "type": "integer"
+          },
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Batch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when no job was made"
+          },
+          "finished": {
+            "description": "photos left out because their finished file is there",
+            "title": "Finished",
+            "type": "integer"
+          },
+          "refusals": {
+            "description": "the first of them",
+            "items": {
+              "$ref": "#/components/schemas/Refusal"
+            },
+            "maxItems": 100,
+            "title": "Refusals",
+            "type": "array"
+          },
+          "refused": {
+            "description": "photos that are not taken",
+            "title": "Refused",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "photos left out because their name is not valid UTF-8",
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "too_long": {
+            "description": "photos left out because the name of their upscale would be longer than 255 bytes",
+            "title": "Too Long",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "already",
+          "finished",
+          "skipped",
+          "too_long",
+          "refused",
+          "refusals",
+          "batch"
+        ],
+        "title": "QueuedPhotos",
+        "type": "object"
+      },
       "Range": {
         "description": "A rough estimate.",
         "properties": {
@@ -3661,6 +5099,25 @@
           "high"
         ],
         "title": "Range",
+        "type": "object"
+      },
+      "Refusal": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "description": "in one line, for people",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "reason"
+        ],
+        "title": "Refusal",
         "type": "object"
       },
       "ResolutionChoice": {
@@ -3761,16 +5218,30 @@
             "type": "integer"
           },
           "source_kind": {
-            "enum": [
-              "live-action",
-              "film",
-              "interlaced",
-              "black-and-white",
-              "animation",
-              "home-video"
+            "anyOf": [
+              {
+                "enum": [
+                  "live-action",
+                  "film",
+                  "interlaced",
+                  "black-and-white",
+                  "animation",
+                  "home-video"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "photo",
+                  "web-photo",
+                  "old-photo",
+                  "drawing",
+                  "text"
+                ],
+                "type": "string"
+              }
             ],
-            "title": "Source Kind",
-            "type": "string"
+            "title": "Source Kind"
           },
           "wins": {
             "title": "Wins",
@@ -3839,14 +5310,22 @@
             "title": "Grade Status"
           },
           "height": {
-            "enum": [
-              480,
-              720,
-              1080,
-              2160
+            "anyOf": [
+              {
+                "enum": [
+                  480,
+                  720,
+                  1080,
+                  2160
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Height",
-            "type": "integer"
+            "description": "null for photos",
+            "title": "Height"
           },
           "held_out": {
             "title": "Held Out",
@@ -3857,32 +5336,78 @@
             "title": "Id",
             "type": "string"
           },
-          "motion": {
+          "media": {
             "enum": [
-              "auto",
-              "progressive",
-              "ivtc",
-              "match",
-              "bob"
+              "video",
+              "photo"
             ],
-            "title": "Motion",
+            "title": "Media",
             "type": "string"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "progressive",
+                  "ivtc",
+                  "match",
+                  "bob"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for photos",
+            "title": "Motion"
           },
           "name": {
             "title": "Name",
             "type": "string"
           },
-          "source_kind": {
-            "enum": [
-              "live-action",
-              "film",
-              "interlaced",
-              "black-and-white",
-              "animation",
-              "home-video"
+          "scale": {
+            "anyOf": [
+              {
+                "enum": [
+                  2,
+                  4
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Source Kind",
-            "type": "string"
+            "description": "null for videos",
+            "title": "Scale"
+          },
+          "source_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "live-action",
+                  "film",
+                  "interlaced",
+                  "black-and-white",
+                  "animation",
+                  "home-video"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "photo",
+                  "web-photo",
+                  "old-photo",
+                  "drawing",
+                  "text"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Source Kind"
           },
           "status": {
             "enum": [
@@ -3899,12 +5424,14 @@
         "required": [
           "id",
           "name",
+          "media",
           "source_kind",
           "held_out",
           "status",
           "created_at",
           "height",
           "motion",
+          "scale",
           "clips"
         ],
         "title": "Round",
@@ -4054,21 +5581,43 @@
             "title": "Id",
             "type": "string"
           },
+          "media": {
+            "enum": [
+              "video",
+              "photo"
+            ],
+            "title": "Media",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
           },
           "source_kind": {
-            "enum": [
-              "live-action",
-              "film",
-              "interlaced",
-              "black-and-white",
-              "animation",
-              "home-video"
+            "anyOf": [
+              {
+                "enum": [
+                  "live-action",
+                  "film",
+                  "interlaced",
+                  "black-and-white",
+                  "animation",
+                  "home-video"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "photo",
+                  "web-photo",
+                  "old-photo",
+                  "drawing",
+                  "text"
+                ],
+                "type": "string"
+              }
             ],
-            "title": "Source Kind",
-            "type": "string"
+            "title": "Source Kind"
           },
           "status": {
             "enum": [
@@ -4085,6 +5634,7 @@
         "required": [
           "id",
           "name",
+          "media",
           "source_kind",
           "held_out",
           "status",
@@ -4131,6 +5681,18 @@
             "minimum": 1.0,
             "title": "Rank",
             "type": "integer"
+          },
+          "same_picture": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "asked of photos: is it still the same picture?",
+            "title": "Same Picture"
           },
           "severe": {
             "default": false,
@@ -4695,6 +6257,95 @@
         "summary": "Original Video",
         "tags": [
           "judge"
+        ]
+      }
+    },
+    "/api/clips/{clip_id}/original/picture": {
+      "get": {
+        "operationId": "original_picture_api_clips__clip_id__original_picture_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Clip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Original Picture",
+        "tags": [
+          "photos"
         ]
       }
     },
@@ -5298,6 +6949,26 @@
             }
           },
           {
+            "in": "query",
+            "name": "media",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "video",
+                    "photo"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Media"
+            }
+          },
+          {
             "description": "waiting: in the order of the queue; the others newest first",
             "in": "query",
             "name": "view",
@@ -5866,6 +7537,129 @@
         "summary": "Move Job",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}/picture": {
+      "get": {
+        "description": "A finished photo or its source.",
+        "operationId": "job_picture_api_jobs__job_id__picture_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "of",
+            "required": false,
+            "schema": {
+              "default": "result",
+              "enum": [
+                "result",
+                "source"
+              ],
+              "title": "Of",
+              "type": "string"
+            }
+          },
+          {
+            "description": "x,y,w,h in pixels of the upright source, shown at full size; without it the whole photo, at the size of a screen",
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^\\d{1,9},\\d{1,9},\\d{1,9},\\d{1,9}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x,y,w,h in pixels of the upright source, shown at full size; without it the whole photo, at the size of a screen",
+              "title": "Area"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Job Picture",
+        "tags": [
+          "photos"
         ]
       }
     },
@@ -7096,6 +8890,95 @@
         ]
       }
     },
+    "/api/outputs/{output_id}/picture": {
+      "get": {
+        "operationId": "output_picture_api_outputs__output_id__picture_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "output_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Output Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Output Picture",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
     "/api/outputs/{output_id}/video": {
       "get": {
         "operationId": "output_video_api_outputs__output_id__video_get",
@@ -7188,6 +9071,1050 @@
         "summary": "Output Video",
         "tags": [
           "judge"
+        ]
+      }
+    },
+    "/api/photos/browse": {
+      "get": {
+        "operationId": "browse_photos_api_photos_browse_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "root",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "title": "Root",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 4096,
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoFolder"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Browse Photos",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/info": {
+      "get": {
+        "operationId": "photo_info_api_photos_info_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "root",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "title": "Root",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "maxLength": 4096,
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Photo Info",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/jobs": {
+      "post": {
+        "description": "One job for each photo, all in one batch.",
+        "operationId": "queue_photos_api_photos_jobs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoJobsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuedPhotos"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Queue Photos",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/options": {
+      "get": {
+        "operationId": "photo_options_api_photos_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Photo Options",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/plan": {
+      "post": {
+        "description": "What the same request would queue and leave out. It queues nothing.",
+        "operationId": "plan_photos_api_photos_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoJobsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Plan Photos",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/presets": {
+      "get": {
+        "operationId": "list_photo_presets_api_photos_presets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PhotoPreset"
+                  },
+                  "title": "Response List Photo Presets Api Photos Presets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Photo Presets",
+        "tags": [
+          "photos"
+        ]
+      },
+      "post": {
+        "operationId": "create_photo_preset_api_photos_presets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoPresetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoPreset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Photo Preset",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/presets/{preset_id}": {
+      "delete": {
+        "operationId": "delete_photo_preset_api_photos_presets__preset_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Delete Photo Preset",
+        "tags": [
+          "photos"
+        ]
+      },
+      "put": {
+        "operationId": "update_photo_preset_api_photos_presets__preset_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoPresetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoPreset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Update Photo Preset",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/previews": {
+      "post": {
+        "operationId": "preview_photo_api_photos_previews_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Preview Photo",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/photos/rounds": {
+      "post": {
+        "operationId": "create_photo_round_api_photos_rounds_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoRoundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Round"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Photo Round",
+        "tags": [
+          "photos"
         ]
       }
     },
@@ -8092,6 +11019,194 @@
         ]
       }
     },
+    "/api/previews/{preview_id}/original/picture": {
+      "get": {
+        "operationId": "preview_original_picture_api_previews__preview_id__original_picture_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preview_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Preview Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Preview Original Picture",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
+    "/api/previews/{preview_id}/outputs/{output_id}/picture": {
+      "get": {
+        "operationId": "preview_picture_api_previews__preview_id__outputs__output_id__picture_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preview_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Preview Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "output_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Output Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Preview Picture",
+        "tags": [
+          "photos"
+        ]
+      }
+    },
     "/api/previews/{preview_id}/outputs/{output_id}/queue": {
       "post": {
         "operationId": "queue_preview_api_previews__preview_id__outputs__output_id__queue_post",
@@ -8404,16 +11519,30 @@
             "name": "source_kind",
             "required": true,
             "schema": {
-              "enum": [
-                "live-action",
-                "film",
-                "interlaced",
-                "black-and-white",
-                "animation",
-                "home-video"
+              "anyOf": [
+                {
+                  "enum": [
+                    "live-action",
+                    "film",
+                    "interlaced",
+                    "black-and-white",
+                    "animation",
+                    "home-video"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "photo",
+                    "web-photo",
+                    "old-photo",
+                    "drawing",
+                    "text"
+                  ],
+                  "type": "string"
+                }
               ],
-              "title": "Source Kind",
-              "type": "string"
+              "title": "Source Kind"
             }
           }
         ],
@@ -9016,10 +12145,40 @@
                   "type": "string"
                 },
                 {
+                  "enum": [
+                    "photo",
+                    "web-photo",
+                    "old-photo",
+                    "drawing",
+                    "text"
+                  ],
+                  "type": "string"
+                },
+                {
                   "type": "null"
                 }
               ],
               "title": "Source Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "media",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "video",
+                    "photo"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Media"
             }
           }
         ],
