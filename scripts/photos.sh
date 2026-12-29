@@ -89,6 +89,7 @@ check_photo_options() {
     [[ $gpu =~ ^[0-9]+$ ]] || die "--gpu must be a GPU number, as nvidia-smi lists them"
     [[ $scale =~ ^[24]$ ]] || die "--scale must be 2 or 4"
     [[ $engine =~ ^[a-z0-9-]*$ ]] || die "unknown model: $engine"
+    [[ -z $engine ]] || is_photo_model "$engine" || die "not a model for photos: $engine"
     for option in "${options[@]}"; do
         case $option in
             --clean=*) [[ $option =~ =(jpeg|noise)$ ]] || die "--clean must be jpeg or noise" ;;
@@ -96,6 +97,18 @@ check_photo_options() {
             --quality=*) [[ $option =~ =([1-9][0-9]?|100)$ ]] || die "--quality must be 1 to 100" ;;
         esac
     done
+}
+
+# is_photo_model <name>: one that enlarges photos, of the catalogue or of the owner's.
+is_photo_model() {
+    if has_own_model "$1"; then
+        own_model_is_for photo "$1"
+        return
+    fi
+    awk -F '\t' -v name="$1" '
+        NR == 1 { sub(/^# /, ""); for (i = 1; i <= NF; i++) column[$i] = i }
+        $column["id"] == name && $column["step"] == "upscale" && $column["media"] ~ /photo/ { found = 1 }
+        END { exit !found }' "$ROOT/models/engines.tsv"
 }
 
 # run_photos: with the names of cmd_photo. All photos in one start of the runner, which keeps the model loaded.
