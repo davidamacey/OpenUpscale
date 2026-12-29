@@ -66,6 +66,7 @@ class Enhancement:
     model: str
     scale: int
     version: str  # of OpenUpscale
+    settings: str = ""  # the others, as `name=value; name=value`
 
 
 def transfer(
@@ -119,10 +120,11 @@ def enhancement_of(path: Path) -> Enhancement | None:
     for entry in reversed(history):
         agent = str(entry.get("SoftwareAgent", ""))
         found = re.fullmatch(
-            r"model=(.*); scale=(\d+)", str(entry.get("Parameters", "")), re.DOTALL
+            r"model=(.*?); scale=(\d+)(?:; (.*))?", str(entry.get("Parameters", "")), re.DOTALL
         )
         if agent.startswith(f"{PROGRAM} ") and found:
-            return Enhancement(found[1], int(found[2]), agent.removeprefix(f"{PROGRAM} "))
+            version = agent.removeprefix(f"{PROGRAM} ")
+            return Enhancement(found[1], int(found[2]), version, found[3] or "")
     return None
 
 
@@ -220,7 +222,8 @@ def _history_entry(done: Enhancement) -> str:
     fields = {
         "Action": "edited",
         "SoftwareAgent": f"{PROGRAM} {done.version}",
-        "Parameters": f"model={done.model}; scale={done.scale}",
+        "Parameters": f"model={done.model}; scale={done.scale}"
+        + (f"; {done.settings}" if done.settings else ""),
         "When": datetime.now(UTC).strftime("%Y:%m:%d %H:%M:%S+00:00"),
     }
     # In a structure these have a meaning of their own unless `|` stands before them.

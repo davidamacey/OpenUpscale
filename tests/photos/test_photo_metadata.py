@@ -130,7 +130,9 @@ def test_the_history_gets_one_entry_more(tmp_path: Path) -> None:
 
 
 def test_a_model_name_with_braces_and_commas_comes_back(tmp_path: Path) -> None:
-    done = metadata.Enhancement(model="my {own}, [2x] | model", scale=4, version="1.0")
+    done = metadata.Enhancement(
+        model="my {own}, [2x] | model", scale=4, version="1.0", settings="clean=no; source=5 bytes"
+    )
     target = result(tmp_path)
     metadata.transfer(make.camera_jpeg(tmp_path / "in.jpg"), target, size=(96, 64), done=done)
     assert metadata.enhancement_of(target) == done
