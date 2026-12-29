@@ -14,7 +14,8 @@ import pytest
 from app.models import utcnow
 from app.services.cards import worker_name
 from app.services.dispatch import DOWNLOAD_QUEUE, GPU_QUEUE, CeleryDispatcher
-from conftest import job_body
+from app.worker import process
+from conftest import install, job_body
 
 ROOT = Path(__file__).resolve().parents[2]
 WAIT_S = 5
@@ -138,3 +139,16 @@ def test_a_command_that_fails_is_reported_as_failed(client, context, monkeypatch
     task = client.get("/api/system/smoke").json()
     assert task["status"] == "failed"
     assert log in task["log"]
+
+
+def test_the_smoke_test_of_a_video_leaves_out_the_models_for_photos(client, context, monkeypatch):
+    from app.worker import maintenance
+
+    install(context.settings, context.sessions, "bhi-dat2", "text2hd", "x4plus")
+    client.post("/api/system/smoke")
+    ran = []
+    monkeypatch.setattr(
+        maintenance.process, "run", lambda cmd, **_: ran.append(cmd) or process.Done(0, "")
+    )
+    maintenance.smoke(context)
+    assert {"span", "x4plus"} <= set(ran[0]) and "text2hd" not in ran[0]

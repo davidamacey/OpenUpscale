@@ -82,7 +82,7 @@ def _start(session: Session, dispatcher: Dispatcher) -> None:
 
 
 def _card(session: Session, settings: Settings, engine_id: str) -> schemas.Engine:
-    return next(e for e in engines.listing(session, settings, None) if e.id == engine_id)
+    return next(e for e in engines.listing(session, settings) if e.id == engine_id)
 
 
 def download(

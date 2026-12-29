@@ -59,7 +59,7 @@ def profiles(session: Session) -> list[schemas.Profile]:
 def set_profile(
     session: Session, settings: Settings, source_kind: str, request: schemas.ProfileRequest
 ) -> schemas.Profile:
-    engines.require_known(settings, request.engine)
+    engines.require_known(settings, request.engine, engines.medium_of(source_kind))
     round_key = None
     if request.round_id:
         found = rounds.key_of(session, request.round_id)

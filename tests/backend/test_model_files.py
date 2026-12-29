@@ -253,6 +253,14 @@ def test_every_suggested_model_is_fetched_at_once(shop):
         "anime6b": "missing",
         "vsr": "built-in",
         "vsr-ultra": "built-in",
+        "bhi-dat2": "missing",
+        "bhi-dat2-clean": "missing",
+        "public2x": "missing",
+        "hfa2k": "missing",
+        "text2hd": "missing",
+        "dejpg": "missing",
+        "fbcnn": "missing",
+        "scunet": "missing",
     }
 
 
@@ -265,6 +273,4 @@ def test_the_cards_say_what_a_model_is_for(client):
     assert span["licence_page"].startswith("https://")
     assert cards["lanczos"]["licence_page"] is None
     assert {e["cost"] for e in cards.values()} <= {"light", "medium", "heavy", "extreme"}
-    # Those for photos only wait for the pages that can use them.
-    videos = {name for name, engine in engines.catalogue().items() if "video" in engine.media}
-    assert set(cards) == videos < set(engines.catalogue())
+    assert set(cards) == set(engines.catalogue())
