@@ -33,3 +33,4 @@ The first run of a model on a card is slower, because its engine is built once f
 - Not sure which model? [Compare them blind](../command-line/compare.md).
 - Files too large, or for an older player? [The finished file](../quality/finished-file.md).
 - Rather use a page than a terminal? [The web app](../web-app/overview.md).
+- Photos? [Photos](../photos.md).

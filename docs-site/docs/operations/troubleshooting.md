@@ -32,9 +32,18 @@ Start with this. It changes nothing, and each problem comes with a line that fix
 | it is HDR | not supported yet |
 | the output folder is inside the source or a media folder | choose another with `-o` |
 
-## A video waits
+## A photo is refused or fails
 
-The queue page says why: a card with too little free memory, a card that is switched off, too little disk space, or a paused queue.
+| Reason | What to do |
+| --- | --- |
+| a camera RAW, GIF, JPEG XL, HDR photo or animation | export it as TIFF, PNG or JPEG first ([which files](../photos.md#which-files)) |
+| the result would be too large | `--scale 2`, or **Size** 2x |
+| transparent, and JPEG was asked for | `png` or `tiff` |
+| the runner cannot make photos (`doctor`) | `./setup-openupscale.sh` |
+
+## A video or photo waits
+
+The queue page says why: a card with too little free memory, a card that is switched off, too little disk space, or a paused queue. Photos also wait while a large video model fills the card.
 
 ## The picture
 

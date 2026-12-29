@@ -2,6 +2,8 @@
 
 There is no best model for everything. Start from the kind of source, preview, and let a [blind round](../web-app/judging.md) decide.
 
+The table below is for videos. For photos, see [which model](../photos.md#which-model).
+
 | Source | Start with | Why |
 | --- | --- | --- |
 | live-action TV or DVD rips, film, black and white | `span` | made for live action with compression damage |

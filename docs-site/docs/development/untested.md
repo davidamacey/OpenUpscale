@@ -10,6 +10,10 @@
 | AV1 on the graphics card | built, never run: the machine it was made on has no card with an AV1 encoder (RTX 40 or newer). Its quality numbers are derived from HEVC's |
 | split-frame encoding above 2112 lines | built; the gain on cards with several encoders is not measured |
 | uploads of many GB, and from phones | the parts, breaks and limits are tested with small files on one machine |
+| the web app on a real phone | laid out for narrow screens, not tried on real phones |
+| which model is best for each kind of photo, and the default `x4plus` | no blind test yet; the advice comes from a few photos looked at by eye |
+| speed of photos | only measured on a busy machine, so no figures are given |
+| photos from many cameras and phones | formats, colour and metadata are tested on generated files |
 | motion detection | tested on generated clips; not confirmed on a range of real episodes. Fast pans in interlaced video and mostly still film are the weak spots |
 | files that mix film and video | one motion mode for the whole file |
 | HDR | refused |
@@ -20,7 +24,7 @@ Encoding was measured on short clips, and speeds on one machine. The pages with 
 
 ## What is next
 
-1. A pilot: blind rounds for each kind of source, to replace the suggestions by results.
+1. A pilot: blind rounds for each kind of source and of photo, to replace the suggestions by results.
 2. A full season from start to end, with playback and restarts checked.
 3. Models that look at several pictures at once, for scenes that single-picture models fail on.
 4. Measurements on newer cards, AV1 first.
