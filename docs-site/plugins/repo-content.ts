@@ -9,7 +9,8 @@
  *   <!-- generate: models|weights|settings|routes|help -->   made from the file that the program itself reads
  *
  * A file or section that is gone fails the build. Links in included text go to the page that shows their target, or
- * else to the file on GitHub. Docusaurus calls this for every page:
+ * else to the file on GitHub; a picture under docs-site/static/ is shown from the site. Docusaurus calls this for
+ * every page:
  * https://docusaurus.io/docs/api/docusaurus-config#markdown
  */
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
@@ -23,6 +24,7 @@ import {generators} from './generators';
 const SITE = path.resolve(__dirname, '..');
 const REPO = path.resolve(SITE, '..');
 const PAGES = path.join(SITE, 'docs');
+const STATIC = 'docs-site/static/';
 
 const DIRECTIVE = /^<!-- (include|include-if-present|generate): ([^\s#]+)(?:#(\S+))?( lead)? -->$/;
 const LINK = /(!?\[[^\]]*\])\(([^)\s#]*)(#[^)\s]*)?\)/g;
@@ -101,6 +103,8 @@ function relink(line: Line, file: string, page: string, places: Place[]): string
   return line.text.replace(LINK, (whole, label: string, target: string, hash = '') => {
     if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return whole;
     const wanted = target ? path.posix.join(path.posix.dirname(file), target) : file;
+    // A picture of the site, shown by a document that GitHub shows too.
+    if (wanted.startsWith(STATIC)) return `${label}(/${wanted.slice(STATIC.length)})`;
     // One page's link to another is right as it is.
     if (path.join(REPO, file) === page && path.join(REPO, wanted).startsWith(PAGES)) return whole;
     const anchor = hash.slice(1);

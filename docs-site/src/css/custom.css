@@ -8,6 +8,7 @@
   --ifm-color-primary-lighter: #3390ea;
   --ifm-color-primary-lightest: #66aef0;
   --ifm-code-font-size: 95%;
+  --band-background: #eef3f9;
 }
 
 [data-theme='dark'] {
@@ -20,6 +21,7 @@
   --ifm-color-primary-lightest: #aad3ff;
   --ifm-background-color: #09090b;
   --ifm-background-surface-color: #18181b;
+  --band-background: #131316;
 }
 
 .markdown th {

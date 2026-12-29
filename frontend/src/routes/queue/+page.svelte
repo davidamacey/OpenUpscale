@@ -37,7 +37,10 @@
 </script>
 
 <PageShell title={waiting ? `Queue (${waiting} waiting)` : 'Queue'}>
-  <PageHeader title="Queue" description="What is being upscaled, one at a time on each card.">
+  <PageHeader
+    title="Queue"
+    description="What is being upscaled. Each card takes one video at a time. Photos can run beside it."
+  >
     {#snippet actions()}
       <a href={resolve('/videos')} class="btn">Add videos</a>
       <a href={resolve('/photos')} class="btn">Add photos</a>

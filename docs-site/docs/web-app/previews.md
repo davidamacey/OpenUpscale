@@ -1,5 +1,7 @@
 # Previews
 
+This page is about videos; a photo preview shows a [part of the photo](../photos.md#look-at-a-part-first).
+
 **Preview**, the third step on Videos, makes 3 to 15 seconds with the settings as they are now. The preview goes before the next video in the queue.
 
 - You see it in step with the original and a plain resize.

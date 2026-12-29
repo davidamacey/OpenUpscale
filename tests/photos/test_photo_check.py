@@ -137,6 +137,23 @@ def test_fine_detail_is_not_a_drift(tmp_path: Path) -> None:
     assert 0 < mean <= 1 and worst <= 3
 
 
+def test_the_edge_counts_for_no_more_than_its_pixels(tmp_path: Path) -> None:
+    """Two lines at the edge are not a square of 64 pixels, whatever the size of the photo is."""
+    picture = np.full((138, 138, 3), 128, np.uint8)
+    result = doubled(picture)
+    result[:, -4:] = result[-4:] = 150
+    _, worst = check(saved(tmp_path, photo_of(result)), photo_of(picture), 2)
+    assert 0 < worst < 1.5
+
+
+def test_a_wrong_colour_in_the_corner_fails(tmp_path: Path) -> None:
+    picture = np.full((138, 138, 3), 128, np.uint8)
+    result = doubled(picture)
+    result[-128:, -128:] = (150, 128, 128)
+    with pytest.raises(CheckFailed, match="worst block"):
+        check(saved(tmp_path, photo_of(result)), photo_of(picture), 2)
+
+
 def test_a_tint_in_a_grey_picture_fails(tmp_path: Path) -> None:
     grey = smooth()[:, :, :1]
     lighter = (doubled(grey).astype(int) + 8).astype(np.uint8)

@@ -49,8 +49,11 @@ def create(
 ) -> Preview:
     """Stored; the lane of a card finds it by itself (worker/photos.py)."""
     recipes = [photos.recipe(session, settings, asked) for asked in request.settings]
-    if any(recipe in recipes[:i] for i, recipe in enumerate(recipes)):
-        raise Invalid("choose settings that differ")
+    if len({recipe.work for recipe in recipes}) < len(recipes):
+        # What is it, file type and quality alone change nothing in the picture.
+        raise Invalid(
+            "two of the settings give the same picture: choose another model, size or clean-up"
+        )
     source = media.resolve_photo(settings, request.root, request.path)
     facts = photo_files.facts(settings, source)
     for recipe in recipes:

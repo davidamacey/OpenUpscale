@@ -117,6 +117,22 @@
     return found;
   });
   const changed = $derived(Object.keys(overrides).length > 0);
+  /** What will be made. The preset says it of itself; of one with changes the server is asked. */
+  let changedSummary = $state('');
+  $effect(() => {
+    if (!changed) return;
+    let stale = false;
+    api.presetSummary(preset.id, $state.snapshot(overrides)).then(
+      ({ summary }) => {
+        if (!stale) changedSummary = summary;
+      },
+      (err: unknown) => toast.error(errorText(err))
+    );
+    return () => {
+      stale = true;
+      changedSummary = '';
+    };
+  });
   const own = $derived({
     // A model nobody picked goes on following what is judged best.
     engine: overrides.engine ?? preset.engine,
@@ -249,7 +265,11 @@
       <SuggestSettings {root} {path} {presets} onuse={take} />
     {/if}
     <p class="text-body text-fg-2">
-      {preset.summary}{changed ? ', with your changes' : ''}.
+      {#if !changed}
+        {preset.summary}.
+      {:else if changedSummary}
+        {changedSummary}, with your changes.
+      {/if}
       {#if !overrides.engine}<span class="chip">{preset.basis_label}</span>{/if}
     </p>
 

@@ -210,7 +210,8 @@ export function resetServer(): void {
 http.defaults.adapter = async (config) => {
   const address = `${config.method?.toUpperCase()} ${config.url}`;
   const body: unknown = config.data ? JSON.parse(config.data as string) : undefined;
-  if (config.method !== 'get') changes.push([address, body]);
+  // A summary is asked with a body, and changes nothing.
+  if (config.method !== 'get' && !config.url?.endsWith('/summary')) changes.push([address, body]);
   const base = { headers: {}, statusText: '', config };
   try {
     const reply = answers[address] ?? (() => refuse(404, `nothing answers ${address}`));

@@ -7,7 +7,7 @@ What you prefer is set here. What belongs to the machine is in the [settings fil
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Preset to start with | the one made for the media folder | the preset a video begins with, until you choose another for that folder |
-| Space to keep free | 10 GB | no video starts while the output folder has less |
+| Space to keep free | 10 GB | no video or photo starts while the output folder has less |
 | Card memory to find free | 5 GB | a card with less takes no work until other programs have left it |
 
 ## Uploads

@@ -1,20 +1,36 @@
 # Changelog
 
 Format: [Keep a Changelog](https://keepachangelog.com/). In plain words, with what is and is not tested:
-release notes [0.2.0](docs/releases/v0.2.0.md), [0.1.1](docs/releases/v0.1.1.md), [0.1.0](docs/releases/v0.1.0.md).
+release notes [0.3.0](docs/releases/v0.3.0.md), [0.2.0](docs/releases/v0.2.0.md), [0.1.1](docs/releases/v0.1.1.md), [0.1.0](docs/releases/v0.1.0.md).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
 ### Added
 
+- `./openupscale.sh photo` makes photos, and folders of them, 2x or 4x: JPEG, PNG, TIFF, WebP, AVIF and HEIC in; JPEG, PNG or TIFF out. Colours, depth, transparency and
+  metadata are kept; `--no-location` leaves out where a photo was taken. [Photos](docs/photos.md) says what is kept, converted and dropped.
+- A **Photos** section in the web app: upload or choose, set up, preview a part at true size, queue, compare and download. Photos run beside videos on a card that has room.
+- Blind rounds of photos on the **Judge** page, and a model for each kind of photo. There is no AI grade for photos.
+- Models for photos: `webphoto`, `bhi-dat2`, `anime6b`, `text2hd`, and cleaning first with `--clean jpeg` or `--clean noise`; four more on trial for comparison. `webphoto`
+  and `anime6b` can be chosen for videos too, where they are untested.
+- `add-model --media photo` or `both` adds a model of your own for photos.
 - Upload photos and videos, files or a whole folder, from a computer or a phone. A broken upload goes on where it stopped. No media folder has to be mounted for it.
 - Download one finished file, or a batch as a zip.
 - `UPLOADS`, `UPLOAD_DIR`, `UPLOAD_MAX_TOTAL_GB` and `UPLOAD_KEEP_DAYS` in `.env`. Uploads are on, bounded to 100 GB, and deleted 7 days after their last use. Setup and `doctor` say so
   when the page is open to your network without a passphrase.
+- The logo opens an **About** window: version, links, licences of the models, and a report for help.
+- `scripts/photo_bench.py` measures photos on a card.
 
 ### Changed
 
-- Videos and Photos also list the batches that finished before the page was opened.
+- The web app has **Videos** and **Photos** first, and opens the one you used last. Videos go through the same steps as photos, and both list their results and the batches
+  that finished before.
+- The queue and the models page hold videos and photos, with a filter.
+- Setup also downloads the photo models (about 320 MB).
+- The api container may use 4 GB of memory (2 GB before), to read large photos.
+- `upscale` and `preview` refuse a photo and name `photo` instead.
 
 ## [0.2.0] - 2026-12-28
 
@@ -183,6 +199,8 @@ The first release. "Changed", "Removed" and "Fixed" speak to those who used a co
 - `scripts/scan_images.sh` fails on HIGH and CRITICAL vulnerabilities and refuses an image that was not built from the
   files here. A hook refuses private addresses, e-mails and credentials at commit.
 
-[Unreleased]: https://github.com/davidamacey/OpenUpscale/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/davidamacey/OpenUpscale/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/davidamacey/OpenUpscale/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/davidamacey/OpenUpscale/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/davidamacey/OpenUpscale/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/davidamacey/OpenUpscale/releases/tag/v0.1.0

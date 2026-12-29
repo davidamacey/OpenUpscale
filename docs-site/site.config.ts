@@ -4,7 +4,7 @@ const githubRepo = 'https://github.com/davidamacey/OpenUpscale';
 
 export const siteConfig = {
   title: 'OpenUpscale',
-  tagline: 'Make old video sharper and bigger, on your own NVIDIA graphics card',
+  tagline: 'Make old video and photos sharper and bigger, on your own NVIDIA graphics card',
   favicon: 'img/favicon.svg',
 
   // GitHub Pages deployment target.

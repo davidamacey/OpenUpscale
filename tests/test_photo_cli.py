@@ -338,6 +338,17 @@ def test_the_shell_knows_the_extensions_and_the_default_of_the_package() -> None
     assert f"{formats.DEFAULT_PHOTO_ENGINE} (default)" in shown
 
 
+def test_the_general_help_lists_the_options_of_photo() -> None:
+    parser = (ROOT / "scripts/photos.sh").read_text().split("check_photo_options()")[0]
+    arms = re.findall(r"^ +(-[-a-z |]+)\)", parser, re.MULTILINE)
+    accepted = {name for arm in arms for name in re.findall(r"--?[a-z][a-z-]*", arm)}
+    shown = subprocess.run([SCRIPT, "help"], capture_output=True, text=True, check=True).stdout
+    section = shown.partition("\nPhoto options")[2].split("\n\n")[0]
+    listed = set(re.findall(r"^  (--?[a-z][a-z-]*)", section, re.MULTILINE))
+    assert listed == accepted
+    assert f"{formats.DEFAULT_PHOTO_ENGINE} (default)" in section
+
+
 def test_ctrl_c_leaves_no_part_of_a_result(bench: Bench) -> None:
     for number in range(4):
         bench.photo(f"{number}.png")

@@ -17,6 +17,9 @@ with only the motion repair every engine gets first: interlaced sources are dein
 telecined film goes back to its film frames, progressive video is untouched. A round rendered before 2026-12-27 gets
 its originals by itself, cut again from the source, once the worker has nothing queued.
 
+**Photos** are judged the same way: on **Photos**, preview a part of a photo and add it to the next round, then make the
+round on **Judge** ([photos.md](photos.md#judge-models-on-your-own-photos)). There is no AI grade for photos.
+
 A 10 s clip with six engines at 1080p took about six minutes on an A6000 with the server heavily loaded
 (2026-12-26). `anime` is for animation.
 
@@ -85,7 +88,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 The tests generate their own clips. They cover motion detection, exact recovery of telecined pictures,
 field-rate deinterlacing, a whole run with the plain-resize engine, the blind comparison, and the engine call
-(with a stand-in for Docker). They do not run a model. Motion detection is sampled on 12 kinds of lossy clip; all 48
+(with a stand-in for Docker). For photos they cover reading and writing every format, colour and metadata
+(`tests/photos/`), the command line (`tests/test_photo_cli.py`) and tiling with a small model (`tests/test_tiles.py`);
+the photo tests need ExifTool (`libimage-exiftool-perl`). They do not run a real model. Motion detection is sampled on 12 kinds of lossy clip; all 48
 run with `.venv/bin/pytest -m motion_grid tests/test_motion.py`, by itself when a merge changes `scripts/motion.sh`.
 
 The web pages are tested in a simulated browser with a stand-in API: `npm --prefix frontend test`. That browser plays no
@@ -96,8 +101,8 @@ video, so look at the viewer in a real one (Firefox and Chromium) after changing
 Check the cards are free (`nvidia-smi`), then:
 
 ```bash
-scripts/gpu_tests.sh 0      # the runner's route through the card, in the runner image
-scripts/gpu_smoke.sh 0      # each engine on a 2 s generated clip: size and frame count
+scripts/gpu_tests.sh 0      # the runner's route through the card and the photo models, in the runner image
+scripts/gpu_smoke.sh 0      # each engine on a 2 s generated clip: size and frame count; two on a photo
 scripts/bench.py "<video>" --gpu 0   # every engine end to end on one video
 ```
 
@@ -108,6 +113,9 @@ precision in PyTorch. An engine passes at 50 dB or more with no value further of
 runs on the first 8 pictures of every normal run, and an engine that fails it is replaced by the next: TensorRT,
 then PyTorch, then PyTorch in full precision. `--engines span,anime` runs some, `--no-check` skips the comparison.
 NVIDIA's licence keeps timings of its VSR private: do not publish those rows.
+
+`scripts/photo_bench.py --gpu 0` times the photo models by size and format on generated photos. On a busy machine its
+figures are worthless.
 
 Three more scripts go wider, on clips of your own ([how to run and read each one](reproduce.md)):
 
@@ -192,3 +200,11 @@ languages, subtitles and closed captions.
 For an image model that [Spandrel](https://github.com/chaiNNer-org/spandrel) can load: describe it in
 `models/engines.tsv`, which the web app offers its models from, add its weights to `models/manifest.tsv` and `SPANDREL_WEIGHTS` in `runner/weights.py`, its name to `engines` in `openupscale.sh` and
 `ENGINES` in `runner/upscale_frames.py`, and to `scripts/gpu_smoke.sh`.
+
+For a photo model, the row in `models/engines.tsv` says `photo` (or `video,photo`) under `media`, `upscale` or `clean`
+under `step`, and the tile and margin in pixels that it is cut into; a licence that asks for a credit needs the `credit`
+line. Its weights go in the group `photo` of `models/manifest.tsv` (`photo-trial` while it is not to be downloaded by
+setup) and in `PHOTO_WEIGHTS` in `runner/weights.py`, or `SPANDREL_WEIGHTS` when it serves videos too. It runs in full
+precision unless `HALF` in `runner/photo_models.py` says otherwise: add it there only after `tests/gpu/test_tiles.py`
+shows that half precision gives the same picture. A cleaning model also needs its choice in the app
+(`backend/app/services/photo_options.py`) and on the command line (`--clean`).

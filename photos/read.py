@@ -10,7 +10,7 @@ import numpy as np
 from photos.decode import Decoded, decode
 from photos.formats import Refused
 from photos.inspect import Facts, inspect
-from photos.libvips import pyvips
+from photos.libvips import pyvips, why
 
 
 @dataclass(frozen=True)
@@ -36,7 +36,7 @@ def load(path: Path, facts: Facts) -> Photo:
         decoded = decode(path, facts)
         return _materialise(decoded)
     except pyvips.Error as error:
-        raise Refused(f"it is damaged: {error.detail.strip() or error.message}") from error
+        raise Refused(f"it is damaged: {why(error)}") from error
 
 
 def _materialise(decoded: Decoded) -> Photo:

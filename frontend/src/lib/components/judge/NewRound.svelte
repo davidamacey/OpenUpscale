@@ -163,7 +163,7 @@
 
   <label class="flex items-center gap-2 text-body">
     <input type="checkbox" bind:checked={heldOut} />
-    Held-out clips (counted by the six of eight rule)
+    Held-out {media === 'photo' ? 'parts' : 'clips'} (counted by the six of eight rule)
   </label>
 
   <fieldset>

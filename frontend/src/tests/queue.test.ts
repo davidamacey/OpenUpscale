@@ -144,6 +144,7 @@ describe('queueing', () => {
 
   it('sends only what differs from the preset, and drops a depth the codec lacks', async () => {
     answer('POST /jobs', () => queued(1));
+    answer('POST /presets/live-action/summary', () => ({ summary: 'H.264 in MKV' }));
     form(false);
     await userEvent.click(screen.getByText('Change settings'));
     await userEvent.selectOptions(screen.getByLabelText('Quality'), 'best');
@@ -153,7 +154,7 @@ describe('queueing', () => {
     expect(screen.getByLabelText('Bit depth')).toHaveValue('8');
     expect(screen.getByRole('option', { name: '10 (not with H264)' })).toBeDisabled();
     expect(screen.getByRole('option', { name: 'Av1 (no encoder)' })).toBeDisabled();
-    expect(screen.getByText(/with your changes/)).toBeVisible();
+    expect(await screen.findByText(/with your changes/)).toBeVisible();
     await queue();
     const output_settings = { ...WRITTEN, quality: 'best', codec: 'h264' };
     expect(changes).toEqual([
@@ -434,5 +435,12 @@ describe('the Queue page', () => {
     views([], [job('w1', 'queued')], [], held);
     expect(await screen.findByText(/the queue is paused/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Resume the queue' })).toBeVisible();
+  });
+});
+
+describe('the queue page', () => {
+  it('says that photos can run beside a video', () => {
+    render(QueuePage);
+    expect(screen.getByText(/one video at a time/)).toHaveTextContent('Photos can run beside it');
   });
 });

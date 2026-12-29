@@ -1,5 +1,7 @@
 # Using OpenUpscale
 
+This page is about installing, videos and the web app. Photos have [a page of their own](photos.md).
+
 ## Install
 
 `./setup-openupscale.sh` checks the machine, says what it will download and how big it is, then installs only what is missing. Run it again at any time. The images come from [Docker Hub](#published-images) and nothing is built. With `--build` they are built on your machine; after updating the code, add `--rebuild` to build them again. Settings are saved only when the whole run succeeds.
@@ -7,7 +9,7 @@
 | Installed | Download | On disk |
 | --- | --- | --- |
 | web app and command line (images from Docker Hub) | 7 GB | 13 GB |
-| model weights | 420 MB | 420 MB |
+| model weights: video, photo and AI grade (without the web app 470 MB) | 740 MB | 740 MB |
 | or, with `--build`: the model runner and the app built here | 9 GB | 16 GB |
 
 For scripts, add `--yes` (nothing is asked) and give the choices as options:
@@ -22,7 +24,7 @@ Docker, the NVIDIA driver, the [NVIDIA Container Toolkit](https://docs.nvidia.co
 
 ## When something is wrong
 
-`./openupscale.sh doctor` checks ffmpeg and NVENC, Docker and its NVIDIA runtime, the GPUs and their free memory, images, weights, disk space and the web app. Every problem comes with a fix line.
+`./openupscale.sh doctor` checks ffmpeg and NVENC, Docker and its NVIDIA runtime, the GPUs and their free memory, images and whether they can make photos, weights, disk space and the web app. Every problem comes with a fix line.
 
 ## What it does
 
@@ -42,7 +44,7 @@ Docker, the NVIDIA driver, the [NVIDIA Container Toolkit](https://docs.nvidia.co
 
 ## A model of your own
 
-`./openupscale.sh add-model model.safetensors --name "Mine 2x" --licence CC-BY-4.0 --source https://example.org/mine` adds an upscaling model that [Spandrel](https://github.com/chaiNNer-org/spandrel) can read. It is copied, run on a test picture, and kept only if the result is a proper picture and it needs no more than 4.5 GB of graphics memory. The command prints its id, here `own-mine-2x`, for `--model` and `compare --models`. The web app lists it by itself, for blind rounds, previews and the queue.
+`./openupscale.sh add-model model.safetensors --name "Mine 2x" --licence CC-BY-4.0 --source https://example.org/mine` adds an upscaling model that [Spandrel](https://github.com/chaiNNer-org/spandrel) can read. It is copied, run on a test picture, and kept only if the result is a proper picture and it needs no more than 4.5 GB of graphics memory. The command prints its id, here `own-mine-2x`, for `--model` and `compare --models`. `--media photo` or `--media both` makes it a model for [photos](photos.md) (`--engine own-mine-2x`); without it, it is for videos. The web app lists it by itself, for blind rounds, previews and the queue.
 
 - Only `.safetensors`, up to 1 GB. Other formats can run code when they are opened.
 - It runs in PyTorch in full precision, so it is slower than a built-in model of the same size.
@@ -94,7 +96,7 @@ What belongs to the machine is in `.env`, the only settings file, which setup wr
 
 ### Who can open it
 
-The page listens on this machine only, and asks nobody to sign in. `APP_BIND=0.0.0.0` in `.env` opens it to your home network, where anybody can then use it, see your videos and upload files: set a passphrase first (below). It is made for a home network: do not put it on the internet.
+The page listens on this machine only, and asks nobody to sign in. `APP_BIND=0.0.0.0` in `.env` opens it to your home network, where anybody can then use it, see your videos and photos, upload files and download them: set a passphrase first (below). It is made for a home network: do not put it on the internet.
 
 It opens by the address of the machine or by any name, and other apps and scripts can call it. Only changes that a page of another web site asks for are refused. A reverse proxy must therefore pass on the `Host` it was asked for, or send `X-Forwarded-Host`.
 
@@ -125,8 +127,9 @@ A file is looked at before it is used, and its content decides what it is, not i
 | Where they are | `./uploads`, outside the media folders and the output folder | `UPLOAD_DIR` |
 | Free space that stays | 10 GB | **Settings** |
 | One upload | 5,000 files; a photo of up to 1 GB | fixed |
+| Batches downloaded as a zip at the same time | 2 | fixed |
 
-**Download** on a finished job saves its file, and **Download all** saves a batch as one zip file. The finished files also stay in the output folder: deleting an upload leaves them there, unless you tick that they go too.
+**Download** on a finished job saves its file, and **Download all** saves a batch as one zip file. The finished files also stay in the output folder: deleting an upload leaves them there, unless you tick that they go too. A photo that is part of a blind round without scores cannot be downloaded until the round is scored.
 
 Whoever can open the page can upload, see what others uploaded, and download: on a network you share, [set a passphrase](#who-can-open-it) or turn uploads off.
 
@@ -144,7 +147,9 @@ The app reads the media folders every hour, and at **Look for new videos**. The 
 
 The page shows what runs now with its speed and time left, what waits in its order, and what is finished. A waiting video can go to the top; a failed or cancelled one can be tried again with the settings it had, and starts from the beginning. Videos queued together can be cancelled together.
 
-**Pause after this file** lets the running file finish and starts no other, also after a restart. Blind rounds and the smoke test do not wait for the queue: they run before the next video. No video starts while less than 10 GB are free in the output folder; **Settings** changes that.
+Photos are in the same queue, which can show videos, photos or both. A card makes photos beside a video when it has room: at least 3 GB free, or more when **Card memory to find free** says so. So next to a large video model, photos wait.
+
+**Pause after this file** lets the running file finish and starts no other, also after a restart. Previews, blind rounds and the smoke test do not wait for the queue: they run before the next video. No video or photo starts while less than 10 GB are free in the output folder; **Settings** changes that.
 
 **More than one graphics card.** One card is the default. `./setup-openupscale.sh --gpu 0,2`, then `./openupscale.sh start`, gives the web app up to three, and each makes a video of its own at the same time. The numbers are those of `nvidia-smi`, and each card has its own worker with up to `WORKER_MEM_LIMIT` of memory. A card starts something new only while it has 5 GB of memory free (**Settings** changes that), so other programs on it are waited for, not crowded; the page says what a card waits for. **Settings** also switches a card off without a restart: it finishes its work and takes nothing new. A video can be given to one card under "Change settings"; otherwise the first free one takes it.
 
@@ -154,11 +159,11 @@ Plex is optional. Without it the browser uses pictures beside the videos, or a s
 
 ### Backups
 
-`scripts/backup.sh` saves the database (your scores, chosen models, presets and the queue) to `results/backups/` while the app runs; `scripts/backup.sh --restore FILE` puts one back and saves the present one first. Copy the folder to another disk, and `secrets/` and `.env` with it.
+`scripts/backup.sh` saves the database (your scores, chosen models, video and photo presets and the queue) to `results/backups/` while the app runs; `scripts/backup.sh --restore FILE` puts one back and saves the present one first. Copy the folder to another disk, and `secrets/` and `.env` with it. Uploaded files are not in it: they are in `UPLOAD_DIR` and are deleted some time after their last use anyway.
 
 ### Published images
 
-Setup takes the images from Docker Hub, in the version of the files you have, for the web app and the command line, and downloads every model (about 420 MB). It adds
+Setup takes the images from Docker Hub, in the version of the files you have, for the web app and the command line, and downloads the models (about 740 MB; without the web app 470 MB). It adds
 `docker-compose.prod.yml` to `COMPOSE_FILE` in `.env` and sets `IMAGE_TAG`. `--build` builds the images on your machine instead. An installation keeps what it was set up with, so an update never switches it.
 
 Run by `curl ... | bash`, it first downloads the files that run a release into `./openupscale` (`--dir DIR` chooses another folder) and starts the app at the end (`--no-start` does not).

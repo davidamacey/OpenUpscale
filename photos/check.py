@@ -66,31 +66,57 @@ def check(result: Path, source: Photo, scale: int) -> tuple[float, float]:
 
 def _drift(source: Photo, out: Photo, scale: int) -> tuple[float, float]:
     """The mean CIEDE2000 difference of the cells, and that of the worst block of cells."""
-    before, shown_before = _cells(source, _CELL)
-    after, shown_after = _cells(out, _CELL * scale)
-    shown = (shown_before > _SEEN) & (shown_after > _SEEN)
-    if not shown.max():
+    before, seen_before = _cells(source, _CELL)
+    after, seen_after = _cells(out, _CELL * scale)
+    seen = (seen_before.numpy() > _SEEN) & (seen_after.numpy() > _SEEN)
+    if not seen.any():
         return 0.0, 0.0
-    difference = _lab(before, source.profile).dE00(_lab(after, source.profile))
-    difference = shown.ifthenelse(difference, 0).cast("float").copy_memory()
-    mean = difference.avg() * 255 / shown.avg()
-    worst = _shrink(difference, _BLOCK).max()
-    return mean, worst
+    # A cell at the edge counts for the pixels it has.
+    share = coverage(*source.pixels.shape[:2], _CELL)
+    difference = _lab(before, source.profile).dE00(_lab(after, source.profile)).numpy()
+    difference = np.where(seen, difference, 0) * share
+    return float(difference.sum() / share[seen].sum()), _worst_block(difference, share)
+
+
+def coverage(height: int, width: int, side: int) -> np.ndarray:
+    """How much of each square of `side` pixels lies within a picture of this size: 1, or less at two edges."""
+    down, across = (
+        np.minimum(side, length - np.arange(0, length, side)) / side for length in (height, width)
+    )
+    return np.outer(down, across)
+
+
+def _worst_block(difference: np.ndarray, share: np.ndarray) -> float:
+    """The highest mean of a block. The last ones end where the picture does, so each is as large as the others."""
+    starts, ends = [], []
+    for length in difference.shape:
+        first = np.arange(0, max(length - _BLOCK, 0) + 1, _BLOCK)
+        starts.append(np.union1d(first, max(length - _BLOCK, 0)))
+        ends.append(np.minimum(starts[-1] + _BLOCK, length))
+
+    def sums(cells: np.ndarray) -> np.ndarray:
+        up_to = np.pad(cells.cumsum(0, np.float64).cumsum(1), ((1, 0), (1, 0)))
+        rows = up_to[ends[0]] - up_to[starts[0]]
+        return rows[:, ends[1]] - rows[:, starts[1]]
+
+    return float((sums(difference) / sums(share)).max())
 
 
 def _cells(photo: Photo, cell: int) -> tuple[pyvips.Image, pyvips.Image]:
     """The mean colour, 0 to 1, of each cell of `cell` pixels, over what is visible, and how much is.
 
-    Both are small and kept in memory, so that the full picture is gone through only here.
+    What is outside the picture is not visible. Both are small and kept in memory, so that the full picture is gone
+    through only here.
     """
     top = np.iinfo(photo.pixels.dtype).max
     colour = _image(photo.pixels) / top
     if photo.alpha is None:
-        means = _shrink(colour, cell).copy_memory()
-        return means, means.extract_band(0) * 0 + 1
-    alpha = _image(photo.alpha[:, :, None]) / top
-    visible = _shrink(alpha, cell).copy_memory()
-    means = _shrink(colour * alpha, cell) / (visible > 0).ifthenelse(visible, 1)
+        visible = pyvips.Image.new_from_array(coverage(*photo.pixels.shape[:2], cell))
+    else:
+        alpha = _image(photo.alpha[:, :, None]) / top
+        visible = _shrink(alpha, cell).copy_memory()
+        colour *= alpha
+    means = _shrink(colour, cell) / (visible > 0).ifthenelse(visible, 1)
     return means.copy_memory(), visible
 
 
@@ -103,10 +129,10 @@ def _image(array: np.ndarray) -> pyvips.Image:
 
 
 def _shrink(image: pyvips.Image, factor: int) -> pyvips.Image:
-    """Box averages; the last cells are filled up with the edge."""
+    """Box averages; the last cells are filled up with zeros."""
     width = -(-image.width // factor) * factor
     height = -(-image.height // factor) * factor
-    return image.embed(0, 0, width, height, extend="copy").shrink(factor, factor)
+    return image.embed(0, 0, width, height).shrink(factor, factor)
 
 
 def _lab(colour: pyvips.Image, profile: bytes | None) -> pyvips.Image:

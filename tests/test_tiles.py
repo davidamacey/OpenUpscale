@@ -123,6 +123,14 @@ def test_the_colour_of_the_source_is_kept():
     assert np.abs(drift[8:-8, 8:-8]).max() <= 2
 
 
+def test_a_line_at_the_edge_does_not_tint_what_is_beside_it():
+    """Scans end in one, and few photos have a multiple of 8 pixels: the last square is then mostly not there."""
+    pixels = np.full((90, 90, 3), 130, np.uint8)
+    pixels[:, -1] = pixels[-1] = 44
+    made = tiles.enlarge(photo(pixels), [Small(reach=1)], 2, never).pixels
+    assert np.abs(made[:170, :170].astype(int) - 130).max() <= 2
+
+
 def test_sixteen_bits_stay_sixteen_bits():
     ramp = np.linspace(0, DEEP, 300).astype(np.uint16)
     pixels = np.repeat(np.repeat(ramp[None, :, None], 40, 0), 3, 2)
@@ -141,6 +149,20 @@ def test_grey_goes_in_as_colour_and_comes_out_grey():
     assert made.pixels.shape == (180, 180, 1)
     same = tiles.enlarge(photo(np.repeat(source.pixels, 3, 2)), [Small()], 2, never)
     assert np.abs(values(made)[..., 0] - values(same)[..., 0]).max() <= 1
+
+
+def test_a_black_and_white_photo_kept_in_colour_gets_none():
+    """Most of them are such files. A model sees no reason to leave every pixel grey."""
+    model = Small()
+    model.shift[0], model.every = 0.1, 2
+    grey = noise(100, 90, 1)
+    made = tiles.enlarge(photo(np.repeat(grey, 3, 2)), [model], 2, never).pixels
+    assert made.shape == (200, 180, 3)
+    assert (made == made[:, :, :1]).all()
+    nearly = np.repeat(grey, 3, 2)
+    nearly[50, 50] = 200, 100, 100
+    made = tiles.enlarge(photo(nearly), [model], 2, never).pixels
+    assert (made != made[:, :, :1]).any()
 
 
 def test_transparency_is_resized_and_everything_else_is_handed_on():

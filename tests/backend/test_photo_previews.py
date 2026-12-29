@@ -78,7 +78,10 @@ def test_a_small_photo_is_shown_whole(client, settings):
 @pytest.mark.parametrize(
     ("asked", "where", "why"),
     [
-        ([{}, {}], {}, "differ"),
+        ([{}, {}], {}, "the same picture"),
+        # Both mean the same model, until rounds have found a better one for either.
+        ([{"kind": "photo"}, {"kind": "old-photo"}], {}, "the same picture"),
+        ([{}, {"settings": {"quality": 80}}], {}, "the same picture"),
         ([{}], {"area": {"x": 2900, "y": 0, "w": 200, "h": 200}}, "not inside"),
         ([{"engine": "vsr"}], {}, "unknown engine"),
         ([{}], {"path": "none.png"}, "no such file"),

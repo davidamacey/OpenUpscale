@@ -69,7 +69,34 @@
       <dl class="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
         {#each engines as engine (engine.id)}
           <dt class="text-fg-3">{engine.name}</dt>
-          <dd>{engine.licence}</dd>
+          <dd>
+            {engine.licence}
+            {#if engine.credit}
+              <p class="text-meta break-words text-fg-3">{engine.credit}</p>
+              <p class="flex gap-3 text-meta">
+                <a
+                  class="underline"
+                  href={engine.page}
+                  target="_blank"
+                  rel="external noreferrer"
+                  aria-label="About this model: {engine.name}"
+                >
+                  About this model
+                </a>
+                {#if engine.licence_page}
+                  <a
+                    class="underline"
+                    href={engine.licence_page}
+                    target="_blank"
+                    rel="external noreferrer"
+                    aria-label="Licence of {engine.name}"
+                  >
+                    Licence
+                  </a>
+                {/if}
+              </p>
+            {/if}
+          </dd>
         {/each}
       </dl>
     </details>

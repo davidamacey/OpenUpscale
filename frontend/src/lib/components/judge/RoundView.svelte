@@ -35,10 +35,12 @@
   let stop = () => {};
 
   const clip = $derived(round?.clips[index]);
+  /** What one of the round's clips is called: of a photo it is a part. */
+  const noun = $derived(round?.media === 'photo' ? 'Part' : 'Clip');
   const left = $derived(round ? unmarked(round, draft) : 0);
   const unplayable = $derived(
     round?.clips.flatMap((c, i) =>
-      c.outputs.filter((o) => broken[o.id]).map((o) => `clip ${i + 1}, ${o.label}`)
+      c.outputs.filter((o) => broken[o.id]).map((o) => `${noun.toLowerCase()} ${i + 1}, ${o.label}`)
     ) ?? []
   );
 
@@ -117,7 +119,7 @@
     title={round.name}
     description="{kindLabel(round.source_kind)}, {round.scale
       ? `${round.scale}x`
-      : `${round.height}p`}{round.held_out ? ', held-out clips' : ''}"
+      : `${round.height}p`}{round.held_out ? `, held-out ${noun.toLowerCase()}s` : ''}"
   >
     {#snippet actions()}
       <a href={resolve('/judge')} class="btn">All rounds and results</a>
@@ -129,7 +131,7 @@
   {:else if clip}
     <div class="space-y-4">
       {#if round.clips.length > 1}
-        <div class="flex flex-wrap gap-1" role="group" aria-label="Clip">
+        <div class="flex flex-wrap gap-1" role="group" aria-label={noun}>
           {#each round.clips as c, i (c.id)}
             <button
               type="button"
@@ -137,7 +139,8 @@
               aria-pressed={i === index}
               onclick={() => (index = i)}
             >
-              Clip {i + 1}
+              {noun}
+              {i + 1}
             </button>
           {/each}
         </div>

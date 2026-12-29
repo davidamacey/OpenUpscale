@@ -8,7 +8,7 @@ from pathlib import Path
 from photos.decode import Decoded, decode
 from photos.formats import MAX_RESULT_PIXELS, Refused
 from photos.inspect import inspect
-from photos.libvips import pyvips
+from photos.libvips import pyvips, why
 
 # The most a WebP holds (https://developers.google.com/speed/webp/faq).
 MAX_SIDE = 16_383
@@ -51,7 +51,7 @@ def picture(
             raise ValueError(f"a side is over {MAX_SIDE} pixels: ask for an area or a smaller size")
         return image.webpsave_buffer(lossless=lossless, keep=0)
     except pyvips.Error as error:
-        raise Refused(f"it is damaged: {error.detail.strip() or error.message}") from error
+        raise Refused(f"it is damaged: {why(error)}") from error
 
 
 def _shown(decoded: Decoded) -> pyvips.Image:

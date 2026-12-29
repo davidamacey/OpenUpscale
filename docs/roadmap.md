@@ -3,7 +3,7 @@
 The one plan for this repo, in order. Each stage ends with a gate; do not start the next one until it passes.
 Evidence: [research index](research/README.md).
 
-**Where it stands, 28 December 2026 (version 0.2.0):**
+**Where it stands, 29 December 2026 (version 0.3.0):**
 
 | Stage | State |
 | --- | --- |
@@ -13,6 +13,7 @@ Evidence: [research index](research/README.md).
 | 4 One season, then batch | whole episodes ran through the queue, on one card and on two at once ([what was checked](models.md#what-was-checked)); a season in one go did not |
 | 5 Extras | the web app is built; SeedVR2 was tried and removed in 0.2.0 as too slow; no face pass, by choice |
 | 6 Speed | done in Python: pictures stay on the card and TensorRT runs the models ([comparison](comparison.md)). Rust is not planned ([why](design/rust_engine_option.md)) |
+| Photos | 0.3.0: [photos](photos.md) on the command line and in the web app, uploads and downloads. **Open:** a blind test to choose the default model ([plan](design/image_upscaling_plan.md#11-phases-and-lanes)); until then `x4plus` |
 
 What was tested and what was not: [handover](handover.md#what-is-verified-and-what-is-not).
 

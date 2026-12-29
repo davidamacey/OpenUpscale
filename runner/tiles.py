@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol
 import numpy as np
 import pyvips
 
+from photos.check import coverage
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
 
@@ -105,6 +107,8 @@ def _together(
     rows, columns = (_mirrored(length, tile) for length in (height, width))
     top = np.float32(np.iinfo(pixels.dtype).max)
     exact = pixels.dtype == np.uint16
+    # Also one that is kept as red, green and blue: the models put specks of colour in it.
+    grey = channels == 1 or (pixels == pixels[:, :, :1]).all()
     result = np.zeros((height * scale, width * scale, channels), np.uint16)
     across_cuts = cuts(width, tile, margin, scale)
     for down in cuts(height, tile, margin, scale):
@@ -121,7 +125,7 @@ def _together(
             for model in chain[:-1]:
                 rgb = model(rgb, 1, exact)
             made = chain[-1](rgb, scale, exact)[_within(down, scale), _within(across, scale)]
-            if channels == 1:
+            if grey:
                 made = made.mean(2, keepdims=True)
             weight = down.weight[:, None, None] * across.weight[None, :, None]
             # Cut off, not rounded: the parts of a white pixel must not add up to more than 16 bits hold.
@@ -139,11 +143,22 @@ def _with_colour_of(source: np.ndarray, made: np.ndarray, scale: int) -> np.ndar
     top = np.iinfo(source.dtype).max
 
     def means(picture: np.ndarray, side: int) -> Any:
-        return pyvips.Image.new_from_array(picture).cast("float").shrink(side, side, ceil=True)
+        """Of the squares, with zeros where one reaches over the edge."""
+        height, width = (math.ceil(length / side) * side for length in picture.shape[:2])
+        image = pyvips.Image.new_from_array(picture).embed(0, 0, width, height)
+        return image.cast("float").shrink(side, side)
+
+    def blurred(squares: Any) -> Any:
+        """With nothing around them, where gaussblur alone would repeat the last one."""
+        reach, width, height = 4 * BLUR // SQUARE, squares.width, squares.height
+        wider = squares.embed(reach, reach, width + 2 * reach, height + 2 * reach)
+        return wider.gaussblur(BLUR / SQUARE, precision="float").crop(reach, reach, width, height)
 
     drift = means(source, SQUARE) * (DEEP / top) - means(made, SQUARE * scale)
+    # A square at the edge counts for the pixels it has. One line there would tint a wide strip otherwise.
+    share = pyvips.Image.new_from_array(coverage(*source.shape[:2], SQUARE))
     # Worked out here: libvips would do it again for each part of the result.
-    drift = drift.gaussblur(BLUR / SQUARE, precision="float").copy_memory()
+    drift = (blurred(drift) / blurred(share)).copy_memory()
     height, width = made.shape[:2]
     drift = drift.resize(SQUARE * scale, kernel="linear").crop(0, 0, width, height)
     right = (pyvips.Image.new_from_array(made) + drift) * (top / DEEP)

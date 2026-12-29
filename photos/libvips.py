@@ -29,4 +29,10 @@ def load(path: str, format_: str) -> pyvips.Image:
     )
 
 
-__all__ = ["load", "pyvips"]
+def why(error: pyvips.Error) -> str:
+    """The first thing libvips had to say. It adds a line for each part of a picture that it could not read then."""
+    said = (error.detail or "").strip() or error.message
+    return said.splitlines()[0]
+
+
+__all__ = ["load", "pyvips", "why"]

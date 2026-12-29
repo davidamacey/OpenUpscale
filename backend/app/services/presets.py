@@ -24,6 +24,7 @@ from app.services.errors import Conflict, NotFound
 
 FILE = Path(__file__).resolve().parents[1] / "presets.toml"
 MAX_OWN = 50
+GONE = "A model that is gone"
 BASIS = {
     "judged": "Judged best by you",
     "suggested": "Suggested, not judged yet",
@@ -62,6 +63,20 @@ def _suggested(source_kind: str | None) -> str:
     return kinds[source_kind]
 
 
+def _summary(
+    model: str,
+    height: int,
+    aspect: str,
+    cleanup: list[str],
+    written: schemas.OutputSettings,
+) -> str:
+    codec = options.CODECS[written.codec][0]
+    container = options.CONTAINERS[written.container][0]
+    shape = "" if aspect == "source" else f" in {aspect}"
+    cleaned = "".join(f", {options.CLEANUPS[step][0].lower()}" for step in cleanup)
+    return f"{model} to {height}p{shape}{cleaned}, {codec} in {container}"
+
+
 def _wire(
     row: BuiltIn | Preset, judged: dict[str, str], offered: dict[str, schemas.Engine]
 ) -> schemas.Preset:
@@ -76,11 +91,7 @@ def _wire(
     written = schemas.OutputSettings.model_validate(row.output_settings)
     # An own model can be deleted from the store.
     used = offered.get(engine)
-    name = used.name if used else "A model that is gone"
-    codec = options.CODECS[written.codec][0]
-    container = options.CONTAINERS[written.container][0]
-    shape = "" if row.aspect == "source" else f" in {row.aspect}"
-    cleaned = "".join(f", {options.CLEANUPS[step][0].lower()}" for step in row.cleanup)
+    name = used.name if used else GONE
     return schemas.Preset(
         id=str(row.public_id) if own else row.id,
         built_in=not own,
@@ -96,7 +107,7 @@ def _wire(
         basis=basis,
         basis_label=BASIS[basis],
         installed=used is not None and used.installed,
-        summary=f"{name} to {row.height}p{shape}{cleaned}, {codec} in {container}",
+        summary=_summary(name, row.height, row.aspect, row.cleanup, written),
         roots=[] if own else list(row.roots),
     )
 
@@ -127,6 +138,24 @@ def _own(session: Session, preset_id: str, *, lock: bool = False) -> Preset:
 def get(session: Session, settings: Settings, preset_id: str) -> schemas.Preset:
     row = built_in().get(preset_id) or _own(session, preset_id)
     return _wire(row, *_context(session, settings))
+
+
+def summary(
+    session: Session, settings: Settings, preset_id: str, own: schemas.Overrides
+) -> schemas.PresetSummary:
+    """What will be made with the preset and these changes to it, in one line."""
+    preset = get(session, settings, preset_id)
+    offered = {engine.id: engine for engine in engines.listing(session, settings)}
+    used = offered.get(own.engine or preset.uses)
+    return schemas.PresetSummary(
+        summary=_summary(
+            used.name if used else GONE,
+            own.height or preset.height,
+            own.aspect or preset.aspect,
+            preset.cleanup if own.cleanup is None else own.cleanup,
+            own.output_settings or preset.output_settings,
+        )
+    )
 
 
 def _save(session: Session, settings: Settings, row: Preset) -> schemas.Preset:

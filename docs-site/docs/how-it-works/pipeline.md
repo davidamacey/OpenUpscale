@@ -47,6 +47,10 @@ Each model runs in the fastest form that proves itself:
 
 Some models use TensorRT for their first stages and PyTorch for the rest. Which form ran is in the log. [How quality is measured](../quality/measuring.md#psnr-against-full-precision) has the limits.
 
+## Photos
+
+A photo goes another way. It is decoded on the processor, turned as the camera noted, and cleaned first if asked. The model takes it in overlapping tiles, so that its size does not depend on the card's memory, in PyTorch. The result is brought to 2x or 4x, the colour of the source is put back, and it is written with the source's colour profile and metadata. It is then read back and checked. [Photos](../photos.md#what-is-kept-converted-and-dropped) lists what is kept.
+
 ## Sound, subtitles, chapters
 
 They are copied from the source. Only what the new file type cannot hold is converted. Chapters are kept, and in MKV the fonts of subtitles too. If the picture starts later than the sound, that distance is kept.
