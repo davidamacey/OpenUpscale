@@ -51,7 +51,7 @@ Read [roadmap.md](roadmap.md) first. Check `nvidia-smi` and that other projects 
 ```bash
 ./openupscale.sh setup --build     # fetch weights, build the model runner and the app
 ./openupscale.sh doctor            # check it all
-scripts/gpu_smoke.sh 0             # every engine on a 2 s generated clip; add names to run only some
+scripts/gpu_smoke.sh 0             # every engine on a 2 s generated clip, two on a photo; add names to run only some
 ./openupscale.sh compare "<video>" --models lanczos,span,x2plus,vsr,general --seconds 20
 ```
 

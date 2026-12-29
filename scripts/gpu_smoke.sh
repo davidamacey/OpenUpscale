@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Run every GPU engine on a 2 s generated clip, and two on a photo, and check the results. Needs Docker and an NVIDIA GPU.
-# Usage: scripts/gpu_smoke.sh [gpu number] [engine ...]
+# Usage: scripts/gpu_smoke.sh [gpu number] [engine or photo ...]    With names, only those run.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 gpu=${1:-0}
 (($#)) && shift
-engines=("$@")
-((${#engines[@]})) || engines=(span x2plus anime general x4plus vsr vsr-ultra)
+(($#)) || set -- span x2plus anime general x4plus vsr vsr-ultra photo
+engines=() with_photos=""
+for name in "$@"; do
+    if [[ $name == photo ]]; then with_photos=yes; else engines+=("$name"); fi
+done
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
@@ -67,6 +70,7 @@ for line in "${encoders[@]}" "hevc 8 mp4 yes"; do
     fi
 done
 
+[[ $with_photos ]] || exit "$failed"
 # Photos: a picture through the default model and through a cleaning one first, against the plain resize.
 mkdir "$work/photos"
 ffmpeg -nostdin -v error -f lavfi -i testsrc=size=900x700 -frames:v 1 "$work/photos/a.png"
