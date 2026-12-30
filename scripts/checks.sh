@@ -42,7 +42,10 @@ OLD_VOLUME=openupscale_postgres_data
 NEW_VOLUME=openupscale_postgres18_data
 has_volume() { docker volume inspect "$1" > /dev/null 2>&1; }
 # Starting now would show an empty app while the data waits in the old volume.
-database_not_copied() { has_volume "$OLD_VOLUME" && ! has_volume "$NEW_VOLUME"; }
+database_not_copied() {
+    [[ -z $(env_value DB_DATA_DIR) ]] || return 1 # the data is in the operator's own folder
+    has_volume "$OLD_VOLUME" && ! has_volume "$NEW_VOLUME"
+}
 
 # web_image <api|worker|frontend> [file]: the image that Compose uses. They come from Docker Hub when
 # docker-compose.prod.yml is in COMPOSE_FILE.

@@ -154,7 +154,7 @@ services:
     volumes:
       # PostgreSQL 18 keeps its data in a folder per version below this one.
       # https://github.com/docker-library/docs/blob/master/postgres/README.md#pgdata
-      - postgres18_data:/var/lib/postgresql
+      - ${DB_DATA_DIR:-postgres18_data}:/var/lib/postgresql
     healthcheck:
       # Over TCP: the temporary server of a first start answers only on the socket.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]

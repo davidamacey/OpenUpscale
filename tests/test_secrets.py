@@ -157,6 +157,12 @@ def test_start_waits_until_the_database_is_copied(upgrade: Machine) -> None:
     assert "compose up -d" in upgrade.docker_log()
 
 
+def test_start_does_not_wait_when_the_database_is_in_a_folder(upgrade: Machine) -> None:
+    add_to_env(upgrade, "DB_DATA_DIR=/srv/openupscale/postgres\n")
+    assert upgrade.run("openupscale.sh", "start").returncode == 0
+    assert "compose up -d" in upgrade.docker_log()
+
+
 def test_the_database_is_copied_and_the_old_one_kept(upgrade: Machine) -> None:
     result = upgrade.run("scripts/migrate_pg17_to_18.sh")
     assert result.returncode == 0, result.stdout + result.stderr

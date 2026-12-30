@@ -5,6 +5,11 @@ release notes [0.3.0](docs/releases/v0.3.0.md), [0.2.0](docs/releases/v0.2.0.md)
 
 ## [Unreleased]
 
+### Added
+
+- `DB_DATA_DIR` keeps the PostgreSQL data in a folder of your choice, for example on a fast disk. Empty: the
+  Docker volume, as before.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added
