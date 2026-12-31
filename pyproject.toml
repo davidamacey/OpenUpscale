@@ -8,6 +8,9 @@ extend-exclude = ["legacy", "third_party"]
 known-third-party = ["weights"]
 
 [tool.pytest.ini_options]
+# Passed tests keep no files; a failed one keeps its last run.
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1
 testpaths = ["tests"]
 # The tests import photos/ from the repository root.
 pythonpath = ["."]

@@ -1,0 +1,5 @@
+# key<TAB>value<TAB>reason. May only shrink: fix, then run the guard with --tighten.
+pyproject.toml::pytest-temproot	1	adopted: existed when the guard landed; fix and run --tighten
+runner/build_photo_libs.sh::tmp-path	3	adopted: existed when the guard landed; fix and run --tighten
+scripts/migrate_pg17_to_18.sh::rm-keeps-volumes	1	adopted: existed when the guard landed; fix and run --tighten
+scripts/tool_comparison/compare.py::rm-keeps-volumes	1	adopted: existed when the guard landed; fix and run --tighten
